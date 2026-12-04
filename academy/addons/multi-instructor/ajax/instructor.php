@@ -15,22 +15,36 @@ class Instructor extends AbstractAjaxHandler {
 		$this->actions = array(
 			'get_instructors_by_course_id' => array(
 				'callback' => array( $this, 'get_instructors_by_course_id' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+				),
 			),
 			'get_active_instructors' => array(
 				'callback' => array( $this, 'get_active_instructors' ),
 			),
 			'remove_instructor_from_course' => array(
 				'callback' => array( $this, 'remove_instructor_from_course' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+					'instructor_id' => 'integer',
+				),
 			),
 			// Revenue-split control: any instructor holding just
 			// 'manage_academy_instructor' could set ANY instructor's earning
 			// percentage, not only their own course's split — keep this admin-only.
 			'save_instructor_earning_percentage' => array(
 				'callback' => array( $this, 'save_instructor_earning_percentage' ),
+				'payload'  => array(
+					'instructor_id' => 'integer',
+					'percentage' => 'integer',
+				),
 				'capability' => 'manage_options',
 			),
 			'get_instructor_earning_percentage' => array(
 				'callback' => array( $this, 'get_instructor_earning_percentage' ),
+				'payload'  => array(
+					'instructor_id' => 'integer',
+				),
 				'capability' => 'manage_academy_instructor',
 			)
 		);

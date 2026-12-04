@@ -1,4 +1,6 @@
 <?php
+// phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter -- only $wpdb-prefixed internal table names are interpolated; values use $wpdb->prepare()
+// phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- indexed meta_key lookup against plugin-owned data
 namespace Academy\Lesson\LessonMigration;
 
 use Academy\Lesson\LessonApi\Collection\Base\Collection;
@@ -39,12 +41,7 @@ class CourseLessonUpdater extends Db {
 		global $wpdb;
 
 		// Delete migration meta key
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-time migration
-		$wpdb->delete(
-			$wpdb->postmeta,
-			[ 'meta_key' => 'lesson:migrate:course:update' ]
-		);
-		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		delete_post_meta_by_key( 'lesson:migrate:course:update' );
 
 		if ( $this->is_hp ) {
 			// Escape table names
@@ -96,19 +93,19 @@ class CourseLessonUpdater extends Db {
 	 * Count courses left to update.
 	 */
 	public function left(): int {
-		$sql = "
-            SELECT COUNT(p.ID)
-            FROM {$this->wpdb->posts} p
-            LEFT JOIN {$this->wpdb->postmeta} pm
-                ON p.ID = pm.post_id
-                AND pm.meta_key = %s
-            WHERE p.post_type = %s
-            AND pm.meta_key IS NULL
-        ";
-
-		return (int) $this->wpdb->get_var(
-			$this->wpdb->prepare(// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-				$sql, // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom lesson table / one-off lesson migration query; no WP API equivalent.
+		return (int) $wpdb->get_var(
+			$wpdb->prepare(
+				'SELECT COUNT(p.ID)
+				FROM %i p
+				LEFT JOIN %i pm
+					ON p.ID = pm.post_id
+					AND pm.meta_key = %s
+				WHERE p.post_type = %s
+				AND pm.meta_key IS NULL',
+				$wpdb->posts,
+				$wpdb->postmeta,
 				'lesson:migrate:course:update',
 				'academy_courses'
 			)
@@ -119,17 +116,17 @@ class CourseLessonUpdater extends Db {
 	 * Count courses already updated.
 	 */
 	public function updated(): int {
-		$sql = "
-            SELECT COUNT(p.ID)
-            FROM {$this->wpdb->posts} p
-            INNER JOIN {$this->wpdb->postmeta} pm
-                ON p.ID = pm.post_id
-            WHERE pm.meta_key = %s
-        ";
-
-		return (int) $this->wpdb->get_var(
-			$this->wpdb->prepare(// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-				$sql, // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom lesson table / one-off lesson migration query; no WP API equivalent.
+		return (int) $wpdb->get_var(
+			$wpdb->prepare(
+				'SELECT COUNT(p.ID)
+				FROM %i p
+				INNER JOIN %i pm
+					ON p.ID = pm.post_id
+				WHERE pm.meta_key = %s',
+				$wpdb->posts,
+				$wpdb->postmeta,
 				'lesson:migrate:course:update'
 			)
 		);
@@ -158,11 +155,11 @@ class CourseLessonUpdater extends Db {
 				update_post_meta( $row['ID'], 'academy_course_curriculum', $updated );
 				update_post_meta( $row['ID'], 'lesson:migrate:course:update', $this->id );
 
-				echo $cb_updated( $this, $ids, $updated );// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				echo $cb_updated( $this, $ids, $updated );// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- event-stream line ('data: ' + wp_json_encode()) built by the caller in lesson-migration/ajax.php.
 			}
 		} else {
 			$this->delete();
-			echo $cb_complete( $this );// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			echo $cb_complete( $this );// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- event-stream line built by the caller in lesson-migration/ajax.php.
 		}
 
 		return count( $data );

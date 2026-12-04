@@ -22,7 +22,7 @@ if ( empty( $academy_home['is_teaching'] ) ) {
 	return;
 }
 ?>
-<div <?php echo get_block_wrapper_attributes( [ 'class' => 'academy-dash-teaching' ] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+<div <?php echo wp_kses_data( get_block_wrapper_attributes( [ 'class' => 'academy-dash-teaching' ] ) ); ?>>
 	<?php if ( ! empty( $attributes['title'] ) ) : ?>
 		<h3 class="academy-dash-teaching__title"><?php echo esc_html( $attributes['title'] ); ?></h3>
 	<?php endif; ?>

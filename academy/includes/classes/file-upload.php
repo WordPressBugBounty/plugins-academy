@@ -14,11 +14,9 @@ class FileUpload {
 	 * Blocking these prevents an uploaded file (or a file inside an uploaded zip)
 	 * from being executed as a webshell.
 	 *
-	 * `htm`/`html` are blocked as single uploads (stored script), but allowed
-	 * inside an extracted zip — every SCORM package ships an HTML launch file (see
-	 * get_disallowed_zip_entry_extensions()). `.htaccess` and `.shtml` stay blocked
-	 * everywhere because they can change how the web server executes other files
-	 * in the directory (handlers, SSI).
+	 * `htm`/`html` are blocked as stored script; `.htaccess` and `.shtml` because
+	 * they can change how the web server executes other files in the directory
+	 * (handlers, SSI).
 	 *
 	 * @return string[]
 	 */
@@ -59,23 +57,6 @@ class FileUpload {
 	 */
 	protected function is_disallowed_extension( $ext ) {
 		return in_array( strtolower( (string) $ext ), $this->get_disallowed_extensions(), true );
-	}
-
-	/**
-	 * Extensions disallowed inside an extracted zip package (e.g. SCORM content).
-	 *
-	 * Content packages like SCORM legitimately contain .htm/.html launch pages,
-	 * so those are allowed here even though direct single-file uploads still
-	 * block them. Everything that can execute server-side, or reconfigure the
-	 * server (.htaccess), stays blocked.
-	 *
-	 * @return string[]
-	 */
-	protected function get_disallowed_zip_entry_extensions() {
-		return apply_filters(
-			'academy/zip_entry_disallowed_extensions',
-			array_diff( $this->get_disallowed_extensions(), array( 'htm', 'html' ) )
-		);
 	}
 
 	public function upload_file( $file, $supported_file_types = [] ) {
@@ -126,54 +107,6 @@ class FileUpload {
 		$results['file_name']   = $filename;
 
 		return $results;
-	}
-
-	public function unzip_uploaded_file( $zip_file, $file_name ) {
-		// Unzip
-		$zip = new \ZipArchive();
-
-		if ( $zip->open( $zip_file ) === true ) {
-			// Refuse archives that contain executable files or path-traversal entries,
-			// so a malicious zip cannot drop a webshell into the public uploads dir.
-			for ( $i = 0; $i < $zip->count(); $i++ ) {
-				$entry_name = $zip->getNameIndex( $i );
-				if ( false === $entry_name ) {
-					continue;
-				}
-				if ( strpos( $entry_name, '..' ) !== false || strpos( $entry_name, ':' ) !== false || 0 === strpos( $entry_name, '/' ) ) {
-					$zip->close();
-					wp_delete_file( $zip_file );
-					return false;
-				}
-				if ( in_array( strtolower( pathinfo( $entry_name, PATHINFO_EXTENSION ) ), $this->get_disallowed_zip_entry_extensions(), true ) ) {
-					$zip->close();
-					wp_delete_file( $zip_file );
-					return false;
-				}
-			}
-
-			// Specify the directory where you want to extract the files
-			$extract_path = $this->get_upload_dir(); // Replace with the actual directory path
-
-			// Extract the files to a directory with the same name as the zip file (without the extension)
-			$zip_folder_name = preg_replace( '/[^A-Za-z0-9\-]/', '_', pathinfo( $zip_file, PATHINFO_FILENAME ) );
-			$extracted_folder = $extract_path . '/' . $zip_folder_name;
-
-			// Create the extracted folder if it doesn't exist
-			if ( ! is_dir( $extracted_folder ) ) {
-				wp_mkdir_p( $extracted_folder );
-			}
-
-			// Extract the files
-			$zip->extractTo( $extracted_folder );
-			$zip->close();
-
-			// Delete the original zip file
-			wp_delete_file( $zip_file );
-
-			return $zip_folder_name;
-		}//end if
-		return false;
 	}
 
 	public function get_file_data( $filename ) {

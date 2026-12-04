@@ -76,7 +76,7 @@ class CourseData {
 
 		$shared    = self::shared( $course_id );
 		$user_id   = get_current_user_id();
-		$is_bundle = 'alms_course_bundle' === get_post_type( $course_id );
+		$is_bundle = class_exists( '\AcademyProCourseBundle\Helper' ) && 'alms_course_bundle' === get_post_type( $course_id );
 		$public    = (bool) Helper::get_settings( 'is_show_public_profile' );
 
 		$instructors = [];
@@ -148,7 +148,7 @@ class CourseData {
 			return $cached;
 		}
 
-		$is_bundle = 'alms_course_bundle' === get_post_type( $course_id );
+		$is_bundle = class_exists( '\AcademyProCourseBundle\Helper' ) && 'alms_course_bundle' === get_post_type( $course_id );
 		$rating    = (object) Helper::get_course_rating( $course_id );
 
 		$ids = [];
@@ -308,7 +308,7 @@ class CourseData {
 	public static function price_html( $course_id ) {
 		$price = '';
 
-		if ( 'alms_course_bundle' === get_post_type( $course_id ) ) {
+		if ( class_exists( '\AcademyProCourseBundle\Helper' ) && 'alms_course_bundle' === get_post_type( $course_id ) ) {
 			$is_paid     = 'paid' === get_post_meta( $course_id, 'academy_course_bundle_type', true );
 			$course_type = $is_paid ? 'paid' : 'free';
 			$product_id  = $is_paid ? \AcademyProCourseBundle\Helper::get_bundle_product_id( $course_id ) : 0;

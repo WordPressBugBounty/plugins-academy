@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly
 }
@@ -8,12 +9,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 	</h4>
 	<div class="academy-archive-course-widget__body">
 		<?php
-		foreach ( $type as $key => $type_name ) :
+		foreach ( $type as $academy_key => $academy_type_name ) :
 			?>
 		<label>
-			<span><?php echo esc_html( $type_name ); ?></span>
+			<span><?php echo esc_html( $academy_type_name ); ?></span>
 			<input class="academy-archive-course-filter" type="checkbox" name="type"
-				value="<?php echo esc_attr( $key ); ?>" />
+				value="<?php echo esc_attr( $academy_key ); ?>" />
 			<span class="checkmark"></span>
 		</label>
 			<?php

@@ -2,6 +2,7 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+$label = isset( $label ) ? $label : __( 'Start Quiz', 'academy' );
 ?>
 <div class="academy-quiz-start-button">
 	<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -11,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<input type="hidden" value="<?php echo esc_attr( \Academy\Helper::get_the_current_course_id() ); ?>" name="course_id"/>
 		<button type="submit" name="submit"
 				class="academy-btn academy-btn--md academy-btn--preset-purple">
-			<span class="academy-btn--label"><?php echo esc_html__( 'Start Quiz', 'academy' ); ?></span>
+			<span class="academy-btn--label"><?php echo esc_html( $label ); ?></span>
 		</button>
 	</form>
 </div>

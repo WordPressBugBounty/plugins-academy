@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter -- only $wpdb-prefixed internal table names are interpolated; values use $wpdb->prepare()
 namespace Academy\Lesson\LessonApi\Collection;
 
 use ArrayIterator;
@@ -12,6 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class HpLessonCollection extends Base\Collection {
 
 	protected array $where   = [];
+	protected array $where_values = [];
 	protected array $by_meta = [];
 
 	public function __construct(
@@ -23,6 +25,7 @@ class HpLessonCollection extends Base\Collection {
 		bool $skip_meta = false,
 		array $by_meta = []
 	) {
+		global $wpdb;
 		parent::__construct();
 
 		$this->page      = absint( $page );
@@ -32,24 +35,18 @@ class HpLessonCollection extends Base\Collection {
 		$this->by_meta   = $by_meta;
 
 		if ( ! empty( $author_id ) ) {
-			$this->where[] = $this->wpdb->prepare(
-				'lesson_author = %d',
-				$author_id
-			);
+			$this->where[]        = 'lesson_author = %d';
+			$this->where_values[] = (int) $author_id;
 		}
 
 		if ( ! empty( $search ) ) {
-			$this->where[] = $this->wpdb->prepare(
-				'lesson_title LIKE %s',
-				'%' . $this->wpdb->esc_like( $search ) . '%'
-			);
+			$this->where[]        = 'lesson_title LIKE %s';
+			$this->where_values[] = '%' . $wpdb->esc_like( $search ) . '%';
 		}
 
 		if ( ! empty( $status ) ) {
-			$this->where[] = $this->wpdb->prepare(
-				'lesson_status = %s',
-				$status
-			);
+			$this->where[]        = 'lesson_status = %s';
+			$this->where_values[] = $status;
 		}
 
 		$this->by_meta = array_merge(
@@ -60,37 +57,30 @@ class HpLessonCollection extends Base\Collection {
 		if ( ! empty( $this->by_meta ) ) {
 			$ins = new HpWhere( $this->by_meta, 'AND', 'lm' );
 
-			$this->where[] = $this->wpdb->prepare(
-				$ins->query(), // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-				...$ins->values()
-			);
+			if ( '' !== $ins->query() ) {
+				$this->where[]      = '( ' . $ins->query() . ' )';
+				$this->where_values = array_merge( $this->where_values, $ins->values() );
+			}
 		}
 
-		$limit_query = -1 === $per_page
-			? ''
-			: $this->wpdb->prepare(
-				' LIMIT %d OFFSET %d ',
-				$this->per_page,
-				$this->offset
-			);
+		$values      = array_merge( $this->table_values(), $this->where_values );
+		$limit_query = '';
+		if ( -1 !== $per_page ) {
+			$limit_query = ' LIMIT %d OFFSET %d ';
+			$values[]    = (int) $this->per_page;
+			$values[]    = (int) $this->offset;
+		}
 
-		$this->where = array_filter( $this->where );
-
-		$query = "
-			SELECT l.*
-			FROM {$this->table} l
-			" . ( empty( $this->by_meta ) ? '' : $this->join() ) . '
-			' . ( empty( $this->where ) ? '' : 'WHERE ' . implode( ' AND ', $this->where ) ) . "
-			GROUP BY l.ID
-			ORDER BY l.ID DESC
-			{$limit_query}
-		";
-
-		// phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter
-		$this->lessons = $this->wpdb->get_results(
-			$query, // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- already built from individually-prepared fragments above
+		// Only %i / %d / %s placeholders are interpolated (join(), where_sql()); every value is bound here.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- join()/where_sql() return only %i/%d/%s placeholders; values are bound by prepare().
+		$this->lessons = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT l.* FROM %i l ' . $this->join() . ' ' . $this->where_sql() . ' GROUP BY l.ID ORDER BY l.ID DESC' . $limit_query,
+				$values
+			),
 			ARRAY_A
 		) ?? [];
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
 		$this->load_meta();
 
@@ -98,8 +88,18 @@ class HpLessonCollection extends Base\Collection {
 		$this->total_pages = (int) ceil( $this->total / $this->per_page );
 	}
 
+	/**
+	 * JOIN on the meta table, as a %i placeholder (see table_values()).
+	 */
 	public function join(): string {
-		return " JOIN {$this->meta_table} lm ON l.ID = lm.lesson_id ";
+		return empty( $this->by_meta ) ? '' : ' JOIN %i lm ON l.ID = lm.lesson_id ';
+	}
+
+	/**
+	 * Values for the %i table placeholders, in query order.
+	 */
+	protected function table_values(): array {
+		return empty( $this->by_meta ) ? array( $this->table ) : array( $this->table, $this->meta_table );
 	}
 
 	public function getIterator(): ArrayIterator {
@@ -107,6 +107,7 @@ class HpLessonCollection extends Base\Collection {
 	}
 
 	public function load_meta(): void {
+		global $wpdb;
 		$ids = array_map(
 			'absint',
 			array_column( $this->lessons, 'ID' )
@@ -125,10 +126,12 @@ class HpLessonCollection extends Base\Collection {
 		// phpcs:disable WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are generated to match the values
 		$meta_data = $this->skip_meta
 			? []
-			: $this->wpdb->get_results(
-				$this->wpdb->prepare(// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-					"SELECT * FROM {$this->meta_table} WHERE lesson_id IN ({$placeholders})", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-					...$ids// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom lesson table / one-off lesson migration query; no WP API equivalent.
+			: $wpdb->get_results(
+				$wpdb->prepare(// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+					"SELECT * FROM %i WHERE lesson_id IN ({$placeholders})", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $placeholders is a generated list of %d.
+					$this->meta_table,
+					...$ids
 				),
 				ARRAY_A
 			) ?? [];
@@ -149,16 +152,23 @@ class HpLessonCollection extends Base\Collection {
 	}
 
 	public function count(): int {
-		$query = "
-			SELECT COUNT( DISTINCT l.ID )
-			FROM {$this->table} l
-			" . ( empty( $this->by_meta ) ? '' : $this->join() ) . '
-			' . ( empty( $this->where ) ? '' : 'WHERE ' . implode( ' AND ', $this->where ) );
-		// phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter
+		global $wpdb;
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- join()/where_sql() return only %i/%d/%s placeholders; values are bound by prepare().
 		return (int) (
-			$this->wpdb->get_var(
-				$query // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+			$wpdb->get_var(
+				$wpdb->prepare(
+					'SELECT COUNT( DISTINCT l.ID ) FROM %i l ' . $this->join() . ' ' . $this->where_sql(),
+					array_merge( $this->table_values(), $this->where_values )
+				)
 			) ?? 0
 		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
+	}
+
+	/**
+	 * WHERE clause made only of fixed column names and placeholders.
+	 */
+	protected function where_sql(): string {
+		return empty( $this->where ) ? '' : 'WHERE ' . implode( ' AND ', $this->where );
 	}
 }

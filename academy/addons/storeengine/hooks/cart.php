@@ -20,7 +20,14 @@ class Cart {
 			return $item_data;
 		}
 
-		$item_data['academy_course_id'] = absint( wp_unslash( $_POST['academy_course_id'] ) );// phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$course_id = absint( wp_unslash( $_POST['academy_course_id'] ) );// phpcs:ignore WordPress.Security.NonceVerification.Missing
+
+		// Only a published course: never expose the title/permalink of drafts, private posts or other post types.
+		if ( 'academy_courses' !== get_post_type( $course_id ) || 'publish' !== get_post_status( $course_id ) ) {
+			return $item_data;
+		}
+
+		$item_data['academy_course_id'] = $course_id;
 
 		return $item_data;
 	}

@@ -218,6 +218,9 @@ class QuizQuestions extends \WP_REST_Controller {
 			'question_level' => sanitize_text_field( $params['question_level'] ?? '' ),
 			'orderby'        => sanitize_text_field( $params['orderby'] ?? 'question_created_at' ),
 			'order'          => sanitize_text_field( $params['order'] ?? 'DESC' ),
+			// Lets the quiz builder's card view fetch type/score for exactly
+			// the questions in a quiz in one request.
+			'question_id__in' => wp_parse_id_list( $params['include'] ?? [] ),
 		];
 
 		// Instructors (unlike admins) may only browse/reuse questions that
@@ -320,7 +323,12 @@ class QuizQuestions extends \WP_REST_Controller {
 		$imported       = 0;
 		$errors         = [];
 
-		foreach ( $rows as $index => $row ) {
+		foreach ( array_values( $rows ) as $index => $row ) {
+			if ( ! is_array( $row ) ) {
+				/* translators: %d: CSV row number. */
+				$errors[] = sprintf( esc_html__( 'Row %d: invalid row.', 'academy' ), $index + 1 );
+				continue;
+			}
 			$title = self::sanitize_rich_title( $row['question_title'] ?? '' );
 			if ( empty( $title ) || Query::question_title_exists( $title ) ) {
 				/* translators: %d: CSV row number. */
@@ -348,13 +356,19 @@ class QuizQuestions extends \WP_REST_Controller {
 			// quiz_id: if importing into a specific quiz, pass it in the request;
 			// otherwise default to 0 (unassigned / question bank item).
 			$quiz_id = absint( $row['quiz_id'] ?? 0 );
+			// A row may only target a quiz the importing user can access.
+			if ( $quiz_id && ! Query::user_can_access_quiz( $quiz_id ) ) {
+				/* translators: %d: CSV row number. */
+				$errors[] = sprintf( esc_html__( 'Row %d: you are not allowed to add questions to this quiz.', 'academy' ), $index + 1 );
+				continue;
+			}
 
 			$default_settings = [
 				'display_points'  => true,
 				'answer_required' => false,
 				'randomize'       => false,
 			];
-			$settings = json_decode( wp_unslash( $row['question_settings'] ?? '' ), true );
+			$settings = \Academy\Classes\Sanitizer::sanitize_array_field( wp_unslash( (string) ( $row['question_settings'] ?? '' ) ) );
 			$settings = is_array( $settings ) ? wp_parse_args( $settings, $default_settings ) : $default_settings;
 
 			$question_data = [
@@ -368,8 +382,17 @@ class QuizQuestions extends \WP_REST_Controller {
 				'question_score'          => (float) ( $row['question_score'] ?? 1.0 ),
 				'question_negative_score' => (float) ( $row['question_negative_score'] ?? 0.0 ),
 				'question_status'         => 'publish',
-				'question_settings'       => wp_json_encode( $settings ),
+				'question_settings'       => Query::with_question_owner( $settings, get_current_user_id() ),
 			];
+
+			// A question that needs answers is rejected as a whole when it has none:
+			// it is reported as an error and not imported.
+			$answers = json_decode( (string) ( $row['question_answers'] ?? '' ), true ) ?? [];
+			if ( ( empty( $answers ) || ! is_array( $answers ) ) && ! in_array( $type, [ 'shortAnswer' ], true ) ) {
+				/* translators: 1: CSV row number, 2: question type. */
+				$errors[] = sprintf( esc_html__( 'Row %1$d: no answers provided for question type "%2$s".', 'academy' ), $index + 1, esc_html( $type ) );
+				continue;
+			}
 
 			$question_id = Query::quiz_question_insert( $question_data );
 
@@ -382,7 +405,6 @@ class QuizQuestions extends \WP_REST_Controller {
 			++$imported;
 
 			// Insert answers for this question
-			$answers = json_decode( $row['question_answers'], true ) ?? [];
 			if ( ! empty( $answers ) && is_array( $answers ) ) {
 				foreach ( $answers as $a_index => $answer ) {
 					$answer_title = sanitize_text_field( $answer['answer_title'] ?? '' );
@@ -411,11 +433,6 @@ class QuizQuestions extends \WP_REST_Controller {
 
 					Query::quiz_answer_insert( $answer_data );
 				}//end foreach
-			} elseif ( ! in_array( $type, [ 'shortAnswer' ], true ) ) {
-				// shortAnswer questions legitimately have no predefined answers;
-				// everything else should have at least one.
-				/* translators: 1: CSV row number, 2: question type. */
-				$errors[] = sprintf( esc_html__( 'Row %1$d: no answers provided for question type "%2$s".', 'academy' ), $index + 1, esc_html( $type ) );
 			}//end if
 		}//end foreach
 
@@ -427,6 +444,9 @@ class QuizQuestions extends \WP_REST_Controller {
 
 	public function get_item( $request ) {
 		$id = $request->get_param( 'id' );
+		if ( ! Query::user_can_access_question( $id ) ) {
+			return $this->question_forbidden();
+		}
 		$question = Query::get_quiz_question( $id );
 		return new \WP_REST_Response(
 			$question,
@@ -453,10 +473,34 @@ class QuizQuestions extends \WP_REST_Controller {
 			);
 		}
 
+		// A question may only be put into a quiz the user manages.
+		if ( ! empty( $request['quiz_id'] ) && ! Query::user_can_access_quiz( $request['quiz_id'] ) ) {
+			return $this->question_forbidden();
+		}
+
 		$prepared_question = $this->prepare_item_for_database( $request );
+		// Create always inserts a new row; editing an existing question goes
+		// through update_item(), which checks access to that question.
+		unset( $prepared_question->question_id );
+		$prepared_question->question_settings = Query::with_question_owner(
+			$prepared_question->question_settings ?? array(
+				'display_points'  => true,
+				'answer_required' => false,
+				'randomize'       => false,
+			),
+			get_current_user_id()
+		);
 		$question_id = Query::quiz_question_insert( wp_unslash( (array) $prepared_question ) );
 		$question = Query::get_quiz_question( $question_id );
 		return rest_ensure_response( $question );
+	}
+
+	protected function question_forbidden() {
+		return new \WP_Error(
+			'rest_forbidden_context',
+			esc_html__( 'Sorry, you are not allowed to access this question.', 'academy' ),
+			array( 'status' => rest_authorization_required_code() )
+		);
 	}
 
 	public function update_item( $request ) {
@@ -468,7 +512,22 @@ class QuizQuestions extends \WP_REST_Controller {
 				array( 'status' => 400 )
 			);
 		}
+		if (
+			! Query::user_can_access_question( $params['question_id'] ) ||
+			( ! empty( $params['quiz_id'] ) && ! Query::user_can_access_quiz( $params['quiz_id'] ) )
+		) {
+			return $this->question_forbidden();
+		}
 		$prepared_question = $this->prepare_item_for_database( $request );
+		// Keep the recorded owner whatever settings the request carries.
+		// The insert applies defaults to anything missing, so the existing settings
+		// (and with them the owner) are carried over when the request has none.
+		$existing = Query::get_quiz_question( (int) $params['question_id'] );
+		$owner_id = $existing ? Query::get_question_creator_id( $existing ) : 0;
+		$prepared_question->question_settings = Query::with_question_owner(
+			$prepared_question->question_settings ?? ( $existing->question_settings ?? array() ),
+			$owner_id
+		);
 		$question_id = Query::quiz_question_insert( wp_unslash( (array) $prepared_question ) );
 		$question = Query::get_quiz_question( $question_id );
 		return rest_ensure_response( $question );
@@ -476,6 +535,9 @@ class QuizQuestions extends \WP_REST_Controller {
 
 	public function delete_item( $request ) {
 		$question_id = $request->get_param( 'id' );
+		if ( ! Query::user_can_access_question( $question_id ) ) {
+			return $this->question_forbidden();
+		}
 		$is_delete = Query::delete_question( $question_id );
 		return new \WP_REST_Response( $is_delete, 200 );
 	}
@@ -600,7 +662,7 @@ class QuizQuestions extends \WP_REST_Controller {
 		// Question Settings.
 		if ( ! empty( $schema['question_settings'] ) && isset( $request['question_settings'] ) ) {
 			if ( is_array( $request['question_settings'] ) ) {
-				$prepared_question->question_settings = wp_json_encode( $request['question_settings'] );
+				$prepared_question->question_settings = wp_json_encode( \Academy\Classes\Sanitizer::sanitize_array_field( $request['question_settings'] ) );
 			}
 		}
 

@@ -25,4 +25,14 @@ abstract class Prompt {
 		}
 		return $messages;
 	}
+
+	/**
+	 * Final clean-up of the model's answer before it is sent to the browser.
+	 *
+	 * @param mixed $content Answer text, or the decoded array for JSON prompts.
+	 * @return mixed
+	 */
+	public function format_response( $content ) {
+		return $content;
+	}
 }

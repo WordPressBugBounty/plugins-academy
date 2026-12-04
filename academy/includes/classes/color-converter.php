@@ -6,7 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 class ColorConverter {
-	public static function rgb_to_hex( string $string ): string {
+	public static function rgb_to_hex( string $css ): string {
 		return preg_replace_callback(
 			'/rgb\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)/mi',
 			function ( $matches ) {
@@ -16,7 +16,7 @@ class ColorConverter {
 					intval( $matches[3] ),
 				);
 			},
-			$string
+			$css
 		);
 	}
 	public static function convert_rgb_to_hex( int $r, int $g, int $b ): string {

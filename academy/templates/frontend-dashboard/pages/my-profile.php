@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -11,11 +12,11 @@ use Academy\Helper;
 
 <div class="academy-dashboard-profile-info academy-dashboard__content">
 	<div class="academy-dashboard-profile-info__details">
-			<?php foreach ( $user_data as $data ) : ?>
+			<?php foreach ( $user_data as $academy_data ) : ?>
 				<div class="academy-dashboard-profile-details">
-					<span class="academy-dashboard-profile-details__label"><?php echo esc_html( $data['label'] ); ?></span>
+					<span class="academy-dashboard-profile-details__label"><?php echo esc_html( $academy_data['label'] ); ?></span>
 					<span>-</span>
-					<span class="academy-dashboard-profile-details__data"><?php echo esc_html( $data['value'] ); ?></span>
+					<span class="academy-dashboard-profile-details__data"><?php echo esc_html( $academy_data['value'] ); ?></span>
 				</div>
 			<?php endforeach; ?>
 	</div>

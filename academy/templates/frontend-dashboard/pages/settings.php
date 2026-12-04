@@ -1,30 +1,31 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
-	$menu_items = array(
+	$academy_menu_items = array(
 		'settings' => __( 'Profile', 'academy' ),
 		'reset-password' => __( 'Reset Password', 'academy' ),
 	);
 
 	if ( \Academy\Helper::current_user_has_access_frontend_dashboard_menu( 'withdraw' ) ) {
-		$menu_items['withdraw'] = __( 'Withdraw', 'academy' );
+		$academy_menu_items['withdraw'] = __( 'Withdraw', 'academy' );
 	}
 
 	\Academy\Helper::get_template(
 		'frontend-dashboard/pages/partials/sub-menu.php',
 		[
-			'menu' => apply_filters( 'academy/templates/frontend-dashboard/settings-content-menu', $menu_items )
+			'menu' => apply_filters( 'academy/templates/frontend-dashboard/settings-content-menu', $academy_menu_items )
 		]
 	);
 
 	$academy_cover_photo = esc_html( get_user_meta( $user_id, 'academy_cover_photo', true ) );
 
-	$user_info = get_userdata( $user_id );
-	$user_role = in_array( 'academy_instructor', (array) $user_info->roles, true ) ? 'instructor' : 'student';
-	$user_fields = \Academy\Helper::get_form_builder_fields( $user_role );
-	$user_meta = \Academy\Helper::prepare_user_meta_data( $user_fields, $user_id );
-	$user_data = array_column( $user_meta, null, 'type' );
+	$academy_user_info = get_userdata( $user_id );
+	$academy_user_role = in_array( 'academy_instructor', (array) $academy_user_info->roles, true ) ? 'instructor' : 'student';
+	$academy_user_fields = \Academy\Helper::get_form_builder_fields( $academy_user_role );
+	$academy_user_meta = \Academy\Helper::prepare_user_meta_data( $academy_user_fields, $user_id );
+	$academy_user_data = array_column( $academy_user_meta, null, 'type' );
 	?>
 
 <div id="tab-panel-1-profile-view" role="tabpanel" aria-labelledby="tab-panel-1-profile" class="components-tab-panel__tab-content">
@@ -98,15 +99,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 					<label for="linkedin_url"><?php esc_html_e( 'LinkedIn URL', 'academy' ); ?></label>
 					<input name="academy_linkedin_url" id="linkedin_url" type="url" placeholder="" class="academy-input" value="<?php echo esc_attr( get_user_meta( $user_id, 'academy_linkedin_url', true ) ); ?>">
 				</div>
-				<?php	foreach ( $user_data as $data ) {
+				<?php	foreach ( $academy_user_data as $academy_data ) {
 					echo '<div class="academy-column-items">'
-								. '<label for="' . esc_attr( $data['type'] ) . '">' . esc_html( $data['label'] ) . '</label>'
-								. '<input name="academy_' . esc_attr( $data['type'] ) . '-field" '
-										. 'id="' . esc_attr( $data['type'] ) . '" '
+								. '<label for="' . esc_attr( $academy_data['type'] ) . '">' . esc_html( $academy_data['label'] ) . '</label>'
+								. '<input name="academy_' . esc_attr( $academy_data['type'] ) . '-field" '
+										. 'id="' . esc_attr( $academy_data['type'] ) . '" '
 										. 'type="text" '
 										. 'placeholder="" '
 										. 'class="academy-input" '
-										. 'value="' . esc_attr( $data['value'] ) . '">'
+										. 'value="' . esc_attr( $academy_data['value'] ) . '">'
 							. '</div>';
 				} ?>
 				<input class="academy-btn academy-btn--bg-purple academy-btn--save-settings" type="submit" value="<?php echo esc_attr__( 'Save Settings', 'academy' ); ?>">

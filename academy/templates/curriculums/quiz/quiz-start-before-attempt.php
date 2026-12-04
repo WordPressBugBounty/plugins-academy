@@ -1,14 +1,15 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$attempts = \AcademyQuizzes\Classes\Query::get_quiz_attempt_details_by_quiz_id( array(
+$academy_total_attempt = \AcademyQuizzes\Classes\Query::get_total_quiz_attempts_by_quiz_id( array(
 	'course_id' => $course_id,
 	'quiz_id' => $quiz_id,
 ));
-$quiz           = \AcademyQuizzes\Helper::render_quiz_by_course_and_quiz_id( $course_id, $quiz_id );
-$max_attempt    = in_array( $quiz['settings']['quiz_feedback_mode'], array( 'retry', 'resume' ), true ) ? $quiz['settings']['quiz_max_attempts_allowed'] : 1;
+$academy_quiz           = \AcademyQuizzes\Helper::render_quiz_by_course_and_quiz_id( $course_id, $quiz_id );
+$academy_max_attempt    = in_array( $academy_quiz['settings']['quiz_feedback_mode'], array( 'retry', 'resume' ), true ) ? $academy_quiz['settings']['quiz_max_attempts_allowed'] : 1;
 
 ?>
 
@@ -20,12 +21,12 @@ $max_attempt    = in_array( $quiz['settings']['quiz_feedback_mode'], array( 'ret
 					<?php echo esc_html__( 'Quiz', 'academy' ); ?>
 				</h5>
 				<h3>
-					<?php echo esc_html( $quiz['title'] ); ?>
+					<?php echo esc_html( $academy_quiz['title'] ); ?>
 				</h3>
-				<?php if ( ! empty( $quiz['content'] ) ) : ?>
+				<?php if ( ! empty( $academy_quiz['content'] ) ) : ?>
 					<p>
 						<?php echo esc_html__( 'Description: ', 'academy' ); ?>
-						<?php echo esc_html( $quiz['content'] ); ?>
+						<?php echo esc_html( $academy_quiz['content'] ); ?>
 					</p>
 				<?php endif; ?>
 			</div>
@@ -36,7 +37,7 @@ $max_attempt    = in_array( $quiz['settings']['quiz_feedback_mode'], array( 'ret
 							<?php echo esc_html__( 'Questions : ', 'academy' ); ?>
 						</span>
 						<span>
-							<?php echo esc_html( count( $quiz['questions'] ) ); ?>
+							<?php echo esc_html( count( $academy_quiz['questions'] ) ); ?>
 						</span>
 					</p>
 					<p>
@@ -44,7 +45,7 @@ $max_attempt    = in_array( $quiz['settings']['quiz_feedback_mode'], array( 'ret
 							<?php echo esc_html__( 'Total Attempted : ', 'academy' ); ?>
 						</span>
 						<span>
-							<?php echo esc_html( count( $attempts ) . '/' . $max_attempt ); ?>
+							<?php echo esc_html( $academy_total_attempt . '/' . $academy_max_attempt ); ?>
 						</span>
 					</p>
 					<p>
@@ -52,7 +53,7 @@ $max_attempt    = in_array( $quiz['settings']['quiz_feedback_mode'], array( 'ret
 							<?php echo esc_html__( 'Passing Grade : ', 'academy' ); ?>
 						</span>
 						<span>
-							<?php echo esc_html( $quiz['settings']['quiz_passing_grade'] . '%' ); ?>
+							<?php echo esc_html( $academy_quiz['settings']['quiz_passing_grade'] . '%' ); ?>
 						</span>
 					</p>
 				</div>

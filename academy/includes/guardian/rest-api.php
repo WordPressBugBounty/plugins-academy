@@ -41,7 +41,7 @@ class RestApi {
 			array(
 				'methods'             => \WP_REST_Server::READABLE,
 				'callback'            => array( $this, 'get_child' ),
-				'permission_callback' => array( $this, 'logged_in' ),
+				'permission_callback' => array( $this, 'can_view_child' ),
 			),
 			array(
 				'methods'             => \WP_REST_Server::DELETABLE,
@@ -54,7 +54,7 @@ class RestApi {
 			array(
 				'methods'             => \WP_REST_Server::CREATABLE,
 				'callback'            => array( $this, 'assign_course' ),
-				'permission_callback' => array( $this, 'logged_in' ),
+				'permission_callback' => array( $this, 'can_assign_course' ),
 			),
 		) );
 
@@ -75,6 +75,34 @@ class RestApi {
 	 */
 	public function logged_in() {
 		return is_user_logged_in();
+	}
+
+	/**
+	 * Permission callback: the learner themselves, one of their guardians, or a manager.
+	 *
+	 * @param \WP_REST_Request $request
+	 */
+	public function can_view_child( $request ) {
+		return is_user_logged_in() && Store::can_view( (int) $request['id'] );
+	}
+
+	/**
+	 * Permission callback: only a linked guardian of the learner, or a manager,
+	 * may assign a course to them — never the learner or an unrelated user.
+	 *
+	 * @param \WP_REST_Request $request
+	 */
+	public function can_assign_course( $request ) {
+		if ( ! is_user_logged_in() ) {
+			return false;
+		}
+		if ( current_user_can( 'manage_options' ) ) {
+			return true;
+		}
+		$student_id = (int) $request->get_param( 'student_id' );
+		$user_id    = get_current_user_id();
+		return $student_id && $student_id !== $user_id
+			&& in_array( $user_id, Store::get_guardians( $student_id ), true );
 	}
 
 	public function is_manager() {
@@ -171,7 +199,7 @@ class RestApi {
 			) {
 				return $not_linkable;
 			}
-		}
+		}//end if
 
 		$linked = Store::link( $guardian_id, (int) $student_id, array(
 			'relationship' => (string) $request->get_param( 'relationship' ),

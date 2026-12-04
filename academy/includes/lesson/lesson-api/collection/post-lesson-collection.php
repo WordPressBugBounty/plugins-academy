@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter -- only $wpdb-prefixed internal table names are interpolated; values use $wpdb->prepare()
 namespace Academy\Lesson\LessonApi\Collection;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -60,18 +61,15 @@ class PostLessonCollection extends Base\Collection {
 			$this->lessons = [];
 			return;
 		}
-		$placeholder = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
-		// phpcs:disable WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are generated to match the values
-		$meta_data = $this->skip_meta ? [] : $this->wpdb->get_results(
-			$this->wpdb->prepare(// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-				"SELECT * FROM {$this->wpdb->postmeta} WHERE post_id IN ({$placeholder}) ", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-				...$ids, // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-			),
-			ARRAY_A
-		) ?? [];
-		// phpcs:enable WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
-		foreach ( $meta_data as $meta ) {
-			$this->meta_data[ $meta['post_id'] ][ $meta['meta_key'] ] = $meta['meta_value'];
+		if ( ! $this->skip_meta ) {
+			// One query for all lessons, through the meta cache.
+			update_meta_cache( 'post', $ids );
+			foreach ( $ids as $id ) {
+				foreach ( (array) get_post_meta( $id ) as $meta_key => $meta_values ) {
+					// Raw (still serialized) values, last row wins - same as the old direct query.
+					$this->meta_data[ $id ][ $meta_key ] = end( $meta_values );
+				}
+			}
 		}
 		$lessons = [];
 		foreach ( $this->lessons as $lesson ) {

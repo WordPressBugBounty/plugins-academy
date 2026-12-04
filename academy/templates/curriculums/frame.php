@@ -23,12 +23,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 <meta charset="<?php bloginfo( 'charset' ); ?>">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <?php wp_head(); ?>
-<style>html,body{margin:0;background:transparent}body{padding:0}.academy-curriculum-frame__body{padding:0}</style>
+<?php academy_print_inline_style( 'academy-curriculum-frame', 'html,body{margin:0;background:transparent}body{padding:0}.academy-curriculum-frame__body{padding:0}' ); ?>
 </head>
 <body <?php body_class( 'academy-curriculum-frame' ); ?>>
 <div class="academy-curriculum-frame__body">
 	<?php
-	echo isset( $content ) ? $content : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- trusted rendered content.
+	echo \Academy\Helper::kses_rendered( isset( $content ) ? $content : '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered().
 	?>
 </div>
 <?php wp_footer(); ?>

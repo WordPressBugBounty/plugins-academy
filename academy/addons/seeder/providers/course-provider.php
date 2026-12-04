@@ -28,13 +28,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class CourseProvider extends AbstractSeederProvider {
 
-	/**
-	 * Cached self-hosted-video attachment id for the run (downloaded once).
-	 *
-	 * @var int|null
-	 */
-	private $video_attachment_id = null;
-
 	public function get_key() {
 		return 'course';
 	}
@@ -44,7 +37,7 @@ class CourseProvider extends AbstractSeederProvider {
 	}
 
 	public function get_description() {
-		return __( 'A full course with every lesson type (text, YouTube, Vimeo, self-hosted, external, embedded, shortcode) and a quiz covering every question type.', 'academy' );
+		return __( 'A full course with every lesson type (text, YouTube, Vimeo, embedded, shortcode) and a quiz covering every question type.', 'academy' );
 	}
 
 	public function get_dependencies() {
@@ -57,7 +50,6 @@ class CourseProvider extends AbstractSeederProvider {
 
 	public function seed( SeederContext $context, $count ) {
 		for ( $i = 0; $i < $count; $i++ ) {
-			$this->video_attachment_id = null;
 			$this->create_course( $context, $i );
 		}
 	}
@@ -152,7 +144,7 @@ class CourseProvider extends AbstractSeederProvider {
 		update_post_meta( $course_id, Manager::MARKER_META, 1 );
 		$context->record( 'course', $course_id );
 
-		if ( $author_id && ! AcademyHelper::has_user_meta_exists( $author_id, 'academy_instructor_course_id', $course_id ) ) {
+		if ( $author_id && ! \Academy\Helper::has_user_meta_exists( $author_id, 'academy_instructor_course_id', $course_id ) ) {
 			add_user_meta( $author_id, 'academy_instructor_course_id', $course_id );
 		}
 
@@ -177,7 +169,7 @@ class CourseProvider extends AbstractSeederProvider {
 	private function create_lesson( SeederContext $context, array $lesson, $featured_id, $is_previewable ) {
 		$title = $lesson['title'];
 
-		$video_source = SeederData::video_source_for( $lesson['source'], $this->resolve_video_attachment( $context, $lesson['source'] ) );
+		$video_source = SeederData::video_source_for( $lesson['source'] );
 
 		$meta = [
 			'featured_media' => (int) $featured_id,
@@ -210,31 +202,6 @@ class CourseProvider extends AbstractSeederProvider {
 		$context->record( 'lesson', $lesson_id );
 
 		return $lesson_id;
-	}
-
-	/**
-	 * The self-hosted lesson needs a real video attachment. Download it once per
-	 * course (best effort) and reuse. Non-html5 sources need no attachment.
-	 *
-	 * @param SeederContext $context Run context.
-	 * @param string        $source  Lesson source type.
-	 *
-	 * @return int Attachment id (0 when not applicable or download failed).
-	 */
-	private function resolve_video_attachment( SeederContext $context, $source ) {
-		if ( 'html5' !== $source ) {
-			return 0;
-		}
-
-		if ( null === $this->video_attachment_id ) {
-			$this->video_attachment_id = SeederData::sideload_video( SeederData::SAMPLE_VIDEO_URL );
-			if ( $this->video_attachment_id ) {
-				update_post_meta( $this->video_attachment_id, Manager::MARKER_META, 1 );
-				$context->record( 'attachment', $this->video_attachment_id );
-			}
-		}
-
-		return (int) $this->video_attachment_id;
 	}
 
 	/**

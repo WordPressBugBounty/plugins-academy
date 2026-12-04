@@ -30,7 +30,7 @@ $academy_wrapper = get_block_wrapper_attributes(
 	]
 );
 ?>
-<nav <?php echo $academy_wrapper; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+<nav <?php echo wp_kses_data( $academy_wrapper ); ?>>
 	<div
 		class="academy-dash-sidebar__head"
 		data-wp-interactive="academy/dashboard"
@@ -58,6 +58,7 @@ $academy_wrapper = get_block_wrapper_attributes(
 				</button>
 				<div class="academy-dash-user__menu" role="menu">
 					<div class="academy-dash-user__email"><?php echo esc_html( $academy_user->user_email ); ?></div>
+					<?php do_action( 'academy/templates/frontend_dashboard/after_user_email_popover' ); ?>
 					<?php do_action( 'academy/templates/frontend_dashboard/user_popover_menu_item_before_profile_menu' ); ?>
 					<a role="menuitem" class="academy-dash-user__item" href="<?php echo esc_url( Helper::get_frontend_dashboard_endpoint_url( 'profile' ) ); ?>"><i class="academy-icon academy-icon--profile" aria-hidden="true"></i><?php esc_html_e( 'Profile', 'academy' ); ?></a>
 					<a role="menuitem" class="academy-dash-user__item" href="<?php echo esc_url( Helper::get_frontend_dashboard_endpoint_url( 'settings' ) ); ?>"><i class="academy-icon academy-icon--settings" aria-hidden="true"></i><?php esc_html_e( 'Settings', 'academy' ); ?></a>
@@ -84,11 +85,20 @@ $academy_wrapper = get_block_wrapper_attributes(
 	<?php if ( ! empty( $attributes['showViewSwitch'] ) && count( $academy_areas ) > 1 ) : ?>
 		<nav class="academy-dashboard-view-tabs" role="tablist" aria-label="<?php esc_attr_e( 'Dashboard view', 'academy' ); ?>">
 			<?php foreach ( $academy_areas as $academy_key => $academy_area ) : ?>
+				<?php
+				$academy_tab_url = add_query_arg(
+					array(
+						'view'                => $academy_key,
+						'_academy_view_nonce' => wp_create_nonce( 'academy_dashboard_view' ),
+					),
+					Helper::get_frontend_dashboard_endpoint_url( 'index' )
+				);
+				?>
 				<a
 					role="tab"
 					aria-selected="<?php echo $academy_key === $academy_view ? 'true' : 'false'; ?>"
 					class="academy-dashboard-view-tabs__tab<?php echo $academy_key === $academy_view ? ' is-current' : ''; ?>"
-					href="<?php echo esc_url( add_query_arg( 'view', $academy_key, Helper::get_frontend_dashboard_endpoint_url( 'index' ) ) ); ?>"
+					href="<?php echo esc_url( $academy_tab_url ); ?>"
 					title="<?php echo esc_attr( $academy_area['label'] ); ?>"
 				>
 					<i class="<?php echo esc_attr( $academy_area['icon'] ); ?>" aria-hidden="true"></i>

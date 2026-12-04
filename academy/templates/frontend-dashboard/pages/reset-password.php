@@ -1,21 +1,22 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-	$menu_items = array(
+	$academy_menu_items = array(
 		'settings' => __( 'Profile', 'academy' ),
 		'reset-password' => __( 'Reset Password', 'academy' ),
 	);
 
 	if ( \Academy\Helper::current_user_has_access_frontend_dashboard_menu( 'withdraw' ) ) {
-		$menu_items['withdraw'] = __( 'Withdraw', 'academy' );
+		$academy_menu_items['withdraw'] = __( 'Withdraw', 'academy' );
 	}
 
 	\Academy\Helper::get_template(
 		'frontend-dashboard/pages/partials/sub-menu.php',
 		[
-			'menu' => apply_filters( 'academy/templates/frontend-dashboard/settings-content-menu', $menu_items )
+			'menu' => apply_filters( 'academy/templates/frontend-dashboard/settings-content-menu', $academy_menu_items )
 		]
 	);
 

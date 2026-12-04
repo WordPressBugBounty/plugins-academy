@@ -68,7 +68,9 @@ class Course extends \WP_REST_Controller {
 				array(
 					'methods'             => \WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'get_item_announcements' ),
-					'permission_callback' => array( $this, 'check_permission' ),
+					// Not check_permission(): a previewable lesson opens the curriculum to
+					// visitors, but announcements are for the course's own people.
+					'permission_callback' => array( $this, 'get_announcements_permissions_check' ),
 					'args'                => $get_item_args,
 				),
 				'schema' => array( $this, 'get_public_item_schema' ),
@@ -96,6 +98,9 @@ class Course extends \WP_REST_Controller {
 		// 03b — Enroll, resource-nested alias. Third-party integrations (e.g. the
 		// zenappbuilder mobile-app checkout flow) call enroll at this REST-conventional
 		// path — /academy_courses/{id}/enroll — instead of the flat /enroll above.
+		// It also answers GET for those integrations. A browser session cannot be
+		// tricked into it: cookie-authenticated REST requests without a valid
+		// X-WP-Nonce are treated as logged out and refused by enroll_permission().
 		register_rest_route(
 			$this->namespace,
 			'/' . $this->rest_base . '/(?P<id>[\d]+)/enroll',
@@ -382,7 +387,12 @@ class Course extends \WP_REST_Controller {
 		// Allow visitors/non-enrolled users through when the course exposes previewable
 		// lesson(s). Per-topic `is_accessible` flags in the response keep every
 		// non-previewable topic locked, so only the preview content is reachable.
-		if ( \Academy\Helper::course_has_previewable_lesson( $course_id ) ) {
+		if (
+			'academy_courses' === get_post_type( $course_id ) &&
+			'publish' === get_post_status( $course_id ) &&
+			empty( post_password_required( $course_id ) ) &&
+			\Academy\Helper::course_has_previewable_lesson( $course_id )
+		) {
 			return true;
 		}
 
@@ -481,18 +491,13 @@ class Course extends \WP_REST_Controller {
 			return $settings_permission;
 		}
 
-		if ( current_user_can( 'manage_options' ) ) {
-			return true;
-		}
-
-		$user_id = get_current_user_id();
-		if ( \Academy\Helper::is_enrolled( $course_id, $user_id ) && \Academy\Helper::is_completed_course( $course_id, $user_id ) ) {
+		if ( \Academy\Helper::can_user_review_course( $course_id, get_current_user_id() ) ) {
 			return true;
 		}
 
 		return new \WP_Error(
 			'rest_forbidden',
-			esc_html__( 'You must enroll in and complete this course before submitting a review.', 'academy' ),
+			esc_html( \Academy\Helper::get_review_not_allowed_message() ),
 			array( 'status' => 403 )
 		);
 	}
@@ -948,8 +953,7 @@ class Course extends \WP_REST_Controller {
 		// reading; progress needs access to this topic of this course (a
 		// preview lesson itself stays markable).
 		$is_preview_lesson = 'lesson' === $topic_type
-			&& \Academy\Helper::get_lesson_meta( $topic_id, 'is_previewable' )
-			&& \Academy\Helper::is_course_curriculum( $course_id, $topic_id, 'lesson' );
+			&& \Academy\Helper::is_previewable_lesson_of_published_course( $course_id, $topic_id );
 		if ( ! $user_id || ( ! \Academy\Helper::has_permission_to_access_curriculum( $course_id, $user_id, $topic_id, $topic_type ) && ! $is_preview_lesson ) ) {
 			return new \WP_Error(
 				'rest_forbidden',
@@ -1170,7 +1174,7 @@ class Course extends \WP_REST_Controller {
 	}
 
 	/**
-	 * Unused — kept for backwards-compatibility with any external hook consumers.
+	 * Permission callback for the course announcements route.
 	 *
 	 * @param \WP_REST_Request $request
 	 */

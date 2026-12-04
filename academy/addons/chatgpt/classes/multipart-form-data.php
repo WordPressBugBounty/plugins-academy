@@ -16,9 +16,9 @@ class MultipartFormData {
 		$this->body     = '';
 		$this->process();
 	}
-	protected function make_array_flat( array $array, ?string $prefix = null ): array {
+	protected function make_array_flat( array $items, ?string $prefix = null ): array {
 		$result = [];
-		foreach ( $array as $key => $value ) {
+		foreach ( $items as $key => $value ) {
 			$prefixed_key = $prefix ? $prefix . '[' . $key . ']' : $key;
 			if ( is_array( $value ) ) {
 				$result = array_merge( $result, $this->make_array_flat( $value, $prefixed_key ) );

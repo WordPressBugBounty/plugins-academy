@@ -20,8 +20,9 @@ class Listeners extends BaseListeners {
 		try {
 			$this->dispatch_webhook( $event_name, $webhook, $payload );
 		} catch ( Exception $e ) {
-			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-			echo $e->getMessage();
+			if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+				echo esc_html( $e->getMessage() );
+			}
 		}
 	}
 
@@ -65,30 +66,19 @@ class Listeners extends BaseListeners {
 					'course_publish'                => Listeners\CoursePublished::class,
 					'lesson_publish'                => Listeners\LessonPublished::class,
 					'quiz_publish'                  => Listeners\QuizPublished::class,
-					'assignment_publish'            => Listeners\AssignmentPublish::class,
 					'announcement_publish'          => Listeners\AnnouncementPublish::class,
-					'tutor_booking_publish'         => Listeners\TutorBookingPublish::class,
 					'new_student_registration'      => Listeners\NewStudentRegistration::class,
 					'new_instructor_registration'   => Listeners\NewInstructorRegistration::class,
 					'new_enroll'                    => Listeners\NewEnrollment::class,
 					'course_completed'              => Listeners\CourseCompleted::class,
 					'lesson_completed'              => Listeners\LessonCompleted::class,
 					'quiz_completed'                => Listeners\QuizCompleted::class,
-					'tutor_booking_completed'       => Listeners\TutorBookingCompleted::class,
-					'assignment_completed'          => Listeners\AssignmentCompleted::class,
 					'quiz_attempt_status_pending'   => Listeners\QuizAttemptStatusPending::class,
 					'quiz_attempt_status_passed'    => Listeners\QuizAttemptStatusPassed::class,
 					'quiz_attempt_status_failed'    => Listeners\QuizAttemptStatusFailed::class,
 					'new_course_review'             => Listeners\NewCourseReview::class,
-					'tutor_booking_review'          => Listeners\TutorBookingReview::class,
 					'new_question_in_course'        => Listeners\InsertCourseQA::class,
 					'new_Reply_to_question'         => Listeners\ReplyCourseQA::class,
-					'submitted_assignment'          => Listeners\SubmittedAssignment::class,
-					'evaluate_submitted_assignment' => Listeners\EvaluateSubmittedAssignment::class,
-					'tutor_booking_booked'          => Listeners\TutorBookingBooked::class,
-					'zoom_publish'                  => Listeners\ZoomPublish::class,
-					'zoom_complete'                => Listeners\ZoomCompleted::class,
-					'course-bundle_publish'         => Listeners\CourseBundlePublish::class,
 				)
 			)
 		);

@@ -43,12 +43,12 @@ class Bootstrap {
 		return $rules;
 	}
 
-	public static function save_fields( array $data, array $payload, array $default ): array {
+	public static function save_fields( array $data, array $payload, array $defaults ): array {
 		$existing = BaseSettings::get_saved_data();
 
-		$data['gumlet_collection_id']     = sanitize_text_field( $payload['gumlet_collection_id'] ?? $default['gumlet_collection_id'] );
-		$data['gumlet_token_expiry']      = absint( $payload['gumlet_token_expiry'] ?? $default['gumlet_token_expiry'] );
-		$data['gumlet_signed_url_enabled'] = $payload['gumlet_signed_url_enabled'] ?? $default['gumlet_signed_url_enabled'];
+		$data['gumlet_collection_id']     = sanitize_text_field( $payload['gumlet_collection_id'] ?? $defaults['gumlet_collection_id'] );
+		$data['gumlet_token_expiry']      = absint( $payload['gumlet_token_expiry'] ?? $defaults['gumlet_token_expiry'] );
+		$data['gumlet_signed_url_enabled'] = $payload['gumlet_signed_url_enabled'] ?? $defaults['gumlet_signed_url_enabled'];
 
 		$new_secret = trim( $payload['gumlet_token_secret'] ?? '' );
 		if ( ! empty( $new_secret ) ) {

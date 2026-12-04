@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -21,18 +22,21 @@ if ( ! $course_id ) {
 ?>
 
 <div class="academy-lesson-topbar academy-lesson-topbar--sticky">
+	<?php // Same markup as the React learn page top bar: collapse button · divider · ‹ course title. ?>
 	<div class="academy-lesson-topbar__left">
-		<a class="academy-lesson-breadcrumb" href="<?php echo esc_url( get_the_permalink( $course_id ) ); ?>" title="<?php esc_attr_e( 'Back to course details', 'academy' ); ?>">
-			<span class="academy-lesson-breadcrumb__back"><span class="academy-icon academy-icon--arrow-left"></span></span>
-			<span class="academy-lesson-breadcrumb__text">
-				<small><?php esc_html_e( 'Back to course', 'academy' ); ?></small>
-				<b><?php echo esc_html( get_the_title( $course_id ) ); ?></b>
-			</span>
-		</a>
-		<button type="button" class="academy-lesson-curriculum-toggle" data-academy-drawer-open="curriculum" aria-label="<?php esc_attr_e( 'Course content', 'academy' ); ?>" title="<?php esc_attr_e( 'Course content', 'academy' ); ?>">
-			<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"></path></svg>
-			<span class="academy-lesson-curriculum-toggle__label"><?php esc_html_e( 'Course content', 'academy' ); ?></span>
+		<button type="button" class="academy-lesson-topbar__toggle<?php echo 'right' === \Academy\Helper::get_settings( 'learn_page_sidebar_position', 'left' ) ? ' academy-lesson-topbar__toggle--right' : ''; ?>" data-academy-drawer-open="curriculum" aria-expanded="false" aria-label="<?php esc_attr_e( 'Course content', 'academy' ); ?>" title="<?php esc_attr_e( 'Course content', 'academy' ); ?>">
+			<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+				<rect x="3" y="4" width="18" height="16" rx="2.5"></rect>
+				<path d="M9 4v16"></path>
+				<path class="academy-lesson-topbar__toggle-chevron" d="M15 10l-2 2 2 2"></path>
+			</svg>
 		</button>
+		<span class="academy-lesson-topbar__divider" aria-hidden="true"></span>
+		<a class="academy-lesson-topbar__back" href="<?php echo esc_url( get_the_permalink( $course_id ) ); ?>" title="<?php esc_attr_e( 'Back to course details', 'academy' ); ?>">
+			<svg class="academy-lesson-topbar__back-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"></path></svg>
+			<span class="screen-reader-text"><?php esc_html_e( 'Back to course:', 'academy' ); ?></span>
+			<span class="academy-lesson-topbar__course-title"><?php echo esc_html( get_the_title( $course_id ) ); ?></span>
+		</a>
 	</div>
 	<div class="academy-lesson-topbar__right">
 		<button type="button" class="academy-progress-trigger" data-academy-drawer-open="progress" aria-label="<?php esc_attr_e( 'Your progress', 'academy' ); ?>">
@@ -45,8 +49,10 @@ if ( ! $course_id ) {
 			</div>
 			<span class="academy-progress-trigger__label"><?php echo esc_html( $progress_ber_text ); ?></span>
 		</button>
-		<?php if ( $is_note_on ) : ?>
-			<div id="academy-notebook-mount" data-course-id="<?php echo esc_attr( $course_id ); ?>"></div>
+		<?php if ( $is_note_on && is_user_logged_in() ) : ?>
+			<button type="button" class="academy-lesson-activity-btn academy-lesson-activity-btn--text" data-academy-drawer-open="notes" aria-label="<?php esc_attr_e( 'Take Note', 'academy' ); ?>" title="<?php esc_attr_e( 'Take Note', 'academy' ); ?>">
+				<?php esc_html_e( 'Take Note', 'academy' ); ?>
+			</button>
 		<?php endif; ?>
 		<?php if ( $is_ann_on ) : ?>
 			<button type="button" class="academy-lesson-activity-btn" data-academy-drawer-open="announcements" aria-label="<?php esc_attr_e( 'Announcements', 'academy' ); ?>" title="<?php esc_attr_e( 'Announcements', 'academy' ); ?>">

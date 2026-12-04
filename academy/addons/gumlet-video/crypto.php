@@ -26,14 +26,14 @@ class Crypto {
 		if ( false === $ct ) {
 			return '';
 		}
-		return base64_encode( $iv . $ct );
+		return base64_encode( $iv . $ct ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- stores binary ciphertext as text.
 	}
 
 	public static function decrypt( string $encoded ): string {
 		if ( empty( $encoded ) ) {
 			return '';
 		}
-		$data = base64_decode( $encoded, true );
+		$data = base64_decode( $encoded, true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- reads binary ciphertext stored by encrypt().
 		if ( false === $data || strlen( $data ) < 17 ) {
 			return '';
 		}
@@ -48,7 +48,7 @@ class Crypto {
 		if ( empty( $value ) ) {
 			return false;
 		}
-		$decoded = base64_decode( $value, true );
+		$decoded = base64_decode( $value, true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- format check for encrypt() output.
 		return false !== $decoded && strlen( $decoded ) >= 17;
 	}
 }

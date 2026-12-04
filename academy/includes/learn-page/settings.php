@@ -88,6 +88,61 @@ class Settings {
 	}
 
 	/**
+	 * Customize → Learn Page colours as CSS for the classic player
+	 * (#academyLessonsWrap). The block learn page sets its own, as variables
+	 * on its wrapper.
+	 *
+	 * Scoped by the ID so the colours win over the player's own backgrounds.
+	 * The curriculum rows are made transparent rather than repainted, so the
+	 * player's own current-topic highlight still shows when no colour is set
+	 * for it.
+	 *
+	 * @param array $colors Clean colours, as from colors().
+	 * @return string CSS; empty when no colour is set.
+	 */
+	public static function classic_css( array $colors ) {
+		$wrap  = '#academyLessonsWrap';
+		$scope = [
+			'light' => $wrap . ':not([data-academy-user-theme="dark"])',
+			'dark'  => $wrap . '[data-academy-user-theme="dark"]',
+		];
+		$css   = '';
+		foreach ( $scope as $mode => $s ) {
+			$c = isset( $colors[ $mode ] ) ? $colors[ $mode ] : [];
+			if ( ! empty( $c['topbar'] ) ) {
+				$css .= "{$s} .academy-lesson-topbar{background:{$c['topbar']}}";
+			}
+			if ( ! empty( $c['sidebar'] ) ) {
+				$body = "{$s} .academy-curriculum-drawer-body";
+				$css .= "{$s} .academy-learn-drawer:has(.academy-curriculum-drawer-body){background:{$c['sidebar']}}";
+				// The drawer body's scroll-edge fade covers are painted in the
+				// surface colour, which shows as white bands on a custom colour.
+				$css .= "{$s} .academy-learn-drawer:has(.academy-curriculum-drawer-body) .academy-learn-drawer__body"
+					. "{background-image:linear-gradient({$c['sidebar']} 30%,rgba(0,0,0,0)),linear-gradient(rgba(0,0,0,0),{$c['sidebar']} 70%),"
+					. 'radial-gradient(farthest-side at 50% 0,rgba(0,0,0,.12),rgba(0,0,0,0)),radial-gradient(farthest-side at 50% 100%,rgba(0,0,0,.12),rgba(0,0,0,0))}';
+				$css .= "{$body} :is(.academy-learn-page-topics,.academy-learn-page-topics-title,.academy-learn-page-topics-sub-topics,.academy-sub-topics-title),"
+					. "{$body} :is(.academy-learn-page-topics-lesson-item,.academy-sub-topics-lesson-item):not([class*=\"--playing\"]),"
+					. "{$body} :is(.academy-learn-page-topics-lesson-item,.academy-sub-topics-lesson-item):not([class*=\"--playing\"]) [class*=\"lesson-item__btn\"]"
+					. '{background:transparent}';
+			}
+			if ( ! empty( $c['content'] ) ) {
+				// The body too: a short lesson leaves page showing below the wrap.
+				$css .= "body:has({$s}),{$s},{$s} .academy-lesson-content-wrapper{background:{$c['content']}}";
+			}
+			if ( ! empty( $c['footer'] ) ) {
+				$css .= "{$s} .academy-learn-footer-bar{background:{$c['footer']}}";
+			}
+			if ( ! empty( $c['current'] ) ) {
+				$css .= "{$s} .academy-curriculum-drawer-body [class*=\"lesson-item--playing\"],"
+					. "{$s} .academy-curriculum-drawer-body [class*=\"lesson-item--playing\"] [class*=\"lesson-item__btn\"]"
+					. "{background:{$c['current']}}";
+			}
+		}//end foreach
+
+		return $css;
+	}
+
+	/**
 	 * The options in use.
 	 *
 	 * @return array

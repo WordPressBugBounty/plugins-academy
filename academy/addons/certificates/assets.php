@@ -34,10 +34,8 @@ class Assets {
 	 * On the certificate builder page: register the same fonts the PDF uses as
 	 * font-face rules so the canvas is WYSIWYG, and load the media library for
 	 * the image/background pickers.
-	 *
-	 * @param string $hook Current admin page hook.
 	 */
-	public function enqueue_builder_assets( $hook ) {
+	public function enqueue_builder_assets() {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only page check, no state change.
 		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
 		if ( 'academy-certificates' !== $page ) {

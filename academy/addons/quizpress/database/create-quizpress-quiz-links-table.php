@@ -20,7 +20,7 @@ class CreateQuizpressQuizLinksTable {
 	 */
 	public static function up( $prefix, $charset_collate ) {
 		$table_name = $prefix . ACADEMY_PLUGIN_SLUG . '_quizpress_quiz_links';
-		$sql        = "CREATE TABLE IF NOT EXISTS $table_name (
+		$sql        = "CREATE TABLE $table_name (
 			id bigint(20) unsigned NOT NULL auto_increment,
 			quiz_id bigint(20) unsigned NOT NULL,
 			course_id bigint(20) unsigned NOT NULL,
@@ -29,6 +29,7 @@ class CreateQuizpressQuizLinksTable {
 			KEY quiz_id (quiz_id),
 			UNIQUE KEY quiz_course_topic (quiz_id, course_id, topic_id)
 		) $charset_collate;";
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		dbDelta( $sql );
 	}
 }

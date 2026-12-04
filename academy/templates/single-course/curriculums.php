@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly
 }
@@ -14,43 +15,43 @@ if ( empty( $curriculums ) || empty( $course_id ) ) {
 	<ul class="academy-accordion">
 		<?php
 		if ( is_array( $curriculums ) && count( $curriculums ) ) :
-			foreach ( $curriculums as $curriculum_item_index => $curriculum_item ) :
+			foreach ( $curriculums as $academy_curriculum_item_index => $academy_curriculum_item ) :
 				?>
-		<li <?php echo 0 === $curriculum_item_index && true === $topics_first_item_open_status ? 'class="active"' : ''; ?>>
-			<a class="academy-accordion__title"><?php echo esc_html( $curriculum_item['title'] ); ?></a>
+		<li <?php echo 0 === $academy_curriculum_item_index && true === $topics_first_item_open_status ? 'class="active"' : ''; ?>>
+			<a class="academy-accordion__title"><?php echo esc_html( $academy_curriculum_item['title'] ); ?></a>
 			<div class="academy-accordion__body">
 				<?php
-				if ( is_array( $curriculum_item['topics'] ) && count( $curriculum_item['topics'] ) > 0 ) {
+				if ( is_array( $academy_curriculum_item['topics'] ) && count( $academy_curriculum_item['topics'] ) > 0 ) {
 					?>
 						<ul class="academy-lesson-list">
 					<?php
-					foreach ( $curriculum_item['topics'] as $index => $topic ) {
-						if ( 'sub-curriculum' === $topic['type'] ) : ?>
+					foreach ( $academy_curriculum_item['topics'] as $academy_index => $academy_topic ) {
+						if ( 'sub-curriculum' === $academy_topic['type'] ) : ?>
 								<ul class="academy-accordion academy-sub-curriculum-accordion">
-								<li <?php echo 0 === $curriculum_item_index && 'on' === $topics_first_item_open_status ? 'class="active"' : ''; ?>>
-								<a class="academy-accordion__title"><?php echo esc_html( $topic['name'] ); ?></a>
+								<li <?php echo 0 === $academy_curriculum_item_index && 'on' === $topics_first_item_open_status ? 'class="active"' : ''; ?>>
+								<a class="academy-accordion__title"><?php echo esc_html( $academy_topic['name'] ); ?></a>
 								<div class="academy-accordion__body">
 									<ul class="academy-lesson-list">
 									<?php
 									// Sub Curriculums loop
-									if ( is_array( $topic['topics'] ) && count( $topic['topics'] ) > 0 ) :
-										foreach ( $topic['topics'] as $sub_index => $sub_topic ) : ?>
+									if ( is_array( $academy_topic['topics'] ) && count( $academy_topic['topics'] ) > 0 ) :
+										foreach ( $academy_topic['topics'] as $academy_sub_index => $academy_sub_topic ) : ?>
 											<li class="academy-lesson-list__item academy-sub-lesson-list__item">
 											<div class="academy-entry-content">
-											<i class="<?php echo esc_attr( \Academy\Helper::get_topic_icon_class_name( $sub_topic['type'] ) ); ?>" aria-hidden="true"></i>
-											<h4 class="academy-entry-title"><?php echo esc_html( $sub_topic['name'] ); ?></h4>
+											<i class="<?php echo esc_attr( \Academy\Helper::get_topic_icon_class_name( $academy_sub_topic['type'] ) ); ?>" aria-hidden="true"></i>
+											<h4 class="academy-entry-title"><?php echo esc_html( $academy_sub_topic['name'] ); ?></h4>
 											<?php
-											if ( isset( $sub_topic['duration'] ) ) : ?>
-												<span class="academy-entry-time"><?php echo esc_html( $sub_topic['duration'] ); ?></span>
+											if ( isset( $academy_sub_topic['duration'] ) ) : ?>
+												<span class="academy-entry-time"><?php echo esc_html( $academy_sub_topic['duration'] ); ?></span>
 												<?php
 												endif;
 											?>
 											</div>
 												<div class="academy-entry-control">
 												<?php
-												if ( isset( $sub_topic['is_accessible'] ) && ! empty( $sub_topic['is_accessible'] ) ) :
+												if ( isset( $academy_sub_topic['is_accessible'] ) && ! empty( $academy_sub_topic['is_accessible'] ) ) :
 													?>
-													<a href="<?php echo esc_url( \Academy\Helper::get_topic_play_link( $sub_topic, $course_id ) ); ?>" class="academy-btn-play academy-btn-lesson-preview">
+													<a href="<?php echo esc_url( \Academy\Helper::get_topic_play_link( $academy_sub_topic, $course_id ) ); ?>" class="academy-btn-play academy-btn-lesson-preview">
 														<i class="academy-icon academy-icon--eye"></i>
 													</a>
 												<?php else : ?>
@@ -73,20 +74,20 @@ if ( empty( $curriculums ) || empty( $course_id ) ) {
 										?>
 								<li class="academy-lesson-list__item">
 									<div class="academy-entry-content">
-										<i class="<?php echo esc_attr( \Academy\Helper::get_topic_icon_class_name( $topic['type'] ) ); ?>" aria-hidden="true"></i>
-										<h4 class="academy-entry-title"><?php echo esc_html( wp_strip_all_tags( isset( $topic['name'] ) ? $topic['name'] : '' ) ); ?></h4>
+										<i class="<?php echo esc_attr( \Academy\Helper::get_topic_icon_class_name( $academy_topic['type'] ) ); ?>" aria-hidden="true"></i>
+										<h4 class="academy-entry-title"><?php echo esc_html( wp_strip_all_tags( isset( $academy_topic['name'] ) ? $academy_topic['name'] : '' ) ); ?></h4>
 										<?php
-										if ( isset( $topic['duration'] ) ) : ?>
-										<span class="academy-entry-time"><?php echo esc_html( $topic['duration'] ); ?></span>
+										if ( isset( $academy_topic['duration'] ) ) : ?>
+										<span class="academy-entry-time"><?php echo esc_html( $academy_topic['duration'] ); ?></span>
 											<?php
 											endif;
 										?>
 									</div>
 									<div class="academy-entry-control">
 										<?php
-										if ( isset( $topic['is_accessible'] ) && ! empty( $topic['is_accessible'] ) ) :
+										if ( isset( $academy_topic['is_accessible'] ) && ! empty( $academy_topic['is_accessible'] ) ) :
 											?>
-											<a href="<?php echo esc_url( \Academy\Helper::get_topic_play_link( $topic, $course_id ) ); ?>" class="academy-btn-play academy-btn-lesson-preview">
+											<a href="<?php echo esc_url( \Academy\Helper::get_topic_play_link( $academy_topic, $course_id ) ); ?>" class="academy-btn-play academy-btn-lesson-preview">
 												<i class="academy-icon academy-icon--eye"></i>
 											</a>
 										<?php else : ?>

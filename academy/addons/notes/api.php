@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter -- only $wpdb-prefixed internal table names are interpolated; values use $wpdb->prepare()
 namespace AcademyNotes;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -62,6 +63,27 @@ class API {
 		return is_user_logged_in();
 	}
 
+	/**
+	 * A note may only reference a real Academy course the user is enrolled in,
+	 * teaches, or can manage.
+	 *
+	 * @param int $course_id Course ID.
+	 * @return bool
+	 */
+	private function can_note_course( $course_id ) {
+		$course_id = (int) $course_id;
+		if ( 'academy_courses' !== get_post_type( $course_id ) ) {
+			return false;
+		}
+		$user_id = get_current_user_id();
+		// Administrators, the course author and its assigned instructors. A bare
+		// edit_post check is not enough: it passes for every instructor.
+		if ( \Academy\Helper::current_user_can_manage_course( $course_id, $user_id ) ) {
+			return true;
+		}
+		return (bool) \Academy\Helper::is_enrolled( $course_id, $user_id );
+	}
+
 	private function table() {
 		return Database::get_table_name();
 	}
@@ -93,7 +115,7 @@ class API {
 		return array(
 			'id'           => (int) $row->id,
 			'course_id'    => $course_id,
-			'course_title' => $course_id ? get_the_title( $course_id ) : '',
+			'course_title' => ( $course_id && $this->can_note_course( $course_id ) ) ? get_the_title( $course_id ) : '',
 			'topic_id'     => $topic_id,
 			'topic_type'   => $row->topic_type,
 			'note_type'    => $row->note_type,
@@ -139,16 +161,16 @@ class API {
 
 		$where_sql = implode( ' AND ', $where );
 
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$total = (int) $wpdb->get_var(
-			$wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE {$where_sql}", $params )
+			$wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE {$where_sql}", array_merge( array( $table ), $params ) )
 		);
 
-		$query_params = array_merge( $params, array( $per_page, $offset ) );
+		$query_params = array_merge( array( $table ), $params, array( $per_page, $offset ) );
 		// phpcs:disable WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are generated to match the values
 		$rows         = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT * FROM {$table} WHERE {$where_sql} ORDER BY created_at DESC LIMIT %d OFFSET %d",
+				"SELECT * FROM %i WHERE {$where_sql} ORDER BY created_at DESC LIMIT %d OFFSET %d",
 				$query_params
 			)
 		);
@@ -176,14 +198,27 @@ class API {
 			: null;
 		$now = current_time( 'mysql' );
 
+		$course_id = (int) $request->get_param( 'course_id' );
+		if ( $course_id && ! $this->can_note_course( $course_id ) ) {
+			return new WP_Error( 'academy_note_forbidden', __( 'You do not have access to this course.', 'academy' ), array( 'status' => 403 ) );
+		}
+
+		// A note attached to a lesson or quiz must point at an item that is really
+		// in that course's curriculum.
+		$topic_id   = (int) $request->get_param( 'topic_id' );
+		$topic_type = sanitize_key( (string) $request->get_param( 'topic_type' ) );
+		if ( $topic_id && ( ! $course_id || ! \Academy\Helper::is_course_curriculum( $course_id, $topic_id, $topic_type ) ) ) {
+			return new WP_Error( 'academy_note_topic', __( 'This item is not part of the course.', 'academy' ), array( 'status' => 400 ) );
+		}
+
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery
 		$wpdb->insert(
 			$this->table(),
 			array(
 				'user_id'    => get_current_user_id(),
-				'course_id'  => (int) $request->get_param( 'course_id' ),
-				'topic_id'   => (int) $request->get_param( 'topic_id' ),
-				'topic_type' => sanitize_key( (string) $request->get_param( 'topic_type' ) ),
+				'course_id'  => $course_id,
+				'topic_id'   => $topic_id,
+				'topic_type' => $topic_type,
 				'note_type'  => $note_type,
 				'video_time' => $video_time,
 				'content'    => $content,
@@ -246,7 +281,7 @@ class API {
 		$table = $this->table();
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- only $wpdb-prefixed table names / generated placeholders are interpolated; values are prepared
 		return $wpdb->get_row(
-			$wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d AND user_id = %d", $id, get_current_user_id() )
+			$wpdb->prepare( 'SELECT * FROM %i WHERE id = %d AND user_id = %d', $table, $id, get_current_user_id() )
 		);
 		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 	}

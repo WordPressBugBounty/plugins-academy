@@ -19,7 +19,7 @@ class CreateQuizAnswersTable {
 	 */
 	public static function schema( $prefix, $charset_collate ) {
 		$table_name = self::table_name( $prefix );
-		return "CREATE TABLE IF NOT EXISTS $table_name (
+		return "CREATE TABLE $table_name (
             answer_id bigint(20) unsigned NOT NULL auto_increment,
             quiz_id bigint(20) DEFAULT NULL,
             question_id bigint(20) DEFAULT NULL,
@@ -37,6 +37,7 @@ class CreateQuizAnswersTable {
 	}
 
 	public static function up( $prefix, $charset_collate ) {
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		dbDelta( self::schema( $prefix, $charset_collate ) );
 	}
 }

@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter -- only $wpdb-prefixed internal table names are interpolated; values use $wpdb->prepare()
 namespace Academy\Classes;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -126,39 +127,39 @@ class Query {
 		$downloads_table = $wpdb->prefix . ACADEMY_PLUGIN_SLUG . '_attachment_downloads';
 
 		if ( 'lesson' === $object_type ) {
-			$object_title_join  = "LEFT JOIN {$wpdb->prefix}academy_lessons AS obj ON obj.ID = d.object_id";
-			$object_title_field = 'obj.lesson_title';
+			$object_table       = $wpdb->prefix . 'academy_lessons';
+			$object_title_field = 'lesson_title';
 		} else {
-			$object_title_join  = "LEFT JOIN {$wpdb->posts} AS obj ON obj.ID = d.object_id";
-			$object_title_field = 'obj.post_title';
+			$object_table       = $wpdb->posts;
+			$object_title_field = 'post_title';
 		}
 
 		$object_ids_placeholder = implode( ', ', array_fill( 0, count( $object_ids ), '%d' ) );
 
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPressVIPMinimum.Variables.RestrictedVariables.user_meta__wpdb__users -- only $wpdb-prefixed table names / generated placeholders are interpolated; values are prepared; reporting JOIN on users/usermeta that get_users() cannot express
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPressVIPMinimum.Variables.RestrictedVariables.user_meta__wpdb__users, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- only $wpdb-prefixed table names / generated placeholders are interpolated; values are prepared; reporting JOIN on users/usermeta that get_users() cannot express
 		$results = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT
 					d.user_id,
 					u.display_name AS user_name,
 					d.object_id,
-					{$object_title_field} AS object_title,
+					obj.%i AS object_title,
 					d.attachment_id,
 					att.post_title AS attachment_title,
 					COUNT(*) AS download_count,
 					MAX(d.downloaded_at) AS last_downloaded_at
-				FROM {$downloads_table} AS d
+				FROM %i AS d
 				LEFT JOIN {$wpdb->users} AS u ON u.ID = d.user_id
 				LEFT JOIN {$wpdb->posts} AS att ON att.ID = d.attachment_id
-				{$object_title_join}
+				LEFT JOIN %i AS obj ON obj.ID = d.object_id
 				WHERE d.object_type = %s
 				AND d.object_id IN ($object_ids_placeholder)
 				GROUP BY d.user_id, d.attachment_id
 				ORDER BY last_downloaded_at DESC",
-				array_merge( array( $object_type ), $object_ids )
+				...array_merge( array( $object_title_field, $downloads_table, $object_table, $object_type ), $object_ids )
 			)
 		);
-		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPressVIPMinimum.Variables.RestrictedVariables.user_meta__wpdb__users
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPressVIPMinimum.Variables.RestrictedVariables.user_meta__wpdb__users, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 
 		return $results ? $results : array();
 	}

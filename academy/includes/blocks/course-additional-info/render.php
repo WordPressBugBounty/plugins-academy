@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 $academy_layout = in_array( $attributes['layout'] ?? 'default', [ 'default', 'tabs', 'accordion' ], true ) ? $attributes['layout'] : 'default';
 
 if ( 'default' === $academy_layout ) {
-	echo \Academy\Blocks::render_course_section( 'academy_single_course_addition_info', $block ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the shortcode templates and core.
+	echo \Academy\Helper::kses_rendered( \Academy\Blocks::render_course_section( 'academy_single_course_addition_info', $block ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered().
 	return;
 }
 
@@ -66,7 +66,7 @@ $academy_list = static function ( $items ) {
 	echo '</ul>';
 };
 ?>
-<div <?php echo $academy_wrapper; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by core. ?>>
+<div <?php echo wp_kses_data( $academy_wrapper ); ?>>
 	<?php if ( 'tabs' === $academy_layout ) : ?>
 		<div class="academy-info academy-info--tabs" data-academy-tabs>
 			<div class="academy-info__tabs" role="tablist">

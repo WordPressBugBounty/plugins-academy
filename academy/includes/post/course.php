@@ -14,18 +14,39 @@ class Course extends AbstractPostHandler {
 		$this->actions = array(
 			'save_topic_mark_as_complete' => array(
 				'callback' => array( $this, 'save_topic_mark_as_complete' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+					'topic_id' => 'integer',
+					'topic_type' => 'string',
+				),
 				'capability'    => 'read'
 			),
 			'insert_question' => array(
 				'callback' => array( $this, 'insert_question' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+					'parent' => 'integer',
+					'content' => 'string',
+					'status' => 'string',
+					'title' => 'string',
+				),
 				'capability'    => 'read'
 			),
 			'student_register_as_instructor' => array(
 				'callback' => array( $this, 'student_register_as_instructor' ),
+				'payload'  => array(
+					'action' => 'string',
+				),
 				'capability'    => 'read'
 			),
 			'insert_lesson_comments' => array(
 				'callback' => array( $this, 'insert_lesson_comments' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+					'lesson_id' => 'integer',
+					'parent' => 'integer',
+					'content' => 'string',
+				),
 				'capability' => 'read',
 			)
 		);
@@ -80,11 +101,20 @@ class Course extends AbstractPostHandler {
 		$current_user = wp_get_current_user();
 
 		if ( current_user_can( 'manage_options' ) || \Academy\Helper::is_instructor_of_this_course( $current_user->ID, $course_id ) || \Academy\Helper::is_enrolled( $course_id, $current_user->ID ) || \Academy\Helper::is_public_course( $course_id ) ) {
+			// A reply has to answer a Q&A thread of this same course, and the status
+			// follows from what is posted, never from the request.
+			$parent_id = (int) ( $payload['parent'] ?? 0 );
+			if ( $parent_id > 0 ) {
+				$parent_comment = get_comment( $parent_id );
+				if ( ! $parent_comment || 'academy_qa' !== $parent_comment->comment_type || (int) $parent_comment->comment_post_ID !== (int) $course_id ) {
+					wp_die( esc_html__( 'You do not have the permission to do this.', 'academy' ) );
+				}
+			}
 			$comment_data = array(
 				'comment_post_ID'      => $course_id,
-				'comment_parent'       => $payload['parent'] ?? 0,
+				'comment_parent'       => $parent_id,
 				'comment_content'      => $payload['content'],
-				'comment_approved'     => $payload['status'],
+				'comment_approved'     => $parent_id > 0 ? 'answered' : 'waiting_for_answer',
 				'comment_type'         => 'academy_qa',
 				'user_id'              => $current_user->ID,
 				'comment_author'       => $current_user->user_login,
@@ -113,7 +143,7 @@ class Course extends AbstractPostHandler {
 				exit;
 			}
 		}//end if
-		wp_die( 'You do not have the permission to do this.' );
+		wp_die( esc_html__( 'You do not have the permission to do this.', 'academy' ) );
 	}
 
 	public function student_register_as_instructor( $form_data ) {
@@ -135,7 +165,7 @@ class Course extends AbstractPostHandler {
 			exit;
 		}
 
-		wp_die( 'You do not have the permission to do this.' );
+		wp_die( esc_html__( 'You do not have the permission to do this.', 'academy' ) );
 	}
 
 	public function insert_lesson_comments( $form_data ) {
@@ -152,6 +182,23 @@ class Course extends AbstractPostHandler {
 		$current_user = wp_get_current_user();
 
 		if ( current_user_can( 'manage_options' ) || \Academy\Helper::is_instructor_of_this_course( $current_user->ID, $course_id ) || \Academy\Helper::is_enrolled( $course_id, $current_user->ID ) || \Academy\Helper::is_public_course( $course_id ) ) {
+			// The lesson must belong to this course, and a reply must answer a
+			// lesson comment on the same lesson and course.
+			if ( ! \Academy\Helper::is_lesson_in_course( $lesson_id, $course_id ) ) {
+				wp_die( 'Invalid lesson.' );
+			}
+			$parent_id = (int) ( $payload['parent'] ?? 0 );
+			if ( $parent_id > 0 ) {
+				$parent_comment = get_comment( $parent_id );
+				if (
+					! $parent_comment
+					|| 'Academy' !== $parent_comment->comment_agent
+					|| (int) $parent_comment->comment_post_ID !== (int) $lesson_id
+					|| (int) get_comment_meta( $parent_id, 'academy_comment_course_id', true ) !== (int) $course_id
+				) {
+					wp_die( 'Invalid parent comment.' );
+				}
+			}
 			$comment_data = array(
 				'comment_post_ID'      => $lesson_id,
 				'comment_parent'       => $payload['parent'] ?? 0,
@@ -173,6 +220,6 @@ class Course extends AbstractPostHandler {
 				exit;
 			}
 		}//end if
-		wp_die( 'You do not have the permission to do this.' );
+		wp_die( esc_html__( 'You do not have the permission to do this.', 'academy' ) );
 	}
 }

@@ -14,7 +14,8 @@ if ( empty( $attributes['src'] ) ) {
 	return;
 }
 
-$academy_height = preg_match( '/^\d+(\.\d+)?(px|vh|em|rem)$/', (string) $attributes['height'] ) ? $attributes['height'] : '600px';
+// A plain number ("800") means px, the same as in the shortcode.
+$academy_height = \Academy\Shortcode\AcademyPDF::css_size( $attributes['height'] ?? '', [ 'px', 'vh', 'em', 'rem' ], '600px' );
 
 $academy_width = \Academy\Blocks::css_width( $attributes['width'] ?? '' );
 
@@ -28,4 +29,4 @@ $academy_html = \Academy\Blocks::render_shortcode_block(
 	$block
 );
 
-echo $academy_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the shortcode templates and core.
+echo \Academy\Helper::kses_rendered( $academy_html ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered().

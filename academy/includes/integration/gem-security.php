@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- legacy hook names kept for backward compatibility
 namespace Academy\Integration;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -132,10 +133,8 @@ class GemSecurity {
 
 	/**
 	 * @param string $username
-	 * @param mixed  $unused
-	 * @param string $recaptcha
 	 */
-	public function on_before_login_signon( $username, $unused, $recaptcha ) {
+	public function on_before_login_signon( $username ) {
 		$this->guard_lockout( is_string( $username ) ? $username : '' );
 	}
 
@@ -440,7 +439,7 @@ class GemSecurity {
 
 		wp_set_current_user( $user->ID );
 		wp_set_auth_cookie( $user->ID, ! empty( $pending['remember'] ) );
-		do_action( 'set_current_user' );
+		do_action( 'set_current_user' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core hook.
 
 		\GemSecurity\Logger::log(
 			'academy_2fa_success',
@@ -452,7 +451,7 @@ class GemSecurity {
 		// Re-fire wp_login so other modules (session stamp, login alert) run,
 		// same as GemSecurity's own wp-login.php challenge does on success.
 		self::$suppress_2fa_reentry = true;
-		do_action( 'wp_login', $user->user_login, $user );
+		do_action( 'wp_login', $user->user_login, $user ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core hook.
 		self::$suppress_2fa_reentry = false;
 
 		$redirect_url = ! empty( $pending['redirect'] )
@@ -546,10 +545,8 @@ class GemSecurity {
 	 * `academy/lesson_comment/inserted` fires with IDs only, not content.
 	 *
 	 * @param int $comment_id
-	 * @param int $course_id
-	 * @param int $lesson_id
 	 */
-	public function scan_lesson_comment( $comment_id, $course_id, $lesson_id ) {
+	public function scan_lesson_comment( $comment_id ) {
 		$comment = get_comment( (int) $comment_id );
 		$content = $comment ? $comment->comment_content : '';
 		$this->scan_and_flag_comment( (int) $comment_id, (string) $content, 'lesson comment' );

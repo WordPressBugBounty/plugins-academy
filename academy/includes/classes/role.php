@@ -44,7 +44,6 @@ class Role {
 		self::create_role( 'academy_student', esc_html__( 'Academy Student', 'academy' ) );
 		$role_permission = array(
 			'read',
-			'edit_posts',
 			'read_academy_course'
 		);
 		$student = get_role( 'academy_student' );
@@ -113,6 +112,22 @@ class Role {
 		$admin = get_role( 'administrator' );
 		if ( $admin ) {
 			$admin->add_cap( 'manage_academy_manager' );
+		}
+	}
+
+	/**
+	 * Grants or removes `publish_academy_courses` on the instructor role to match
+	 * the "Instructor can publish course" setting.
+	 */
+	public static function sync_instructor_publish_cap() {
+		$instructor = get_role( 'academy_instructor' );
+		if ( ! $instructor ) {
+			return;
+		}
+		if ( (bool) \Academy\Helper::get_settings( 'is_instructor_can_publish_course' ) ) {
+			$instructor->add_cap( 'publish_academy_courses' );
+		} else {
+			$instructor->remove_cap( 'publish_academy_courses' );
 		}
 	}
 
@@ -206,7 +221,6 @@ class Role {
 			'delete_academy_certificate',
 			'delete_academy_certificates',
 			'edit_academy_certificates',
-			'edit_others_academy_certificates',
 			'publish_academy_certificates',
 			'read_private_academy_certificates',
 			'edit_academy_certificates',
@@ -252,6 +266,8 @@ class Role {
 			'publish_academy_courses',
 			'delete_academy_courses',
 			'edit_others_academy_courses',
+			// Not an instructor capability: it opens other people's templates.
+			'edit_others_academy_certificates',
 			'delete_academy_quizzes',
 			'delete_academy_zooms',
 			'delete_academy_assignments',

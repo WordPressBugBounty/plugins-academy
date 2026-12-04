@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter -- only $wpdb-prefixed internal table names are interpolated; values use $wpdb->prepare()
 namespace AcademyNotes;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -98,10 +99,11 @@ class LegacyMigration {
 			// an earlier migration copied the raw HTML — convert that in place.
 			$existing = $wpdb->get_row(
 				$wpdb->prepare(
-					"SELECT id, content FROM {$table}
+					"SELECT id, content FROM %i
 					WHERE user_id = %d AND course_id = %d AND topic_id = 0 AND note_type = 'text'
 					AND ( content = %s OR content = %s )
 					LIMIT 1",
+					$table,
 					$user_id,
 					$course_id,
 					$content,

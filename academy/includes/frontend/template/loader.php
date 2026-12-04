@@ -15,13 +15,15 @@ class Loader {
 			Block::init();
 		} else {
 			add_filter( 'template_include', array( $self, 'template_loader' ) );
-			add_filter( 'body_class', array( $self, 'add_body_custom_class' ) );
 			// Classic themes can opt in to block templates for course pages;
 			// the choice is read per request, after the theme has loaded.
 			Block::init();
 			ClassicBlockTemplate::init();
 		}
 		add_filter( 'template_include', array( $self, 'load_course_curriculums_template' ), 99 );
+		// The learn page template above serves block themes too, and its layout
+		// (the theme header and footer included) depends on these classes.
+		add_filter( 'body_class', array( $self, 'add_body_custom_class' ) );
 		add_filter( 'template_include', array( $self, 'load_author_profile_template' ) );
 		add_filter( 'comments_template', array( $self, 'load_comments_template' ) );
 	}
@@ -89,9 +91,6 @@ class Loader {
 				$validated_file = validate_file( $page_template );
 				if ( 0 === $validated_file ) {
 					$templates[] = $page_template;
-				} else {
-					// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
-					error_log( "Academy: Unable to validate template path: \"$page_template\". Error Code: $validated_file." );
 				}
 			}
 		}

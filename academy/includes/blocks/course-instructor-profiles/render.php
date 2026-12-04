@@ -9,4 +9,4 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-echo \Academy\Blocks::render_course_section( 'academy_course_instructors', $block ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the shortcode templates and core.
+echo \Academy\Helper::kses_rendered( \Academy\Blocks::render_course_section( 'academy_course_instructors', $block ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered().

@@ -25,7 +25,7 @@ if ( ! empty( $attributes['showCount'] ) && $academy_archive ) {
 	$academy_count = (int) $GLOBALS['wp_query']->found_posts;
 }
 ?>
-<div <?php echo get_block_wrapper_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by core. ?>>
+<div <?php echo wp_kses_data( get_block_wrapper_attributes() ); ?>>
 	<?php if ( null !== $academy_count ) : ?>
 		<p class="academy-course-sort__count">
 			<?php
@@ -35,8 +35,8 @@ if ( ! empty( $attributes['showCount'] ) && $academy_archive ) {
 		</p>
 	<?php endif; ?>
 	<form class="academy-course-sort__form" method="get" action="<?php echo esc_url( AcademyCourseFilters::form_action() ); ?>" data-academy-autosubmit="1">
-		<?php echo AcademyCourseFilters::hidden_inputs( [ AcademyCourseFilters::PARAMS['sort'] ] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in hidden_inputs(). ?>
-		<?php foreach ( [ 'category', 'level', 'type' ] as $academy_key ) : ?>
+		<?php echo \Academy\Helper::kses_rendered( AcademyCourseFilters::hidden_inputs( [ AcademyCourseFilters::PARAMS['sort'] ] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered(). ?>
+		<?php foreach ( [ 'category', 'tag', 'level', 'type' ] as $academy_key ) : ?>
 			<?php foreach ( $academy_values[ $academy_key ] as $academy_value ) : ?>
 				<input type="hidden" name="<?php echo esc_attr( AcademyCourseFilters::PARAMS[ $academy_key ] ); ?>[]" value="<?php echo esc_attr( $academy_value ); ?>" />
 			<?php endforeach; ?>

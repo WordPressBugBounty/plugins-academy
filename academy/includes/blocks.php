@@ -394,6 +394,8 @@ class Blocks {
 			'window.academyBlocks = ' . wp_json_encode(
 				[
 					'courseTypes' => CourseData::post_types(),
+					// What a course without a featured image shows on the site.
+					'courseImage' => ACADEMY_ASSETS_URI . 'images/thumbnail-placeholder.png',
 					// Registration Form: profile fields beyond the account need Pro.
 					'isPro'       => \Academy\Helper::is_active_academy_pro(),
 					// Pro-dependent blocks the editor may offer on this site.
@@ -726,7 +728,7 @@ class Blocks {
 
 		$wrapper['style'] = self::academy_colors_style( $block->attributes ) . ( $wrapper['style'] ?? '' );
 
-		return sprintf( '<div %1$s>%2$s</div>', get_block_wrapper_attributes( $wrapper ), $html );
+		return sprintf( '<div %1$s>%2$s</div>', wp_kses_data( get_block_wrapper_attributes( $wrapper ) ), \Academy\Helper::kses_rendered( $html ) );
 	}
 
 	/**
@@ -817,7 +819,7 @@ class Blocks {
 			return '';
 		}
 
-		return sprintf( '<div %1$s>%2$s</div>', get_block_wrapper_attributes( [ 'style' => self::academy_colors_style( $block->attributes ) ] ), $html );
+		return sprintf( '<div %1$s>%2$s</div>', wp_kses_data( get_block_wrapper_attributes( [ 'style' => self::academy_colors_style( $block->attributes ) ] ) ), \Academy\Helper::kses_rendered( $html ) );
 	}
 
 	/**

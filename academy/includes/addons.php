@@ -162,7 +162,7 @@ class Addons {
 		}
 	}
 
-	private static function are_requirements_met( $requirements ) {
+	public static function are_requirements_met( $requirements ) {
 		foreach ( $requirements as $any_of ) {
 			$is_met = false;
 			foreach ( (array) $any_of as $basename ) {
@@ -243,6 +243,10 @@ class Addons {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die();
 		}
+		// A plugin removed or deactivated without WordPress firing
+		// `deactivated_plugin` (deleted files, WP-CLI, a DB restore) leaves its
+		// add-on on; switch those off before the screen shows them.
+		self::switch_off_addons_missing_plugins();
 		$academy_addons = json_decode( get_option( ACADEMY_ADDONS_SETTINGS_NAME, '{}' ) );
 		wp_send_json_success( $academy_addons );
 	}
@@ -254,7 +258,7 @@ class Addons {
 		}
 
 		$addon_name = ( isset( $_POST['addon_name'] ) ? sanitize_text_field( wp_unslash( $_POST['addon_name'] ) ) : '' );
-		$addon_slug = ( isset( $_POST['addon_slug'] ) ? sanitize_text_field( wp_unslash( $_POST['addon_slug'] ) ) : '' );
+		$addon_slug = ( isset( $_POST['addon_slug'] ) ? sanitize_key( wp_unslash( $_POST['addon_slug'] ) ) : '' );
 		$status = (bool) ( isset( $_POST['status'] ) ? \Academy\Helper::sanitize_checkbox_field( sanitize_text_field( wp_unslash( $_POST['status'] ) ) ) : false );
 
 		if ( empty( $addon_slug ) ) {
@@ -262,7 +266,8 @@ class Addons {
 		}
 
 		if ( $status ) {
-			$required_plugin = ( isset( $_POST['required_plugin'] ) ? json_decode( sanitize_text_field( wp_unslash( $_POST['required_plugin'] ) ), true ) : '' );
+			// Decoded first, then every key and value sanitized (sanitizing the JSON text before decoding can be bypassed).
+			$required_plugin = ( isset( $_POST['required_plugin'] ) ? \Academy\Classes\Sanitizer::sanitize_array_field( wp_unslash( $_POST['required_plugin'] ) ) : array() ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized by Sanitizer::sanitize_array_field().
 			do_action( 'academy/before_active_addon', $addon_slug, $required_plugin );
 			if ( $required_plugin && is_array( $required_plugin ) ) {
 				foreach ( $required_plugin as $plugin ) {
@@ -300,9 +305,25 @@ class Addons {
 		wp_send_json_success( $saved_addons );
 	}
 
-	public function check_addon_pre_active_requirement( $addon_slug, $requirement ) {
+	public function check_addon_pre_active_requirement( $addon_slug, $requirement ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- hooked callback, signature kept.
+		$error = self::get_activation_error( $addon_slug );
+		if ( $error ) {
+			wp_send_json_error( $error );
+		}
+	}
+
+	/**
+	 * Why an add-on can't be switched on right now, or null when it can.
+	 * Shared by the Add-ons screen and the Settings import, which has to apply
+	 * the same rules without dying on a JSON error response.
+	 *
+	 * @param string $addon_slug Add-on slug.
+	 *
+	 * @return string|null
+	 */
+	public static function get_activation_error( $addon_slug ) {
 		if ( 'certificates' === $addon_slug && Helper::is_plugin_active( 'academy-certificates/academy-certificates.php' ) ) {
-			wp_send_json_error( esc_html__( 'To avoid conflicts, please first deactivate the Academy Certificate plugin.', 'academy' ) );
+			return esc_html__( 'To avoid conflicts, please first deactivate the Academy Certificate plugin.', 'academy' );
 		}
 
 		// Course Bundle has no monetization of its own - its admin page, REST
@@ -312,7 +333,9 @@ class Addons {
 		// switched "on" with neither active, leaving admin.php?page=academy-course-bundle
 		// unregistered and throwing WordPress's generic access-denied wall.
 		if ( 'course-bundle' === $addon_slug && ! Helper::is_active_woocommerce() && ! class_exists( \StoreEngine::class ) ) {
-			wp_send_json_error( esc_html__( 'WooCommerce or StoreEngine must be active to enable the Course Bundle addon.', 'academy' ) );
+			return esc_html__( 'WooCommerce or StoreEngine must be active to enable the Course Bundle addon.', 'academy' );
 		}
+
+		return null;
 	}
 }

@@ -14,11 +14,14 @@ class AcademyCourseInstructors {
 		]);
 	}
 
-	public function course_instructors( $attributes, $content = '' ) {
-		global $post;
-		$author_id = isset( $post->post_author ) ? $post->post_author : 0;
+	public function course_instructors( $attributes ) {
+		$course_id = AcademySingleCourse::resolve_course_id( $attributes );
+		if ( ! $course_id ) {
+			return AcademySingleCourse::missing_course_notice();
+		}
+		$author_id = (int) get_post_field( 'post_author', $course_id );
 		if ( \Academy\Helper::get_addon_active_status( 'multi_instructor' ) ) {
-			$instructors = (array) \Academy\Helper::get_instructors_by_course_id( $post->ID );
+			$instructors = (array) \Academy\Helper::get_instructors_by_course_id( $course_id );
 			// A course saved before Multi Instructor was turned on has no
 			// instructor list yet: its author teaches it.
 			if ( ! $instructors ) {
@@ -40,7 +43,8 @@ class AcademyCourseInstructors {
 					]
 				)
 			);
-			return apply_filters( 'academy/templates/shortcode/course_instructors', ob_get_clean() );
+			$output = ob_get_clean();
+			return apply_filters( 'academy/templates/shortcode/course_instructors', $output );
 		}
 	}
 }

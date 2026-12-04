@@ -6,40 +6,61 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 trait Student {
-	public static function get_all_students( $offset = 0, $per_page = 10, $search_keyword = '', $course_id = 0 ) {
+	/**
+	 * The JOIN / WHERE fragments and bound values shared by the student list and
+	 * its count. Every fragment is a literal that carries its own placeholders;
+	 * the values are bound by the prepare() call of the caller.
+	 *
+	 * @param string $search_keyword Search keyword.
+	 * @param int    $course_id      Restrict to students enrolled in this course.
+	 * @return array{0:string,1:array} Fragment SQL and values.
+	 */
+	private static function student_query_parts( $search_keyword, $course_id ) {
 		global $wpdb;
-
-		// phpcs:disable WordPressVIPMinimum.Variables.RestrictedVariables.user_meta__wpdb__users -- reporting JOIN on users/usermeta that get_users() cannot express
-		$query = "SELECT DISTINCT {$wpdb->users}.ID, display_name, user_nicename, user_email, user_registered
-			FROM {$wpdb->users}
-			INNER JOIN {$wpdb->usermeta}
-			ON ({$wpdb->users}.ID = {$wpdb->usermeta}.user_id)";
+		$values = array();
+		$join   = '';
 
 		// Restrict to students enrolled in a specific course (an `academy_enrolled`
 		// post authored by the user with the course as its parent).
 		if ( ! empty( $course_id ) ) {
-			$query .= $wpdb->prepare(
-				" INNER JOIN {$wpdb->posts} AS academy_enrolled
+			$join     = " INNER JOIN {$wpdb->posts} AS academy_enrolled
 				ON ( academy_enrolled.post_author = {$wpdb->users}.ID
 				AND academy_enrolled.post_type = 'academy_enrolled'
-				AND academy_enrolled.post_parent = %d )",
-				$course_id
-			);
+				AND academy_enrolled.post_parent = %d )";
+			$values[] = (int) $course_id;
 		}
 
-		$query .= $wpdb->prepare( " WHERE {$wpdb->usermeta}.meta_key = %s", 'is_academy_student' );
+		$values[] = 'is_academy_student';
+		$where    = " WHERE {$wpdb->usermeta}.meta_key = %s";
 
 		if ( ! empty( $search_keyword ) ) {
-			$wild = '%';
-			$like = $wild . $wpdb->esc_like( $search_keyword ) . $wild;
-			$query .= $wpdb->prepare( ' AND (display_name LIKE %s OR user_nicename LIKE %s OR user_email LIKE %s)', $like, $like, $like );
+			$like     = '%' . $wpdb->esc_like( $search_keyword ) . '%';
+			$where   .= ' AND (display_name LIKE %s OR user_nicename LIKE %s OR user_email LIKE %s)';
+			array_push( $values, $like, $like, $like );
 		}
-		$query .= $wpdb->prepare( " ORDER BY {$wpdb->users}.ID DESC LIMIT %d, %d;", $offset, $per_page );
-		// phpcs:enable WordPressVIPMinimum.Variables.RestrictedVariables.user_meta__wpdb__users
-		// phpcs:ignore
-		$results = $wpdb->get_results( $query );
 
-		return $results;
+		return array( $join . $where, $values );
+	}
+
+	public static function get_all_students( $offset = 0, $per_page = 10, $search_keyword = '', $course_id = 0 ) {
+		global $wpdb;
+
+		list( $condition, $values ) = self::student_query_parts( $search_keyword, $course_id );
+		$values[]                   = (int) $offset;
+		$values[]                   = (int) $per_page;
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPressVIPMinimum.Variables.RestrictedVariables.user_meta__wpdb__users, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $condition only holds literal fragments with placeholders (see student_query_parts()); reporting JOIN on users/usermeta that get_users() cannot express.
+		return $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT DISTINCT {$wpdb->users}.ID, display_name, user_nicename, user_email, user_registered
+				FROM {$wpdb->users}
+				INNER JOIN {$wpdb->usermeta}
+				ON ({$wpdb->users}.ID = {$wpdb->usermeta}.user_id){$condition}
+				ORDER BY {$wpdb->users}.ID DESC LIMIT %d, %d",
+				$values
+			)
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPressVIPMinimum.Variables.RestrictedVariables.user_meta__wpdb__users
 	}
 
 	/**
@@ -53,32 +74,19 @@ trait Student {
 	public static function get_all_students_count( $search_keyword = '', $course_id = 0 ) {
 		global $wpdb;
 
-		// phpcs:disable WordPressVIPMinimum.Variables.RestrictedVariables.user_meta__wpdb__users -- reporting JOIN on users/usermeta that get_users() cannot express
-		$query = "SELECT COUNT( DISTINCT {$wpdb->users}.ID )
-			FROM {$wpdb->users}
-			INNER JOIN {$wpdb->usermeta}
-			ON ({$wpdb->users}.ID = {$wpdb->usermeta}.user_id)";
+		list( $condition, $values ) = self::student_query_parts( $search_keyword, $course_id );
 
-		if ( ! empty( $course_id ) ) {
-			$query .= $wpdb->prepare(
-				" INNER JOIN {$wpdb->posts} AS academy_enrolled
-				ON ( academy_enrolled.post_author = {$wpdb->users}.ID
-				AND academy_enrolled.post_type = 'academy_enrolled'
-				AND academy_enrolled.post_parent = %d )",
-				$course_id
-			);
-		}
-
-		$query .= $wpdb->prepare( " WHERE {$wpdb->usermeta}.meta_key = %s", 'is_academy_student' );
-
-		if ( ! empty( $search_keyword ) ) {
-			$wild = '%';
-			$like = $wild . $wpdb->esc_like( $search_keyword ) . $wild;
-			$query .= $wpdb->prepare( ' AND (display_name LIKE %s OR user_nicename LIKE %s OR user_email LIKE %s)', $like, $like, $like );
-		}
-		// phpcs:enable WordPressVIPMinimum.Variables.RestrictedVariables.user_meta__wpdb__users
-		// phpcs:ignore
-		return (int) $wpdb->get_var( $query );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPressVIPMinimum.Variables.RestrictedVariables.user_meta__wpdb__users, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $condition only holds literal fragments with placeholders (see student_query_parts()); reporting JOIN on users/usermeta that get_users() cannot express.
+		return (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT( DISTINCT {$wpdb->users}.ID )
+				FROM {$wpdb->users}
+				INNER JOIN {$wpdb->usermeta}
+				ON ({$wpdb->users}.ID = {$wpdb->usermeta}.user_id){$condition}",
+				$values
+			)
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPressVIPMinimum.Variables.RestrictedVariables.user_meta__wpdb__users
 	}
 
 	public static function prepare_get_all_students_response( $students, $instructor_id = null ) {
@@ -182,7 +190,7 @@ trait Student {
 
 	public static function student_course_taken( $id ) {
 		global $wpdb;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- enrolment count has no WordPress API.
 		$course = $wpdb->get_var(
 			$wpdb->prepare(
 				"SELECT count(post_parent)
@@ -192,6 +200,7 @@ trait Student {
 				$id, 'academy_enrolled'
 			)
 		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		return $course;
 	}
 

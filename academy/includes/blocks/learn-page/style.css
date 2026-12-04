@@ -9,8 +9,11 @@ body.academy-learn-body:not(.academy-learn-body--theme) {
 }
 
 /* With the theme's header and footer around it, the page sits between them at
-   full width. */
+   full width. Block themes such as Neve FSE make the site wrapper a
+   full-height flex column; the page must not shrink to fit it, or the lesson
+   spills out over the footer. */
 body.academy-learn-body--theme .academy-learn {
+	flex-shrink: 0;
 	max-width: none;
 	margin-block: 0;
 }
@@ -138,6 +141,12 @@ body.academy-learn-body--theme .academy-learn {
 	color: var(--academy-description-color, #475467);
 	cursor: pointer;
 	transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+/* `display` above would otherwise override the `hidden` attribute that
+   data-wp-bind--hidden toggles (e.g. the review button). */
+.academy-learn-icon-button[hidden] {
+	display: none;
 }
 
 .academy-learn-icon-button .academy-icon::before {
@@ -791,6 +800,18 @@ button.academy-learn-topic__check:hover {
 	padding: 10px 24px;
 	border-top: 1px solid var(--academy-border-color, #e4e7ec);
 	background: var(--academy-learn-footer-color, var(--academy-surface-color, #fff));
+	/* The block's font size setting lands here; the text inside is sized from it. */
+	font-size: 14px;
+}
+
+/* A text or link colour set on the block reaches the text inside. */
+.academy-learn-footer.has-text-color .academy-learn-footer__text small,
+.academy-learn-footer.has-text-color .academy-learn-footer__text b,
+.academy-learn-footer.has-text-color .academy-learn-footer__nav .academy-icon::before,
+.academy-learn-footer.has-link-color .academy-learn-footer__text small,
+.academy-learn-footer.has-link-color .academy-learn-footer__text b,
+.academy-learn-footer.has-link-color .academy-learn-footer__nav .academy-icon::before {
+	color: inherit;
 }
 
 .academy-learn-footer__nav {
@@ -818,7 +839,7 @@ a.academy-learn-footer__nav:hover {
 }
 
 .academy-learn-footer__nav .academy-icon::before {
-	font-size: 16px;
+	font-size: 1.15em;
 	color: var(--academy-description-color, #475467);
 }
 
@@ -830,13 +851,13 @@ a.academy-learn-footer__nav:hover {
 }
 
 .academy-learn-footer__text small {
-	font-size: 12px;
+	font-size: 0.86em;
 	color: var(--academy-description-color, #475467);
 }
 
 .academy-learn-footer__text b {
 	overflow: hidden;
-	font-size: 14px;
+	font-size: 1em;
 	font-weight: 600;
 	color: var(--academy-heading-color, #101828);
 	white-space: nowrap;
@@ -855,7 +876,7 @@ a.academy-learn-footer__nav:hover {
 	background: var(--academy-primary-color);
 	color: #fff;
 	font: inherit;
-	font-size: 14px;
+	font-size: 1em;
 	font-weight: 600;
 	white-space: nowrap;
 	cursor: pointer;
@@ -1176,6 +1197,11 @@ a.academy-learn-footer__nav:hover {
  * the theme gives it; these let the block's own Colour and Typography reach it.
  */
 .wp-block-academy-learn-content.has-text-color :where(.academy-lessons-content__text, .academy-lessons-content__text :is(p, li, span, strong, em, b, td, th, dt, dd)) {
+	color: inherit;
+}
+
+/* The "Lesson 1 of 3" line and the topic title above the lesson follow it too. */
+.wp-block-academy-learn-content.has-text-color :where(.academy-learn-content__eyebrow, .academy-learn-content__title) {
 	color: inherit;
 }
 

@@ -1,4 +1,6 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- legacy hook names kept for backward compatibility
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.VariableConstantNameFound -- runtime-defined constant name is intentional
 
 namespace Academy;
 
@@ -570,7 +572,7 @@ class Helper {
 	public static function is_gemsecurity_social_login_active() {
 		return self::is_active_gemsecurity()
 			&& has_filter( 'gemsecurity/module_active' )
-			&& (bool) apply_filters( 'gemsecurity/module_active', false, 'social-login' );
+			&& (bool) apply_filters( 'gemsecurity/module_active', false, 'social-login' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Gem Security plugin hook.
 	}
 
 	public static function is_plugin_active( $basename ) {
@@ -611,14 +613,14 @@ class Helper {
 		return self::get_settings( 'monetization_engine' );
 	}
 
-	public static function get_settings( $key, $default = null ) {
+	public static function get_settings( $key, $default_value = null ) {
 		global $academy_settings;
 
 		if ( isset( $academy_settings->{$key} ) ) {
 			return $academy_settings->{$key};
 		}
 
-		return $default;
+		return $default_value;
 	}
 
 	/**
@@ -665,22 +667,22 @@ class Helper {
 		}
 	}
 
-	public static function get_customizer_settings( $key, $default = null ) {
+	public static function get_customizer_settings( $key, $default_value = null ) {
 		$customizer_settings = get_option( 'academy_customizer_settings' );
 		if ( isset( $customizer_settings[ $key ] ) ) {
 			return $customizer_settings[ $key ];
 		}
 
-		return $default;
+		return $default_value;
 	}
 
-	public static function get_customizer_style_settings( $key, $default = null ) {
+	public static function get_customizer_style_settings( $key, $default_value = null ) {
 		$customizer_settings = get_option( 'academy_customizer_style_settings' );
 		if ( isset( $customizer_settings[ $key ] ) ) {
 			return $customizer_settings[ $key ];
 		}
 
-		return $default;
+		return $default_value;
 	}
 
 	public static function get_column_size( $number_of_column ) {
@@ -809,7 +811,12 @@ class Helper {
 				);
 				unset( $args['action_args'] );
 			}
-			extract( $args ); // @codingStandardsIgnoreLine
+			// Each argument becomes a local variable of the template.
+			foreach ( $args as $academy_arg_name => $academy_arg_value ) {
+				if ( is_string( $academy_arg_name ) && ! in_array( $academy_arg_name, array( 'this', 'GLOBALS', 'action_args' ), true ) ) {
+					${$academy_arg_name} = $academy_arg_value;
+				}
+			}
 		}
 
 		do_action( 'academy/before_template_part', $action_args['template_name'], $action_args['template_path'], $action_args['located'], $action_args['args'] );
@@ -890,13 +897,13 @@ class Helper {
 		return apply_filters( 'academy/date_format', $date_format );
 	}
 
-	public static function string_to_array( $string ) {
-		if ( empty( $string ) ) {
+	public static function string_to_array( $text ) {
+		if ( empty( $text ) ) {
 			return [];
 		}
-		$string = explode( "\n", $string );
+		$text = explode( "\n", $text );
 
-		return array_filter( array_map( 'trim', $string ) );
+		return array_filter( array_map( 'trim', $text ) );
 	}
 
 	public static function calculate_percentage( $total_count, $completed_count ) {
@@ -924,35 +931,119 @@ class Helper {
 		return false;
 	}
 
-	public static function parse_embedded_url( $string ) {
-		if ( wp_http_validate_url( $string ) ) {
+	public static function parse_embedded_url( $embed ) {
+		if ( wp_http_validate_url( $embed ) ) {
 			$url = '';
-			if ( str_contains( wp_parse_url( $string )['host'], 'canva.com' ) ) {
-				$url = add_query_arg( 'embed', '', $string );
+			if ( str_contains( wp_parse_url( $embed )['host'], 'canva.com' ) ) {
+				$url = add_query_arg( 'embed', '', $embed );
 			} else {
 				$oembed = _wp_oembed_get_object();
-				$url = $oembed->get_provider( $string );
+				$url = $oembed->get_provider( $embed );
 			}
-			return array(
-				'url' => $url ? $url : $string,
+			return self::limit_video_embed_result(
+				array(
+					'url' => $url ? $url : $embed,
+				)
 			);
 		}
-		preg_match( '/src=["\'](.*?)["\']/i', $string, $src );
-		preg_match( '/allow=["\'](.*?)["\']/i', $string, $allow );
-		preg_match( '/width=["\'](.*?)["\']/i', $string, $width );
-		preg_match( '/height=["\'](.*?)["\']/i', $string, $height );
-		return array(
-			'url'   => ( isset( $src[1] ) ? $src[1] : '' ),
-			'allow' => ( isset( $allow[1] ) ? $allow[1] : '' ),
-			'width' => ( isset( $width[1] ) ? $width[1] : '' ),
-			'height' => ( isset( $height[1] ) ? $height[1] : '' ),
+		preg_match( '/src=["\'](.*?)["\']/i', $embed, $src );
+		preg_match( '/allow=["\'](.*?)["\']/i', $embed, $allow );
+		preg_match( '/width=["\'](.*?)["\']/i', $embed, $width );
+		preg_match( '/height=["\'](.*?)["\']/i', $embed, $height );
+		return self::limit_video_embed_result(
+			array(
+				'url'   => ( isset( $src[1] ) ? $src[1] : '' ),
+				'allow' => ( isset( $allow[1] ) ? $allow[1] : '' ),
+				'width' => ( isset( $width[1] ) ? $width[1] : '' ),
+				'height' => ( isset( $height[1] ) ? $height[1] : '' ),
+			)
 		);
+	}
+
+	/**
+	 * Empty the `url` of a resolved embed unless it points at an allowed video
+	 * host or is a direct video file (which the player shows in a <video>, not
+	 * an iframe). Every embed URL passes through here before it is used.
+	 *
+	 * @param array $embed Result with a `url` key.
+	 * @return array
+	 */
+	protected static function limit_video_embed_result( array $embed ) {
+		$url = isset( $embed['url'] ) ? (string) html_entity_decode( (string) $embed['url'] ) : '';
+		if ( '' !== $url && ! self::is_allowed_video_embed_url( $url ) && ! self::is_html5_video_link( $url ) ) {
+			$embed['url'] = '';
+		}
+		return $embed;
 	}
 
 	public static function vimeo_id_from_url( $url ) {
 		if ( preg_match( '/(https?:\/\/)?(www\.)?(player\.)?vimeo\.com\/([a-z]*\/)*([0-9]{6,11})[?]?.*/', $url, $output_array ) ) {
 			return $output_array[5];
 		}
+	}
+
+	/**
+	 * Privacy hash of an unlisted/private Vimeo video, or '' when the URL has
+	 * none. Vimeo refuses to embed such a video without it, and
+	 * vimeo_id_from_url() keeps only the numeric id, so callers that reduce a
+	 * URL to its id carry this alongside it.
+	 *
+	 * Recognises both shapes Vimeo hands out:
+	 *   https://vimeo.com/{id}/{hash}
+	 *   https://player.vimeo.com/video/{id}?h={hash}
+	 *
+	 * Only a short hex token is returned, so the value is safe to put in a
+	 * query string or a data attribute.
+	 *
+	 * @param string $url Vimeo page, player or embed URL.
+	 * @return string
+	 */
+	public static function vimeo_hash_from_url( $url ) {
+		$url = html_entity_decode( (string) $url, ENT_QUOTES );
+		$id  = self::vimeo_id_from_url( $url );
+		if ( ! $id ) {
+			return '';
+		}
+
+		$query = wp_parse_url( $url, PHP_URL_QUERY );
+		if ( $query ) {
+			parse_str( $query, $args );
+			if ( isset( $args['h'] ) && is_string( $args['h'] ) && self::is_valid_vimeo_hash( $args['h'] ) ) {
+				return $args['h'];
+			}
+		}
+
+		if ( preg_match( '#vimeo\.com/(?:[a-z]+/)*' . preg_quote( $id, '#' ) . '/([a-f0-9]+)(?:[/?\#&]|$)#i', $url, $matches ) && self::is_valid_vimeo_hash( $matches[1] ) ) {
+			return $matches[1];
+		}
+
+		return '';
+	}
+
+	public static function is_valid_vimeo_hash( $hash ) {
+		return is_string( $hash ) && 1 === preg_match( '/^[a-f0-9]{6,20}$/i', $hash );
+	}
+
+	/**
+	 * Vimeo player URL for a page/player/embed URL, keeping the privacy hash
+	 * (when there is one) so unlisted/private videos still play.
+	 *
+	 * @param string $url  Vimeo page, player or embed URL.
+	 * @param array  $args Extra player query args (e.g. title, byline).
+	 * @return string '' when no Vimeo id can be found.
+	 */
+	public static function vimeo_player_url( $url, $args = array() ) {
+		$id = self::vimeo_id_from_url( $url );
+		if ( ! $id ) {
+			return '';
+		}
+
+		$hash = self::vimeo_hash_from_url( $url );
+		if ( $hash ) {
+			$args = array( 'h' => $hash ) + $args;
+		}
+
+		return add_query_arg( $args, 'https://player.vimeo.com/video/' . $id );
 	}
 
 	/**
@@ -1012,6 +1103,7 @@ class Helper {
 				break;
 			case 'vimeo':
 				$video['type'] = 'vimeo';
+				$video['hash'] = self::vimeo_hash_from_url( $resolved );
 				$video['url']  = self::vimeo_id_from_url( $resolved );
 				break;
 			case 'html5':
@@ -1019,7 +1111,9 @@ class Helper {
 				$video['url']  = $resolved;
 				break;
 			default:
-				$video['url'] = $fallback_url;
+				// An opaque iframe: only an allowed video host is shown.
+				$fallback_src = is_array( $fallback_url ) ? ( $fallback_url['url'] ?? '' ) : $fallback_url;
+				$video['url'] = self::is_allowed_video_embed_url( html_entity_decode( (string) $fallback_src ) ) ? $fallback_url : '';
 				break;
 		}
 	}
@@ -1096,6 +1190,12 @@ class Helper {
 	 *                           by is_trackable_video_source().
 	 */
 	public static function is_dwell_trackable_video_source( $type, $url ) {
+		// Lets an addon plugin mark its own source type as an opaque iframe
+		// (dwell-time gate).
+		if ( apply_filters( 'academy/lesson/is_dwell_trackable_video_source', false, $type, $url ) ) {
+			return true;
+		}
+
 		if ( ! in_array( $type, [ 'external', 'embedded' ], true ) ) {
 			return false;
 		}
@@ -1155,7 +1255,17 @@ class Helper {
 		if ( strpos( $url, 'youtube' ) > 0 || strpos( $url, 'youtu.be' ) > 0 ) {
 			return 'https://www.youtube.com/embed/' . self::youtube_id_from_url( $url );
 		} elseif ( strpos( $url, 'vimeo' ) > 0 ) {
-			return 'https://player.vimeo.com/video/' . self::vimeo_id_from_url( $url ) . '?title=0&byline=0';
+			if ( ! self::vimeo_id_from_url( $url ) ) {
+				// Unchanged output for a URL with no Vimeo id.
+				return 'https://player.vimeo.com/video/?title=0&byline=0';
+			}
+			return self::vimeo_player_url(
+				$url,
+				array(
+					'title'  => 0,
+					'byline' => 0,
+				)
+			);
 		} elseif ( strpos( $url, 'gumlet' ) > 0 ) {
 			return 'https://play.gumlet.io/embed/' . self::gumlet_id_from_url( $url );
 		} elseif ( strpos( $url, 'screenpal' ) > 0 ) {
@@ -1221,14 +1331,18 @@ class Helper {
 	}
 
 	public static function get_basic_url_to_embed_url( $url ) {
-		$embedObject = wp_oembed_get( $url, $args = '' );
+		// Registered oEmbed providers answer for their own URLs. Discovery fetches
+		// the URL itself, so it is limited to the allowed video hosts.
+		$embedObject = wp_oembed_get( $url, array( 'discover' => self::is_allowed_video_embed_url( $url ) ) );
 		if ( $embedObject ) {
 			return self::parse_embedded_url( $embedObject );
 		}
 
-		return array(
-			'url'   => self::generate_video_embed_url( $url ),
-			'allow' => '',
+		return self::limit_video_embed_result(
+			array(
+				'url'   => self::generate_video_embed_url( $url ),
+				'allow' => '',
+			)
 		);
 	}
 
@@ -1315,23 +1429,38 @@ class Helper {
 		return isset( $installed_plugins[ $basename ] );
 	}
 
+	/**
+	 * The visitor's IP address.
+	 *
+	 * REMOTE_ADDR is the only value the client cannot choose. Forwarding headers
+	 * (X-Forwarded-For and friends) are ignored unless a site behind a trusted
+	 * proxy opts in through the `academy/client_ip_headers` filter.
+	 *
+	 * @return string A valid IP address, or an empty string.
+	 */
 	public static function get_client_ip_address() {
-		$ip_address = '';
-		if ( getenv( 'HTTP_CLIENT_IP' ) ) {
-			$ip_address = getenv( 'HTTP_CLIENT_IP' );
-		} elseif ( getenv( 'REMOTE_ADDR' ) ) {
-			$ip_address = getenv( 'REMOTE_ADDR' );
-		} elseif ( getenv( 'HTTP_FORWARDED_FOR' ) ) {
-			$ip_address = getenv( 'HTTP_FORWARDED_FOR' );
-		} elseif ( getenv( 'HTTP_FORWARDED' ) ) {
-			$ip_address = getenv( 'HTTP_FORWARDED' );
-		} elseif ( getenv( 'HTTP_X_FORWARDED_FOR' ) ) {
-			$ip_address = getenv( 'HTTP_X_FORWARDED_FOR' );
-		} elseif ( getenv( 'HTTP_X_FORWARDED' ) ) {
-			$ip_address = getenv( 'HTTP_X_FORWARDED' );
+		$headers = array( 'REMOTE_ADDR' );
+		/**
+		 * Server keys to read the client IP from, in order. Only add forwarding
+		 * headers such as 'HTTP_X_FORWARDED_FOR' when a proxy you control sets them.
+		 *
+		 * @param string[] $headers Server keys, default array( 'REMOTE_ADDR' ).
+		 */
+		$headers = (array) apply_filters( 'academy/client_ip_headers', $headers );
+
+		foreach ( $headers as $header ) {
+			if ( empty( $_SERVER[ $header ] ) ) {
+				continue;
+			}
+			// A forwarding header can list several addresses; the first is the client.
+			$candidate = trim( explode( ',', sanitize_text_field( wp_unslash( $_SERVER[ $header ] ) ) )[0] );
+			$ip        = filter_var( $candidate, FILTER_VALIDATE_IP );
+			if ( $ip ) {
+				return $ip;
+			}
 		}
 
-		return $ip_address;
+		return '';
 	}
 
 	/**
@@ -1354,6 +1483,739 @@ class Helper {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Sanitize an "embedded" video source: either a plain URL, or a single
+	 * <iframe> snippet kept with safe attributes only. Script/style blocks,
+	 * event handlers and any other markup are removed.
+	 *
+	 * @param string $value Stored or submitted value.
+	 * @return string
+	 */
+	public static function sanitize_video_embed( $value ) {
+		$value = trim( (string) $value );
+		if ( '' === $value ) {
+			return '';
+		}
+		if ( false === strpos( $value, '<' ) ) {
+			return self::allowed_video_embed_url( esc_url_raw( $value ) );
+		}
+		$value = preg_replace( '@<(script|style)[^>]*?>.*?</\\1>@si', '', $value );
+		// An embed code may only point at an allowed video host.
+		$value = preg_replace_callback(
+			'@<iframe\b[^>]*>(?:\s*</iframe>)?@i',
+			static function ( $match ) {
+				if ( preg_match( '/\ssrc\s*=\s*(["\'])(.*?)\1/is', $match[0], $src ) && self::is_allowed_video_embed_url( html_entity_decode( $src[2] ) ) ) {
+					return $match[0];
+				}
+				return '';
+			},
+			$value
+		);
+		return trim(
+			wp_kses(
+				$value,
+				array(
+					'iframe' => array(
+						'src'             => true,
+						'width'           => true,
+						'height'          => true,
+						'title'           => true,
+						'allow'           => true,
+						'allowfullscreen' => true,
+						'frameborder'     => true,
+						'loading'         => true,
+						'referrerpolicy'  => true,
+						'class'           => true,
+						'style'           => true,
+					),
+				),
+				array( 'http', 'https' )
+			)
+		);
+	}
+
+	/**
+	 * Sanitize the course intro video meta: [ type, value ].
+	 *
+	 * @param mixed $value Meta value.
+	 * @return array
+	 */
+	public static function sanitize_course_intro_video( $value ) {
+		if ( ! is_array( $value ) || empty( $value ) ) {
+			return array();
+		}
+		$value = array_values( $value );
+		$type  = sanitize_key( (string) ( $value[0] ?? '' ) );
+		$raw   = $value[1] ?? '';
+		if ( ! is_scalar( $raw ) ) {
+			$raw = '';
+		}
+		switch ( $type ) {
+			case 'html5':
+				$clean = (string) absint( $raw );
+				break;
+			case 'embedded':
+				$clean = self::sanitize_video_embed( $raw );
+				break;
+			case 'shortcode':
+			case 'short_code':
+				$clean = self::sanitize_video_shortcode( wp_unslash( (string) $raw ) );
+				break;
+			case 'youtube':
+			case 'vimeo':
+				$clean = esc_url_raw( (string) $raw );
+				break;
+			default:
+				// Any other source plays in an iframe: allowed video hosts only.
+				$clean = self::allowed_video_embed_url( esc_url_raw( (string) $raw ) );
+		}
+		return array( $type, $clean );
+	}
+
+	/**
+	 * Sanitize a video "shortcode" source so it can only hold registered
+	 * shortcodes - never raw HTML, JavaScript or CSS.
+	 *
+	 * @param string $value Stored value.
+	 * @return string Shortcode-only string, or '' when anything else is present.
+	 */
+	public static function sanitize_video_shortcode( $value ) {
+		$value = trim( wp_strip_all_tags( (string) $value ) );
+		if ( '' === $value || false !== strpos( $value, '<' ) ) {
+			return '';
+		}
+		$pattern = get_shortcode_regex();
+		if ( ! preg_match_all( '/' . $pattern . '/s', $value, $matches ) ) {
+			return '';
+		}
+		// Anything left once every registered shortcode is removed is not allowed.
+		$rest = trim( preg_replace( '/' . $pattern . '/s', '', $value ) );
+		if ( '' !== $rest ) {
+			return '';
+		}
+		return $value;
+	}
+
+	/**
+	 * Hosts whose pages may be shown inside a lesson or course video iframe.
+	 * A video iframe must never load an arbitrary remote page, because that
+	 * page runs its own scripts in every visitor's browser. Add a host with
+	 * the `academy/video_embed_allowed_hosts` filter; a subdomain of a listed
+	 * host is allowed too.
+	 *
+	 * @return string[] Lower-case host names.
+	 */
+	public static function video_embed_hosts() {
+		$hosts = array(
+			'youtube.com',
+			'youtube-nocookie.com',
+			'youtu.be',
+			'vimeo.com',
+			'wistia.com',
+			'wistia.net',
+			'vidyard.com',
+			'loom.com',
+			'dailymotion.com',
+			'twitch.tv',
+			'soundcloud.com',
+			'mixcloud.com',
+			'facebook.com',
+			'kaltura.com',
+			'gumlet.io',
+			'gumlet.com',
+			'screenpal.com',
+			'screencast-o-matic.com',
+			'mediadelivery.net',
+			'mux.com',
+			'cloudflarestream.com',
+			'videodelivery.net',
+			'jwplayer.com',
+			'jwplatform.com',
+			'brightcove.net',
+			'streamable.com',
+			'ted.com',
+			'videopress.com',
+			'sproutvideo.com',
+			'panopto.com',
+			'spotify.com',
+			'canva.com',
+			'drive.google.com',
+			'docs.google.com',
+		);
+		$site  = wp_parse_url( home_url(), PHP_URL_HOST );
+		if ( $site ) {
+			$hosts[] = $site;
+		}
+		$hosts = (array) apply_filters( 'academy/video_embed_allowed_hosts', $hosts );
+		return array_values( array_unique( array_filter( array_map( 'strtolower', array_filter( $hosts, 'is_string' ) ) ) ) );
+	}
+
+	/**
+	 * Whether a URL points at an allowed video host (see video_embed_hosts()).
+	 *
+	 * @param mixed $url URL, with or without a scheme.
+	 * @return bool
+	 */
+	public static function is_allowed_video_embed_url( $url ) {
+		if ( ! is_string( $url ) ) {
+			return false;
+		}
+		$url = trim( $url );
+		if ( 0 === strpos( $url, '//' ) ) {
+			$url = 'https:' . $url;
+		}
+		$parts = wp_parse_url( $url );
+		if ( empty( $parts['host'] ) || empty( $parts['scheme'] ) || ! in_array( strtolower( $parts['scheme'] ), array( 'http', 'https' ), true ) ) {
+			return false;
+		}
+		$host = strtolower( $parts['host'] );
+		foreach ( self::video_embed_hosts() as $allowed ) {
+			if ( $host === $allowed || substr( $host, -strlen( $allowed ) - 1 ) === '.' . $allowed ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The URL when it points at an allowed video host, otherwise ''. Use it
+	 * for every URL that ends up in an iframe src.
+	 *
+	 * @param mixed $url URL.
+	 * @return string
+	 */
+	public static function allowed_video_embed_url( $url ) {
+		return self::is_allowed_video_embed_url( $url ) ? trim( (string) $url ) : '';
+	}
+
+	/**
+	 * Remove every <iframe> whose src is not on an allowed video host (see
+	 * video_embed_hosts()). Rich content may embed a video or document from a
+	 * known host, never an arbitrary remote page: that page would run its own
+	 * scripts inside the visitor's browser.
+	 *
+	 * @param mixed $html HTML.
+	 * @return mixed HTML without the disallowed iframes.
+	 */
+	public static function limit_iframes_to_allowed_hosts( $html ) {
+		if ( ! is_string( $html ) || false === stripos( $html, '<iframe' ) ) {
+			return $html;
+		}
+		// An iframe (with its fallback content when it is closed) or a lone opening tag.
+		return preg_replace_callback(
+			'@<iframe\b[^>]*>(?:.*?</iframe>)?@is',
+			static function ( $match ) {
+				if ( preg_match( '/\ssrc\s*=\s*(["\'])(.*?)\1/is', $match[0], $src ) && self::is_allowed_video_embed_url( html_entity_decode( $src[2] ) ) ) {
+					return $match[0];
+				}
+				return '';
+			},
+			$html
+		);
+	}
+
+	/**
+	 * Drop the `action` of every <form> that submits to another site, so
+	 * content written by an instructor cannot post what a student types (a
+	 * password, for example) to an outside server. Forms without an action,
+	 * or with one on this site, are left alone.
+	 *
+	 * @param mixed $html HTML.
+	 * @return mixed
+	 */
+	public static function strip_offsite_form_actions( $html ) {
+		if ( ! is_string( $html ) || false === stripos( $html, '<form' ) ) {
+			return $html;
+		}
+		$site_host = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+		return preg_replace_callback(
+			'@<form\b[^>]*>@i',
+			static function ( $match ) use ( $site_host ) {
+				return preg_replace_callback(
+					'/\saction\s*=\s*(["\'])(.*?)\1/is',
+					static function ( $attr ) use ( $site_host ) {
+						$url = trim( html_entity_decode( $attr[2] ) );
+						if ( 0 === strpos( $url, '//' ) ) {
+							$url = 'https:' . $url;
+						}
+						$parts = wp_parse_url( $url );
+						// Relative, or an http(s) URL on this site: keep.
+						if ( empty( $parts['scheme'] ) && empty( $parts['host'] ) ) {
+							return $attr[0];
+						}
+						$scheme = isset( $parts['scheme'] ) ? strtolower( $parts['scheme'] ) : '';
+						if ( in_array( $scheme, array( 'http', 'https' ), true ) && isset( $parts['host'] ) && strtolower( $parts['host'] ) === $site_host ) {
+							return $attr[0];
+						}
+						return '';
+					},
+					$match[0]
+				);
+			},
+			$html
+		);
+	}
+
+	/**
+	 * Sanitize a video URL that is stored for a player (external, YouTube,
+	 * Vimeo, HTML5, Gumlet ...). Only http(s) and protocol-relative URLs, or a
+	 * plain value without a scheme (an ID), are kept: `javascript:`, `data:`,
+	 * `vbscript:` and every other scheme is dropped so it can never reach an
+	 * iframe or video `src`.
+	 *
+	 * @param mixed $url Raw value.
+	 * @return string Safe URL or an empty string.
+	 */
+	public static function sanitize_video_url( $url ) {
+		if ( ! is_scalar( $url ) ) {
+			return '';
+		}
+		// Control characters and whitespace are ignored by browsers inside a scheme ("java\tscript:").
+		$url = trim( preg_replace( '/[\x00-\x20\x7F]+/', '', (string) $url ) );
+		if ( '' === $url ) {
+			return '';
+		}
+		if ( preg_match( '/^[a-z][a-z0-9+.\-]*:/i', $url ) && ! preg_match( '/^https?:/i', $url ) ) {
+			return '';
+		}
+		return sanitize_text_field( $url );
+	}
+
+	/**
+	 * Sanitize a stored lesson `video_source` object (type, url and the
+	 * optional id, hash and subtitle fields) according to its source type.
+	 *
+	 * @param mixed $source Decoded object (array).
+	 * @return mixed
+	 */
+	public static function sanitize_video_source_data( $source ) {
+		if ( ! is_array( $source ) ) {
+			return $source;
+		}
+		$type           = isset( $source['type'] ) && is_scalar( $source['type'] ) ? sanitize_key( (string) $source['type'] ) : '';
+		$source['type'] = $type;
+		if ( isset( $source['url'] ) ) {
+			$raw = is_scalar( $source['url'] ) ? wp_unslash( (string) $source['url'] ) : '';
+			if ( 'short_code' === $type ) {
+				$source['url'] = self::sanitize_video_shortcode( $raw );
+			} elseif ( 'embedded' === $type ) {
+				$source['url'] = self::sanitize_video_embed( $raw );
+			} else {
+				$source['url'] = self::sanitize_video_url( $raw );
+				// These sources play in an iframe (or a <video> for a direct
+				// file): only allowed video hosts, or a direct video file, are kept.
+				if ( in_array( $type, array( 'external', 'gumlet' ), true ) && '' !== $source['url'] && preg_match( '/^(?:https?:)?\/\//i', $source['url'] ) ) {
+					if ( ! self::is_allowed_video_embed_url( $source['url'] ) && ! ( 'external' === $type && self::is_html5_video_link( $source['url'] ) ) ) {
+						$source['url'] = '';
+					}
+				}
+			}
+		}
+		if ( isset( $source['subtitle_url'] ) ) {
+			$source['subtitle_url'] = self::sanitize_video_url( $source['subtitle_url'] );
+		}
+		foreach ( array( 'id', 'hash' ) as $field ) {
+			if ( isset( $source[ $field ] ) ) {
+				$source[ $field ] = is_scalar( $source[ $field ] ) ? sanitize_text_field( (string) $source[ $field ] ) : '';
+			}
+		}
+		return $source;
+	}
+
+	/**
+	 * Render a lesson / course video shortcode with filtered, media-safe HTML.
+	 *
+	 * @param string $value Stored shortcode value.
+	 * @return string Escaped HTML.
+	 */
+	public static function render_video_shortcode( $value ) {
+		$shortcode = self::sanitize_video_shortcode( $value );
+		if ( '' === $shortcode ) {
+			return '';
+		}
+		return wp_kses( do_shortcode( $shortcode ), self::video_allowed_html() );
+	}
+
+	/**
+	 * Allowed HTML for rendered video shortcodes.
+	 *
+	 * @return array
+	 */
+	public static function video_allowed_html() {
+		$allowed = wp_kses_allowed_html( 'post' );
+		$media   = array(
+			'class' => true,
+			'id' => true,
+			'src' => true,
+			'width' => true,
+			'height' => true,
+			'style' => true,
+			'title' => true,
+			'type' => true,
+			'poster' => true,
+			'preload' => true,
+			'controls' => true,
+			'autoplay' => true,
+			'muted' => true,
+			'loop' => true,
+			'playsinline' => true,
+			'allow' => true,
+			'allowfullscreen' => true,
+			'frameborder' => true,
+			'loading' => true,
+			'referrerpolicy' => true,
+			'data-*' => true,
+			'srclang' => true,
+			'kind' => true,
+			'label' => true,
+		);
+		foreach ( array( 'iframe', 'video', 'audio', 'source', 'track' ) as $tag ) {
+			$allowed[ $tag ] = isset( $allowed[ $tag ] ) ? array_merge( $allowed[ $tag ], $media ) : $media;
+		}
+		return $allowed;
+	}
+
+	/**
+	 * Allowed HTML for markup the plugin renders itself (templates, shortcodes,
+	 * blocks): post HTML plus forms, media, SVG icons and the data-/aria-
+	 * attributes the Interactivity API and accessibility rely on. Script and
+	 * style tags are never allowed.
+	 *
+	 * @return array
+	 */
+	public static function rendered_allowed_html() {
+		static $allowed = null;
+		if ( null !== $allowed ) {
+			return $allowed;
+		}
+		$allowed = wp_kses_allowed_html( 'post' );
+		$extra   = array(
+			'form'     => array(
+				'action' => true,
+				'method' => true,
+				'enctype' => true,
+				'novalidate' => true,
+				'autocomplete' => true,
+				'target' => true
+			),
+			'input'    => array(
+				'type' => true,
+				'name' => true,
+				'value' => true,
+				'checked' => true,
+				'disabled' => true,
+				'readonly' => true,
+				'required' => true,
+				'placeholder' => true,
+				'min' => true,
+				'max' => true,
+				'step' => true,
+				'minlength' => true,
+				'maxlength' => true,
+				'pattern' => true,
+				'autocomplete' => true,
+				'accept' => true,
+				'multiple' => true,
+				'size' => true,
+				'form' => true
+			),
+			'select'   => array(
+				'name' => true,
+				'disabled' => true,
+				'required' => true,
+				'multiple' => true,
+				'form' => true
+			),
+			'option'   => array(
+				'value' => true,
+				'selected' => true,
+				'disabled' => true
+			),
+			'optgroup' => array(
+				'label' => true,
+				'disabled' => true
+			),
+			'textarea' => array(
+				'name' => true,
+				'rows' => true,
+				'cols' => true,
+				'placeholder' => true,
+				'disabled' => true,
+				'readonly' => true,
+				'required' => true,
+				'maxlength' => true
+			),
+			'button'   => array(
+				'type' => true,
+				'name' => true,
+				'value' => true,
+				'disabled' => true,
+				'form' => true
+			),
+			'label'    => array( 'for' => true ),
+			'fieldset' => array( 'disabled' => true ),
+			'legend'   => array(),
+			'output'   => array(
+				'for' => true,
+				'name' => true
+			),
+			'progress' => array(
+				'value' => true,
+				'max' => true
+			),
+			'meter'    => array(
+				'value' => true,
+				'min' => true,
+				'max' => true
+			),
+			'dialog'   => array( 'open' => true ),
+			'details'  => array( 'open' => true ),
+			'summary'  => array(),
+			'template' => array(),
+			'iframe'   => array(
+				'src' => true,
+				'width' => true,
+				'height' => true,
+				'allow' => true,
+				'allowfullscreen' => true,
+				'frameborder' => true,
+				'loading' => true,
+				'referrerpolicy' => true,
+				'webkitallowfullscreen' => true,
+				'mozallowfullscreen' => true
+			),
+			'video'    => array(
+				'src' => true,
+				'poster' => true,
+				'width' => true,
+				'height' => true,
+				'controls' => true,
+				'autoplay' => true,
+				'muted' => true,
+				'loop' => true,
+				'playsinline' => true,
+				'preload' => true
+			),
+			'audio'    => array(
+				'src' => true,
+				'controls' => true,
+				'autoplay' => true,
+				'muted' => true,
+				'loop' => true,
+				'preload' => true
+			),
+			'source'   => array(
+				'src' => true,
+				'type' => true,
+				'srcset' => true,
+				'media' => true,
+				'sizes' => true
+			),
+			'track'    => array(
+				'src' => true,
+				'kind' => true,
+				'srclang' => true,
+				'label' => true,
+				'default' => true
+			),
+			'picture'  => array(),
+			'svg'      => array(
+				'xmlns' => true,
+				'viewbox' => true,
+				'width' => true,
+				'height' => true,
+				'fill' => true,
+				'stroke' => true,
+				'stroke-width' => true,
+				'stroke-linecap' => true,
+				'stroke-linejoin' => true,
+				'focusable' => true,
+				'preserveaspectratio' => true
+			),
+			'g'        => array(
+				'fill' => true,
+				'stroke' => true,
+				'stroke-width' => true,
+				'transform' => true,
+				'clip-path' => true,
+				'fill-rule' => true,
+				'clip-rule' => true
+			),
+			'path'     => array(
+				'd' => true,
+				'stroke-miterlimit' => true,
+				'fill' => true,
+				'stroke' => true,
+				'stroke-width' => true,
+				'stroke-linecap' => true,
+				'stroke-linejoin' => true,
+				'fill-rule' => true,
+				'clip-rule' => true,
+				'transform' => true,
+				'opacity' => true
+			),
+			'circle'   => array(
+				'cx' => true,
+				'cy' => true,
+				'r' => true,
+				'fill' => true,
+				'stroke' => true,
+				'stroke-width' => true,
+				'transform' => true
+			),
+			'ellipse'  => array(
+				'cx' => true,
+				'cy' => true,
+				'rx' => true,
+				'ry' => true,
+				'fill' => true,
+				'stroke' => true
+			),
+			'rect'     => array(
+				'x' => true,
+				'y' => true,
+				'width' => true,
+				'height' => true,
+				'rx' => true,
+				'ry' => true,
+				'fill' => true,
+				'stroke' => true,
+				'stroke-width' => true,
+				'transform' => true
+			),
+			'line'     => array(
+				'x1' => true,
+				'y1' => true,
+				'x2' => true,
+				'y2' => true,
+				'stroke' => true,
+				'stroke-width' => true,
+				'stroke-linecap' => true
+			),
+			'polyline' => array(
+				'points' => true,
+				'fill' => true,
+				'stroke' => true,
+				'stroke-width' => true,
+				'stroke-linecap' => true,
+				'stroke-linejoin' => true
+			),
+			'polygon'  => array(
+				'points' => true,
+				'fill' => true,
+				'stroke' => true,
+				'stroke-width' => true
+			),
+			'defs'     => array(),
+			'clippath' => array( 'clippathunits' => true ),
+			'lineargradient' => array(
+				'x1' => true,
+				'y1' => true,
+				'x2' => true,
+				'y2' => true,
+				'gradientunits' => true
+			),
+			'stop'     => array(
+				'offset' => true,
+				'stop-color' => true,
+				'stop-opacity' => true
+			),
+			'use'      => array(
+				'href' => true,
+				'xlink:href' => true
+			),
+			'title'    => array(),
+			// The React mount point of the frontend dashboard reads its route from
+			// these two attributes; without them the page renders an empty body.
+			'div'      => array(
+				'path'     => true,
+				'sub-path' => true
+			),
+		);
+		foreach ( $extra as $tag => $attrs ) {
+			$allowed[ $tag ] = isset( $allowed[ $tag ] ) ? array_merge( $allowed[ $tag ], $attrs ) : $attrs;
+		}
+		$global = array(
+			'id' => true,
+			'class' => true,
+			'style' => true,
+			'title' => true,
+			'role' => true,
+			'hidden' => true,
+			'tabindex' => true,
+			'lang' => true,
+			'dir' => true,
+			'data-*' => true,
+			'aria-label' => true,
+			'aria-labelledby' => true,
+			'aria-describedby' => true,
+			'aria-hidden' => true,
+			'aria-expanded' => true,
+			'aria-controls' => true,
+			'aria-current' => true,
+			'aria-selected' => true,
+			'aria-checked' => true,
+			'aria-pressed' => true,
+			'aria-disabled' => true,
+			'aria-live' => true,
+			'aria-modal' => true,
+			'aria-haspopup' => true,
+			'aria-valuenow' => true,
+			'aria-valuemin' => true,
+			'aria-valuemax' => true,
+			'aria-busy' => true,
+			'aria-invalid' => true,
+			'aria-required' => true,
+			'aria-orientation' => true,
+			'inert' => true,
+			'draggable' => true,
+			'href' => true,
+			'target' => true,
+			'rel' => true,
+		);
+		foreach ( $allowed as $tag => $attrs ) {
+			if ( ! is_array( $attrs ) ) {
+				$attrs = array();
+			}
+			$allowed[ $tag ] = array_merge( $global, $attrs );
+		}
+		// Responsive / lazy image attributes core adds to content images.
+		$allowed['img'] = array_merge(
+			isset( $allowed['img'] ) ? $allowed['img'] : $global,
+			array(
+				'srcset'        => true,
+				'sizes'         => true,
+				'loading'       => true,
+				'decoding'      => true,
+				'fetchpriority' => true,
+			)
+		);
+		unset( $allowed['script'], $allowed['style'] );
+		return $allowed;
+	}
+
+	/**
+	 * Escape plugin-rendered HTML (templates, shortcodes, inner blocks) at output.
+	 *
+	 * @param string $html Rendered markup.
+	 * @return string
+	 */
+	public static function kses_rendered( $html ) {
+		return self::limit_iframes_to_allowed_hosts( wp_kses( (string) $html, self::rendered_allowed_html() ) );
+	}
+
+	/**
+	 * Escape a block of CSS declarations for output inside a <style> element.
+	 * Removes anything that could close the element or inject markup.
+	 *
+	 * @param string $css CSS text.
+	 * @return string
+	 */
+	public static function esc_css( $css ) {
+		$css = wp_strip_all_tags( (string) $css );
+		return str_replace( array( '<', '\\' ), '', $css );
 	}
 
 	public static function get_content_html( $content ) {
@@ -1380,19 +2242,11 @@ class Helper {
 	}
 
 	public static function is_auto_load_next_lesson() {
-		if ( self::is_active_academy_pro() ) {
-			return self::get_settings( 'auto_load_next_lesson', false );
-		}
-
-		return false;
+		return (bool) self::get_settings( 'auto_load_next_lesson', false );
 	}
 
 	public static function is_auto_complete_topic() {
-		if ( self::is_active_academy_pro() ) {
-			return self::get_settings( 'auto_complete_topic', false );
-		}
-
-		return false;
+		return (bool) self::get_settings( 'auto_complete_topic', false );
 	}
 
 	public static function get_page_by_title( $page_title, $post_type = 'page' ) {
@@ -1472,7 +2326,8 @@ class Helper {
 
 	public static function maybe_define_constant( $name, $value ) {
 		if ( ! defined( $name ) ) {
-			define( $name, $value );
+			// Kept for add-ons that still call it; this plugin defines its constants literally.
+			define( $name, $value ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.VariableConstantNameFound -- generic helper; callers pass the constant name.
 		}
 	}
 
@@ -1746,8 +2601,88 @@ class Helper {
 		return $is_administrator || $is_instructor || $enrolled || $is_public_course;
 	}
 
+	/**
+	 * Validate an uploaded CSV import file.
+	 *
+	 * Checks the upload succeeded, that the file really is an HTTP upload,
+	 * its size, and its real type and extension (wp_check_filetype_and_ext),
+	 * rather than trusting the client-supplied name.
+	 *
+	 * @param mixed $file An entry of $_FILES.
+	 * @return string|\WP_Error Path of the uploaded temp file, or an error.
+	 */
+	public static function validate_csv_upload( $file ) {
+		$error = new \WP_Error( 'academy_invalid_csv', __( 'Wrong File Format! Please import csv file.', 'academy' ) );
+		if ( ! is_array( $file ) || empty( $file['tmp_name'] ) || ! isset( $file['name'], $file['error'], $file['size'] ) ) {
+			return $error;
+		}
+		if ( UPLOAD_ERR_OK !== (int) $file['error'] || ! is_uploaded_file( $file['tmp_name'] ) ) {
+			return new \WP_Error( 'academy_upload_failed', __( 'Upload File is empty.', 'academy' ) );
+		}
+		if ( (int) $file['size'] <= 0 || (int) $file['size'] > wp_max_upload_size() ) {
+			return new \WP_Error( 'academy_upload_size', __( 'The uploaded file is too large.', 'academy' ) );
+		}
+		$name  = sanitize_file_name( wp_basename( (string) $file['name'] ) );
+		$check = wp_check_filetype_and_ext( $file['tmp_name'], $name, array( 'csv' => 'text/csv' ) );
+		if ( 'csv' !== ( $check['ext'] ?? '' ) ) {
+			return $error;
+		}
+		return (string) $file['tmp_name'];
+	}
+
+	/**
+	 * Whether a user may manage (edit settings, pricing, access rules of) a
+	 * course: an administrator, the course author, or an instructor assigned
+	 * to it. Holding manage_academy_instructor alone is not enough.
+	 *
+	 * @param int $course_id Course ID.
+	 * @param int $user_id   User ID (defaults to the current user).
+	 * @return bool
+	 */
+	public static function current_user_can_manage_course( $course_id, $user_id = 0 ) {
+		$course_id = absint( $course_id );
+		$user_id   = $user_id ? absint( $user_id ) : get_current_user_id();
+		if ( ! $course_id || ! $user_id || 'academy_courses' !== get_post_type( $course_id ) ) {
+			return false;
+		}
+		if ( user_can( $user_id, 'manage_options' ) ) {
+			return true;
+		}
+		return (int) get_post_field( 'post_author', $course_id ) === $user_id
+			|| (bool) self::is_instructor_of_this_course( $user_id, $course_id );
+	}
+
 	public static function has_permission_to_access_lesson_curriculum( $course_id, $lesson_id, $user_id = null ) {
-		return self::has_permission_to_access_curriculum( $course_id, $user_id, $lesson_id, 'lesson' ) || ( $lesson_id && self::get_lesson_meta( $lesson_id, 'is_previewable' ) );
+		if ( self::has_permission_to_access_curriculum( $course_id, $user_id, $lesson_id, 'lesson' ) ) {
+			return true;
+		}
+
+		return self::is_previewable_lesson_of_published_course( $course_id, $lesson_id );
+	}
+
+	/**
+	 * A lesson marked "previewable" is open to everyone only when it belongs
+	 * to the given course and that course is a published Academy course, so
+	 * a draft, pending, private or scheduled course never leaks its lessons.
+	 *
+	 * @param int $course_id Course ID.
+	 * @param int $lesson_id Lesson ID.
+	 * @return bool
+	 */
+	public static function is_previewable_lesson_of_published_course( $course_id, $lesson_id ) {
+		$course_id = absint( $course_id );
+		$lesson_id = absint( $lesson_id );
+		if ( ! $course_id || ! $lesson_id ) {
+			return false;
+		}
+
+		$course = get_post( $course_id );
+		if ( ! $course || 'academy_courses' !== $course->post_type || 'publish' !== $course->post_status || post_password_required( $course ) ) {
+			return false;
+		}
+
+		return self::is_course_curriculum( $course_id, $lesson_id, 'lesson' )
+			&& (bool) self::get_lesson_meta( $lesson_id, 'is_previewable' );
 	}
 
 	public static function is_active_curriculum_content( $topic ) {
@@ -1813,7 +2748,8 @@ class Helper {
 				'label' => __( 'Received Reviews', 'academy' ),
 				'area'  => 'teaching',
 				'icon'  => 'academy-icon academy-icon--star-alt',
-				'public' => true,
+				// Follows Settings > Pages > Instructor Page > Instructor reviews.
+				'public' => (bool) self::get_settings( 'is_enabled_instructor_review', true ),
 				'priority' => 25,
 			),
 			'settings'           => array(
@@ -2039,10 +2975,13 @@ class Helper {
 		$available = self::available_dashboard_areas();
 		$user_id   = get_current_user_id();
 
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		// The view switch is read-only for this request; it is only remembered
+		// (user meta write) when the switch link's nonce checks out.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display-only unless the nonce below verifies.
 		$requested = isset( $_GET['view'] ) ? sanitize_key( wp_unslash( $_GET['view'] ) ) : '';
 		if ( $requested && isset( $available[ $requested ] ) ) {
-			if ( $user_id ) {
+			$nonce = isset( $_GET['_academy_view_nonce'] ) ? sanitize_text_field( wp_unslash( $_GET['_academy_view_nonce'] ) ) : '';
+			if ( $user_id && $nonce && wp_verify_nonce( $nonce, 'academy_dashboard_view' ) ) {
 				update_user_meta( $user_id, 'academy_dashboard_view', $requested );
 			}
 			$resolved = $requested;
@@ -2452,8 +3391,8 @@ class Helper {
 		}
 		// total expire time
 		$total_duration = $expire_enrollment + $extend_time;
-		$current_time = current_time( 'timestamp' );
-		$expire_time = strtotime( "+{$total_duration} days", $current_time );
+		$current_time = time();
+		$expire_time  = strtotime( "+{$total_duration} days", $current_time );
 		return $expire_time > $current_time ? wp_date( 'M j, Y', $expire_time ) : 0;
 	}
 }

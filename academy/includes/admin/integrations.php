@@ -9,9 +9,9 @@
  * into `AcademyGlobal.integrations`.
  *
  * Install is key-gated: the AJAX endpoint only ever receives a catalog KEY, so
- * a package URL is never taken from the client. For each installable plugin we
- * try wordpress.org first (by slug) and fall back to its Kodezen store URL —
- * so the catalog works whether a plugin is hosted on .org or the store.
+ * a package URL is never taken from the client. Packages are only ever fetched
+ * from wordpress.org (via plugins_api); plugins not on .org are not auto-
+ * installed and the UI points the user at a manual download link instead.
  *
  * @package Academy\Admin
  */
@@ -105,6 +105,8 @@ class Integrations {
 				'color'        => '#f97316',
 				'requires'     => '',
 				'docs_url'     => '',
+				// Not on wordpress.org — the UI shows a "Download" button instead of one-click install.
+				'download_url' => 'https://store.kodezen.com/se-download/free/quizpress-pro/latest/',
 			),
 			'easy-content-manager' => array(
 				'kind'         => 'install',
@@ -151,6 +153,8 @@ class Integrations {
 				'color'        => '#10b981',
 				'requires'     => '',
 				'docs_url'     => '',
+				// Not on wordpress.org — the UI shows a "Download" button instead of one-click install.
+				'download_url' => 'https://store.kodezen.com/se-download/free/academy-digital-campus/latest/',
 			),
 			'ablocks'          => array(
 				'kind'         => 'install',
@@ -211,26 +215,6 @@ class Integrations {
 	}
 
 	/**
-	 * Kodezen-store download URL for a key — the fallback used when the plugin
-	 * is not on wordpress.org. Filterable so a site can repoint it.
-	 *
-	 * @param string $key
-	 * @param string $slug
-	 */
-	public static function store_download_url( string $key, string $slug ): string {
-		// GemSecurity's package lives under a different store path than the
-		// generic pattern below — this is the same URL already used by the
-		// compatibility notice at Admin\Notices::maybe_add_gemsecurity_notice().
-		$overrides = array(
-			'gemsecurity' => 'https://store.kodezen.com/se-download/free/gemsecurity/latest/',
-		);
-
-		$url = $overrides[ $key ] ?? "https://store.kodezen.com/download/free/{$slug}/latest/";
-
-		return (string) apply_filters( 'academy/admin/integration_download_url', $url, $key, $slug );
-	}
-
-	/**
 	 * Valid catalog keys — the only accepted input to the install endpoint.
 	 *
 	 * @return string[]
@@ -271,8 +255,8 @@ class Integrations {
 	 * Download, install and activate a companion plugin — the one-click path.
 	 *
 	 * Resolved from $key against the catalog, so the package URL is never taken
-	 * from the client. Tries wordpress.org (by slug) first and falls back to the
-	 * Kodezen store URL. Idempotent: active → noop, installed → activate,
+	 * from the client. Installs only from wordpress.org (by slug); a plugin that
+	 * is not there returns an error. Idempotent: active → noop, installed → activate,
 	 * otherwise download + activate.
 	 *
 	 * @param string $key Catalog key.
@@ -299,7 +283,6 @@ class Integrations {
 		require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
 		require_once ABSPATH . 'wp-admin/includes/file.php';
-		require_once ABSPATH . 'wp-admin/includes/misc.php';
 		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
 
 		if ( Helper::is_plugin_active( $basename ) ) {
@@ -311,18 +294,25 @@ class Integrations {
 		}
 
 		if ( ! Helper::is_plugin_installed( $basename ) ) {
-			$url = '';
-
-			// Prefer wordpress.org when the plugin is listed there.
+			// Only install from wordpress.org — wp.org policy prohibits auto-
+			// installing packages from third-party servers. For plugins not on
+			// wp.org, the UI surfaces a manual download link instead.
 			$api = plugins_api( 'plugin_information', array(
 				'slug'   => $def['slug'],
 				'fields' => array( 'sections' => false ),
 			) );
-			if ( ! is_wp_error( $api ) && ! empty( $api->download_link ) ) {
-				$url = $api->download_link;
-			} else {
-				$url = self::store_download_url( $key, $def['slug'] );
+			if ( is_wp_error( $api ) || empty( $api->download_link ) ) {
+				return new \WP_Error(
+					'academy_not_on_wporg',
+					sprintf(
+						/* translators: %s: plugin name. */
+						__( '%s is not available on WordPress.org. Please install it manually.', 'academy' ),
+						$name
+					),
+					array( 'status' => 400 )
+				);
 			}
+			$url = $api->download_link;
 
 			if ( ! WP_Filesystem() ) {
 				return new \WP_Error( 'academy_fs_unavailable', __( 'WordPress could not access the filesystem. Please install the plugin manually.', 'academy' ), array( 'status' => 500 ) );

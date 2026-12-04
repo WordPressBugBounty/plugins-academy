@@ -15,9 +15,18 @@ class Withdraw extends AbstractAjaxHandler {
 		$this->actions = array(
 			'get_all_withdraw_request' => array(
 				'callback' => array( $this, 'get_all_withdraw_request' ),
+				'payload'  => array(
+					'page' => 'integer',
+					'per_page' => 'integer',
+					'status' => 'string',
+				),
 			),
 			'update_withdraw_status' => array(
 				'callback' => array( $this, 'update_withdraw_status' ),
+				'payload'  => array(
+					'ID' => 'integer',
+					'statusTo' => 'string',
+				),
 			),
 		);
 	}

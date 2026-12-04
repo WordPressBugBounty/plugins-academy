@@ -1,29 +1,30 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
 use Academy\Helper;
 
-$menu_items = array(
+$academy_menu_items = array(
 	'settings' => __( 'Profile', 'academy' ),
 	'reset-password' => __( 'Reset Password', 'academy' ),
 );
 
-$withdraw_method_type = get_user_meta( $user_id, 'academy_instructor_withdraw_method_type', true );
-$paypal = Helper::get_settings( 'is_enabled_instructor_paypal_withdraw', false );
-$echeck = Helper::get_settings( 'is_enabled_instructor_echeck_withdraw', false );
-$bank   = Helper::get_settings( 'is_enabled_instructor_bank_withdraw', false );
-$min_amount = \Academy\Helper::get_settings( 'instructor_minimum_withdraw_amount' );
+$academy_withdraw_method_type = get_user_meta( $user_id, 'academy_instructor_withdraw_method_type', true );
+$academy_paypal = Helper::get_settings( 'is_enabled_instructor_paypal_withdraw', false );
+$academy_echeck = Helper::get_settings( 'is_enabled_instructor_echeck_withdraw', false );
+$academy_bank   = Helper::get_settings( 'is_enabled_instructor_bank_withdraw', false );
+$academy_min_amount = \Academy\Helper::get_settings( 'instructor_minimum_withdraw_amount' );
 
 if ( \Academy\Helper::current_user_has_access_frontend_dashboard_menu( 'withdraw' ) ) {
-	$menu_items['withdraw'] = __( 'Withdraw', 'academy' );
+	$academy_menu_items['withdraw'] = __( 'Withdraw', 'academy' );
 }
 
 	\Academy\Helper::get_template(
 		'frontend-dashboard/pages/partials/sub-menu.php',
 		[
-			'menu' => apply_filters( 'academy/templates/frontend-dashboard/withdraw-content-menu', $menu_items )
+			'menu' => apply_filters( 'academy/templates/frontend-dashboard/withdraw-content-menu', $academy_menu_items )
 		]
 	);
 
@@ -37,15 +38,15 @@ if ( \Academy\Helper::current_user_has_access_frontend_dashboard_menu( 'withdraw
 		<div class="academy-settings-info-heading"><?php echo esc_html__( 'Select a withdraw method', 'academy' ); ?></div>
 		<div class="academy-form-block academy-form-block--withdraw-method">
 			<?php
-			if ( ! $paypal && ! $echeck && ! $bank ) :
+			if ( ! $academy_paypal && ! $academy_echeck && ! $academy_bank ) :
 				?>
-				<span class="academy-sub-title">No Payment Method Selected in Admin Dashboard, Make Sure to Select a Payment Method to Withdrawal Money.</span>
+				<span class="academy-sub-title"><?php esc_html_e( 'No Payment Method Selected in Admin Dashboard, Make Sure to Select a Payment Method to Withdrawal Money.', 'academy' ); ?></span>
 			<?php endif; ?>
 
 			<?php
-			if ( $paypal ) :
+			if ( $academy_paypal ) :
 				?>
-			<label class="<?php echo esc_attr( 'academy-withdraw-method' . ( 'paypal' === $withdraw_method_type ? ' academy-withdraw-method--selected' : '' ) ); ?>" id="paypal-label">
+			<label class="<?php echo esc_attr( 'academy-withdraw-method' . ( 'paypal' === $academy_withdraw_method_type ? ' academy-withdraw-method--selected' : '' ) ); ?>" id="paypal-label">
 				<h3 class="academy-withdraw-method__heading"><?php echo esc_html__( 'Paypal', 'academy' ); ?></h3>
 				<p class="academy-withdraw-method__subheading">
 					<?php
@@ -53,17 +54,17 @@ if ( \Academy\Helper::current_user_has_access_frontend_dashboard_menu( 'withdraw
 							/* translators: 1: currency symbol, 2: minimum withdraw amount. */
 							esc_html__( 'Min withdraw %1$s%2$s', 'academy' ),
 							esc_html( $currency ),
-							esc_html( $min_amount )
+							esc_html( $academy_min_amount )
 						);
 					?>
 				</p>
-				<input name="withdrawMethodType" type="radio" value="paypal" <?php checked( $withdraw_method_type, 'paypal', true ); ?>>
+				<input name="withdrawMethodType" type="radio" value="paypal" <?php checked( $academy_withdraw_method_type, 'paypal', true ); ?>>
 			</label>
 				<?php
 				endif;
-			if ( $echeck ) :
+			if ( $academy_echeck ) :
 				?>
-			<label class="<?php echo esc_attr( 'academy-withdraw-method' . ( 'echeck' === $withdraw_method_type ? ' academy-withdraw-method--selected' : '' ) ); ?>" id="echeck-label">
+			<label class="<?php echo esc_attr( 'academy-withdraw-method' . ( 'echeck' === $academy_withdraw_method_type ? ' academy-withdraw-method--selected' : '' ) ); ?>" id="echeck-label">
 				<h3 class="academy-withdraw-method__heading">E-Check</h3>
 				<p class="academy-withdraw-method__subheading">
 					<?php
@@ -71,17 +72,17 @@ if ( \Academy\Helper::current_user_has_access_frontend_dashboard_menu( 'withdraw
 							/* translators: 1: currency symbol, 2: minimum withdraw amount. */
 							esc_html__( 'Min withdraw %1$s%2$s', 'academy' ),
 							esc_html( $currency ),
-							esc_html( $min_amount )
+							esc_html( $academy_min_amount )
 						);
 					?>
 				</p>
-				<input name="withdrawMethodType" type="radio" value="echeck" <?php checked( $withdraw_method_type, 'echeck', true ); ?>>
+				<input name="withdrawMethodType" type="radio" value="echeck" <?php checked( $academy_withdraw_method_type, 'echeck', true ); ?>>
 			</label>
 				<?php
 				endif;
-			if ( $bank ) :
+			if ( $academy_bank ) :
 				?>
-			<label class="<?php echo esc_attr( 'academy-withdraw-method' . ( 'bank' === $withdraw_method_type ? ' academy-withdraw-method--selected' : '' ) ); ?>" id="bank-label">
+			<label class="<?php echo esc_attr( 'academy-withdraw-method' . ( 'bank' === $academy_withdraw_method_type ? ' academy-withdraw-method--selected' : '' ) ); ?>" id="bank-label">
 				<h3 class="academy-withdraw-method__heading"><?php echo esc_html__( 'Bank Transfer', 'academy' ); ?></h3>
 				<p class="academy-withdraw-method__subheading">
 					<?php
@@ -89,12 +90,12 @@ if ( \Academy\Helper::current_user_has_access_frontend_dashboard_menu( 'withdraw
 							/* translators: 1: currency symbol, 2: minimum withdraw amount. */
 							esc_html__( 'Min withdraw %1$s%2$s', 'academy' ),
 							esc_html( $currency ),
-							esc_html( $min_amount )
+							esc_html( $academy_min_amount )
 						);
 					?>
 				</p>
 				</p>
-				<input name="withdrawMethodType" type="radio" value="bank" <?php checked( $withdraw_method_type, 'bank', true ); ?>>
+				<input name="withdrawMethodType" type="radio" value="bank" <?php checked( $academy_withdraw_method_type, 'bank', true ); ?>>
 			</label>
 			<?php endif; ?>
 		</div>
@@ -102,7 +103,7 @@ if ( \Academy\Helper::current_user_has_access_frontend_dashboard_menu( 'withdraw
 		if ( Helper::get_settings( 'is_enabled_instructor_paypal_withdraw', false ) ) :
 			?>	
 		<!-- Paypal -->
-		<div id="paypal" class="<?php echo esc_attr( 'academy-form-block academy-withdraw-method-form' . ( 'paypal' === $withdraw_method_type ? ' academy-withdraw-method-form--active' : '' ) ); ?>">
+		<div id="paypal" class="<?php echo esc_attr( 'academy-form-block academy-withdraw-method-form' . ( 'paypal' === $academy_withdraw_method_type ? ' academy-withdraw-method-form--active' : '' ) ); ?>">
 			<label for="paypalEmailAddress"><?php echo esc_html__( 'PayPal E-Mail Address', 'academy' ); ?></label>
 			<input name="paypalEmailAddress" id="paypalEmailAddress" type="text" value="<?php echo esc_attr( get_user_meta( $user_id, 'academy_instructor_withdraw_paypal_email', true ) ); ?>">
 			<p class="academy-note"><?php echo esc_html__( 'We will use this email address to send the money to your Paypal account', 'academy' ); ?></p>
@@ -112,7 +113,7 @@ if ( \Academy\Helper::current_user_has_access_frontend_dashboard_menu( 'withdraw
 		if ( Helper::get_settings( 'is_enabled_instructor_echeck_withdraw', false ) ) :
 			?>
 		<!-- e-check -->
-		<div id="echeck" class="<?php echo esc_attr( 'academy-form-block academy-withdraw-method-form' . ( 'echeck' === $withdraw_method_type ? ' academy-withdraw-method-form--active' : '' ) ); ?>">
+		<div id="echeck" class="<?php echo esc_attr( 'academy-form-block academy-withdraw-method-form' . ( 'echeck' === $academy_withdraw_method_type ? ' academy-withdraw-method-form--active' : '' ) ); ?>">
 			<label for="echeckAddress"><?php echo esc_html__( 'Your Physical Address', 'academy' ); ?></label>
 			<textarea name="echeckAddress" id="echeckAddress"><?php echo esc_html( get_user_meta( $user_id, 'academy_instructor_withdraw_echeck_address', true ) ); ?></textarea>
 			<p class="academy-note"><?php echo esc_html__( 'We will send you an E-Check to this address directly.', 'academy' ); ?></p>
@@ -122,7 +123,7 @@ if ( \Academy\Helper::current_user_has_access_frontend_dashboard_menu( 'withdraw
 		if ( Helper::get_settings( 'is_enabled_instructor_bank_withdraw', false ) ) :
 			?>
 		<!-- Bank -->
-		<div id="bank" class="<?php echo esc_attr( 'academy-form-block academy-withdraw-method-form' . ( 'bank' === $withdraw_method_type ? ' academy-withdraw-method-form--active' : '' ) ); ?>">
+		<div id="bank" class="<?php echo esc_attr( 'academy-form-block academy-withdraw-method-form' . ( 'bank' === $academy_withdraw_method_type ? ' academy-withdraw-method-form--active' : '' ) ); ?>">
 			<div class="academy-form-block">
 				<label for="bankAccountName"><?php echo esc_html__( 'Account Name', 'academy' ); ?></label>
 				<input name="bankAccountName" id="bankAccountName" type="text" value="<?php echo esc_attr( get_user_meta( $user_id, 'academy_instructor_withdraw_bank_acocunt_name', true ) ); ?>">

@@ -678,10 +678,10 @@
 	color: inherit;
 }
 
-.wp-block-academy-dashboard-topbar.has-text-color :where(.academy-dash-topbar__title, .academy-dash-icon-button),
-.wp-block-academy-dashboard-welcome.has-text-color :where(.academy-dash-welcome__title, .academy-dash-welcome__text),
+.wp-block-academy-dashboard-topbar.has-text-color :where(.academy-dash-topbar__title, .academy-dash-icon-button, .academy-dash-theme-toggle),
+.wp-block-academy-dashboard-welcome.has-text-color :where(.academy-dashboard-welcome__title, .academy-dash-welcome__text, .academy-dash-welcome__date),
 .wp-block-academy-dashboard-stats.has-text-color :where(.academy-dash-stat__value, .academy-dash-stat__label),
-.wp-block-academy-dashboard-teaching-courses.has-text-color :where(.academy-dash-teaching__title) {
+.wp-block-academy-dashboard-teaching-courses.has-text-color :where(.academy-dash-teaching__title, .academy-table__header-row-cell, .academy-table__row-cell) {
 	color: inherit;
 }
 

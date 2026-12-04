@@ -5,7 +5,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-use Academy\API\Authorization\{ CourseController, AnnouncementController };
+use Academy\API\Authorization\{ CourseController, AnnouncementController, RestPrivatePostsController };
 
 class Database {
 
@@ -23,8 +23,132 @@ class Database {
 		add_action( 'rest_api_init', [ $self, 'register_academy_announcement_meta' ] );
 		add_action( 'rest_api_init', [ $self, 'register_academy_courses_category_meta' ] );
 
+		// The REST registration above only exists during a REST request. These
+		// filters run on every write (course import, migration, code), so the
+		// text of a course is cleaned whichever way it is saved.
+		foreach ( [ 'academy_course_benefits', 'academy_course_requirements', 'academy_course_audience', 'academy_course_materials_included' ] as $text_meta_key ) {
+			add_filter( "sanitize_post_meta_{$text_meta_key}", [ $self, 'sanitize_course_list_meta' ] );
+		}
+		foreach ( [ 'academy_course_language', 'academy_course_difficulty_level', 'academy_course_type', 'academy_course_timer_duration_unit', 'academy_course_timer_expiry_action', 'academy_course_coming_soon_end_date' ] as $text_meta_key ) {
+			add_filter( "sanitize_post_meta_{$text_meta_key}", [ $self, 'sanitize_course_text_meta' ] );
+		}
+		add_filter( 'sanitize_post_meta_academy_course_intro_video', [ \Academy\Helper::class, 'sanitize_course_intro_video' ] );
+		unset( $text_meta_key );
+
+		add_filter( 'update_post_metadata', [ $self, 'guard_course_curriculum_meta' ], 10, 4 );
+		add_filter( 'add_post_metadata', [ $self, 'guard_course_curriculum_meta' ], 10, 4 );
+
 		add_filter( 'rest_pre_insert_academy_courses', [ $self, 'dedupe_course_meta' ] );
 		add_action( 'rest_after_insert_academy_courses', [ $self, 'maybe_assign_sticky_priority' ], 10, 1 );
+	}
+
+	/**
+	 * A line-per-item course list (benefits, requirements, audience, materials):
+	 * plain text, line breaks kept.
+	 *
+	 * @param mixed $value Meta value.
+	 * @return mixed
+	 */
+	public function sanitize_course_list_meta( $value ) {
+		return is_string( $value ) ? sanitize_textarea_field( $value ) : $value;
+	}
+
+	/**
+	 * A single-line course text value (language, level, timer unit, ...).
+	 *
+	 * @param mixed $value Meta value.
+	 * @return mixed
+	 */
+	public function sanitize_course_text_meta( $value ) {
+		return is_string( $value ) ? sanitize_text_field( $value ) : $value;
+	}
+
+	/**
+	 * A non-admin may only put lessons and quizzes into a course's curriculum that they
+	 * could already edit: ones they authored, or ones the curriculum already holds.
+	 * Otherwise listing someone else's lesson id on your own course would lift the
+	 * author restriction on it (see Lessons::resolve_lesson_author_restriction()).
+	 *
+	 * @param null|bool $check      Short-circuit value.
+	 * @param int       $object_id  Post ID.
+	 * @param string    $meta_key   Meta key.
+	 * @param mixed     $meta_value Meta value.
+	 * @return null|bool False blocks the write; null lets it continue.
+	 */
+	public function guard_course_curriculum_meta( $check, $object_id, $meta_key, $meta_value ) {
+		if ( 'academy_course_curriculum' !== $meta_key || current_user_can( 'manage_options' ) || ! is_user_logged_in() || ! is_array( $meta_value ) ) {
+			return $check;
+		}
+
+		$stored  = get_post_meta( $object_id, 'academy_course_curriculum', true );
+		$collect = static function ( $items, $type ) use ( &$collect ) {
+			$ids = [];
+			foreach ( (array) $items as $item ) {
+				if ( ! is_array( $item ) ) {
+					continue;
+				}
+				if ( isset( $item['type'], $item['id'] ) && $type === $item['type'] ) {
+					$ids[] = (int) $item['id'];
+				}
+				if ( ! empty( $item['topics'] ) && is_array( $item['topics'] ) ) {
+					$ids = array_merge( $ids, $collect( $item['topics'], $type ) );
+				}
+			}
+			return $ids;
+		};
+		$user_id = get_current_user_id();
+
+		foreach ( array_unique( $collect( $meta_value, 'lesson' ) ) as $lesson_id ) {
+			if ( in_array( $lesson_id, $collect( $stored, 'lesson' ), true ) ) {
+				continue;
+			}
+			try {
+				\Academy\Lesson\LessonApi\Lesson::get_by_id( $lesson_id, true, $user_id );
+			} catch ( \Throwable $e ) {
+				return false;
+			}
+		}
+
+		// Quizzes follow the same rule: a quiz that is not already in this course
+		// must be one the user could edit. Quiz access is derived from curriculums,
+		// so listing someone else's quiz here would hand it over.
+		if ( class_exists( '\AcademyQuizzes\Classes\Query' ) ) {
+			foreach ( array_unique( $collect( $meta_value, 'quiz' ) ) as $quiz_id ) {
+				if ( in_array( $quiz_id, $collect( $stored, 'quiz' ), true ) ) {
+					continue;
+				}
+				if ( ! \AcademyQuizzes\Classes\Query::user_can_access_quiz( $quiz_id, $user_id ) ) {
+					return false;
+				}
+			}
+		}
+
+		return $check;
+	}
+
+	/**
+	 * Clean a course curriculum before it is stored, for every user.
+	 *
+	 * Section titles and item names are plain text. A section's `content` is
+	 * filtered like lesson content (no scripts, no event handlers). Nested
+	 * topics are cleaned the same way, and every other string is plain text.
+	 *
+	 * @param mixed $value Curriculum array from the editor or REST request.
+	 * @return mixed
+	 */
+	public static function sanitize_course_curriculum( $value ) {
+		if ( is_array( $value ) ) {
+			foreach ( $value as $key => $item ) {
+				if ( 'content' === $key && is_string( $item ) ) {
+					$value[ $key ] = function_exists( 'academy_allowed_learnpage_content_tags' ) ? academy_allowed_learnpage_content_tags( $item ) : wp_kses_post( $item );
+				} else {
+					$value[ $key ] = self::sanitize_course_curriculum( $item );
+				}
+			}
+			return $value;
+		}
+
+		return is_string( $value ) ? sanitize_text_field( $value ) : $value;
 	}
 
 	/**
@@ -121,7 +245,6 @@ class Database {
 	}
 
 	public static function create_initial_custom_table() {
-		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		global $wpdb;
 		$prefix          = $wpdb->prefix;
 		$charset_collate = $wpdb->get_charset_collate();
@@ -129,6 +252,39 @@ class Database {
 		Database\CreateLessonMetaTable::up( $prefix, $charset_collate );
 		Database\CreateGuardianMapTable::up( $prefix, $charset_collate );
 		Database\CreateAttachmentDownloadsTable::up( $prefix, $charset_collate );
+	}
+
+	/**
+	 * Core custom tables that must exist for Academy LMS to work.
+	 *
+	 * @return string[] Full table names.
+	 */
+	public static function core_tables() {
+		global $wpdb;
+		return array(
+			$wpdb->prefix . 'academy_lessons',
+			$wpdb->prefix . 'academy_lessonmeta',
+			$wpdb->prefix . 'academy_guardian_map',
+			$wpdb->prefix . 'academy_attachment_downloads',
+		);
+	}
+
+	/**
+	 * Core tables that do not exist in the database.
+	 *
+	 * @return string[]
+	 */
+	public static function missing_core_tables() {
+		global $wpdb;
+		$missing = array();
+		foreach ( self::core_tables() as $table ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- schema check, must not be cached.
+			$found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
+			if ( $found !== $table ) {
+				$missing[] = $table;
+			}
+		}
+		return $missing;
 	}
 
 	public function create_academy_courses_post_type() {
@@ -315,6 +471,11 @@ class Database {
 			'academy_course_timer_duration_value'       => 'integer',
 			'academy_course_timer_duration_unit'        => 'string',
 			'academy_course_timer_expiry_action'        => 'string',
+			// Per-course meeting reminder lead times (Notifications addon).
+			// `mode` is 'global' | 'custom'; `offsets` is a JSON array of
+			// minutes, e.g. '[1440,60]'.
+			'academy_course_reminder_mode'              => 'string',
+			'academy_course_reminder_offsets'           => 'string',
 			'academy_course_is_sticky'                  => 'boolean',
 		];
 
@@ -383,9 +544,10 @@ class Database {
 			'post',
 			'academy_course_intro_video',
 			array(
-				'object_subtype' => 'academy_courses',
-				'type'           => 'array',
-				'single'         => true,
+				'object_subtype'    => 'academy_courses',
+				'type'              => 'array',
+				'single'            => true,
+				'sanitize_callback' => array( '\\Academy\\Helper', 'sanitize_course_intro_video' ),
 				'show_in_rest'   => [
 					'schema' => array(
 						'items' => array(
@@ -408,9 +570,10 @@ class Database {
 			'post',
 			'academy_course_curriculum',
 			array(
-				'object_subtype' => 'academy_courses',
-				'type'           => 'array',
-				'single'         => true,
+				'object_subtype'    => 'academy_courses',
+				'type'              => 'array',
+				'single'            => true,
+				'sanitize_callback' => array( __CLASS__, 'sanitize_course_curriculum' ),
 				'show_in_rest'   => [
 					'schema' => array(
 						'items' => array(
@@ -547,6 +710,8 @@ class Database {
 				'delete_with_user'      => false,
 				'supports' => array( 'title', 'editor', 'author', 'thumbnail', 'excerpt', 'custom-fields', 'comments', 'post-formats' ),
 				'show_in_rest' => true,
+				// Stock controller would serve every published lesson (paid content) to anyone.
+				'rest_controller_class' => RestPrivatePostsController::class,
 				'capability_type'           => 'post',
 				'capabilities'              => array(
 					'edit_post'             => 'edit_academy_lesson',

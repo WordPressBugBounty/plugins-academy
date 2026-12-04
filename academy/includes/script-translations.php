@@ -79,7 +79,7 @@ class ScriptTranslations {
 	protected static function from_loaded_mo( $src, $locale ) {
 		$relative = substr( strtok( $src, '?' ), strlen( ACADEMY_ASSETS_URI ) );
 		$manifest = ACADEMY_ASSETS_DIR_PATH . preg_replace( '/\.js$/', '.i18n.php', $relative );
-		if ( $manifest === ACADEMY_ASSETS_DIR_PATH . $relative || ! is_readable( $manifest ) ) {
+		if ( ACADEMY_ASSETS_DIR_PATH . $relative === $manifest || ! is_readable( $manifest ) ) {
 			return null;
 		}
 		$strings = include $manifest;

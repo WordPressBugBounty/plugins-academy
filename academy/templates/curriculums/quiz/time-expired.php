@@ -1,13 +1,13 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$attempts = \AcademyQuizzes\Classes\Query::get_quiz_attempt_details_by_quiz_id( array(
+$total_attempt = \AcademyQuizzes\Classes\Query::get_total_quiz_attempts_by_quiz_id( array(
 	'course_id' => $course_id,
 	'quiz_id' => $quiz_id,
 ));
-$total_attempt = count( $attempts );
 $quiz          = \AcademyQuizzes\Helper::render_quiz_by_course_and_quiz_id( $course_id, $quiz_id );
 $max_attempt   = in_array( $quiz['settings']['quiz_feedback_mode'], array( 'retry', 'resume' ), true ) ? $quiz['settings']['quiz_max_attempts_allowed'] : 1;
 
@@ -33,8 +33,11 @@ $max_attempt   = in_array( $quiz['settings']['quiz_feedback_mode'], array( 'retr
 				</span>
 			</span>
 			<?php
-			if ( $total_attempt < $max_attempt ) {
-				\Academy\Helper::get_template( 'curriculums/quiz/start.php', array( 'quiz_id' => $quiz_id ) );
+			if ( 0 === $max_attempt || $total_attempt < $max_attempt ) {
+				\Academy\Helper::get_template( 'curriculums/quiz/start.php', array(
+					'quiz_id' => $quiz_id,
+					'label'   => __( 'Retry Quiz', 'academy' ),
+				) );
 			}
 			?>
 		</div>

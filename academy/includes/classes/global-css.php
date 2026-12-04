@@ -11,30 +11,63 @@ class GlobalCss {
 	public static function init() {
 		$self = new self();
 		if ( is_admin() ) {
-			add_action( 'admin_head', array( $self, 'get_global_css' ) );
+			// admin_print_styles runs on every admin screen (and the setup wizard
+			// fires it itself); admin_head would print the same block twice.
 			add_action( 'admin_print_styles', array( $self, 'get_global_css' ), 30 );
 		} else {
 			add_action( 'wp_head', array( $self, 'get_global_css' ) );
 		}
 	}
+	/**
+	 * Only Academy's own screens and block-editor screens (where Academy blocks
+	 * preview) use these variables; every other admin screen is left alone.
+	 *
+	 * @return bool
+	 */
+	private function is_needed_in_admin() {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen instanceof \WP_Screen ) {
+			// Standalone Academy screens (the setup wizard) render before a screen exists.
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only page check.
+			$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+			return 0 === strpos( $page, 'academy' );
+		}
+		return Helper::is_academy_admin_page() || ( method_exists( $screen, 'is_block_editor' ) && $screen->is_block_editor() );
+	}
+
 	public function get_global_css() {
-		$primary_color = Helper::get_settings( 'primary_color', '#7b68ee' );
-		$secondary_color = Helper::get_settings( 'secondary_color', '#f2f0fd' );
-		$text_color = Helper::get_settings( 'text_color', '#1d2939' );
-		$border_color = Helper::get_settings( 'border_color', '#e4e7ec' );
-		$gray_color = Helper::get_settings( 'gray_color', '#f2f4f7' );
-		$surface_color = Helper::get_settings( 'surface_color', '#ffffff' );
+		static $printed = false;
+		if ( $printed || ( is_admin() && ! $this->is_needed_in_admin() ) ) {
+			return;
+		}
+		$printed = true;
+		// Validate every admin-set color to a hex literal before interpolating
+		// into the <style> block — a saved value that is not a hex color (e.g.
+		// `red; }` style injections) falls back to the hard-coded default so
+		// the stylesheet can never carry arbitrary CSS or HTML.
+		$hex = static function ( $key, $fallback ) {
+			$raw = Helper::get_settings( $key, $fallback );
+			$ok  = sanitize_hex_color( $raw );
+			return $ok ? $ok : $fallback;
+		};
+
+		$primary_color   = $hex( 'primary_color', '#7b68ee' );
+		$secondary_color = $hex( 'secondary_color', '#f2f0fd' );
+		$text_color      = $hex( 'text_color', '#1d2939' );
+		$border_color    = $hex( 'border_color', '#e4e7ec' );
+		$gray_color      = $hex( 'gray_color', '#f2f4f7' );
+		$surface_color   = $hex( 'surface_color', '#ffffff' );
 
 		// Dark mode palette — only ever applied inside `.academy-lessons[data-academy-theme="dark"]`
 		// (site default) or `.academy-lessons[data-academy-user-theme="dark"]` (learner override on
 		// the Learn page). Scoping to that selector keeps these values from ever leaking into
 		// wp-admin or any other frontend page. See openspec/changes/learn-page-dark-mode/design.md.
-		$dark_primary_color = Helper::get_settings( 'dark_primary_color', '#7b68ee' );
-		$dark_secondary_color = Helper::get_settings( 'dark_secondary_color', '#252140' );
-		$dark_text_color = Helper::get_settings( 'dark_text_color', '#e6e9ef' );
-		$dark_border_color = Helper::get_settings( 'dark_border_color', '#333d4b' );
-		$dark_gray_color = Helper::get_settings( 'dark_gray_color', '#1f2632' );
-		$dark_surface_color = Helper::get_settings( 'dark_surface_color', '#161c26' );
+		$dark_primary_color   = $hex( 'dark_primary_color', '#7b68ee' );
+		$dark_secondary_color = $hex( 'dark_secondary_color', '#252140' );
+		$dark_text_color      = $hex( 'dark_text_color', '#e6e9ef' );
+		$dark_border_color    = $hex( 'dark_border_color', '#333d4b' );
+		$dark_gray_color      = $hex( 'dark_gray_color', '#1f2632' );
+		$dark_surface_color   = $hex( 'dark_surface_color', '#161c26' );
 
 		// Fixed (non-admin-configurable) dark counterparts for the auxiliary shell
 		// tokens defined in assets/scss/common/_global.scss (--academy-text-color-black,
@@ -48,9 +81,13 @@ class GlobalCss {
 		$dark_gray_color_muted = '#7c8594';
 		$dark_background_gray_color = '#0e131b';
 
-		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		echo "
-            <style>
+		// Customize → Learn Page → Curriculum width, for the classic player's
+		// curriculum drawer (the block learn page sets its own on the wrapper).
+		$learn_sidebar_width = min( 520, max( 260, absint( Helper::get_settings( 'learn_page_sidebar_width', 340 ) ) ) );
+
+		// Every interpolated value above is sanitize_hex_color()-validated with a
+		// safe fallback; the rest is a static literal.
+		academy_print_inline_style( 'academy-global-colors', "
                 :root {
                     --academy-primary-color: $primary_color;
                     --academy-secondary-color: $secondary_color;
@@ -58,6 +95,7 @@ class GlobalCss {
                     --academy-border-color: $border_color;
                     --academy-gray-color: $gray_color;
                     --academy-surface-color: $surface_color;
+                    --academy-learn-sidebar-width: {$learn_sidebar_width}px;
                 }
                 .academy-lessons[data-academy-theme=\"dark\"]:not([data-academy-user-theme=\"light\"]),
                 .academy-lessons[data-academy-user-theme=\"dark\"],
@@ -118,8 +156,11 @@ class GlobalCss {
                 body.single-academy_courses {
                     background-color: var(--academy-background-gray-color);
                 }
-            </style>
-        ";
+		" );
+
+		if ( ! is_admin() ) {
+			$this->print_theme_font_sizes();
+		}
 
 		// Backend (wp-admin) dark mode — gated to Academy's own admin screens only, so
 		// the #wpcontent/#wpbody-content override below never bleeds into other
@@ -131,9 +172,8 @@ class GlobalCss {
 		// immediately) to avoid a flash of light mode on every page load. See
 		// openspec/changes/backend-dashboard-dark-mode/design.md decision 2.
 		if ( is_admin() && Helper::is_academy_admin_page() ) {
-			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-			echo "
-                <style>
+			// All interpolations are sanitize_hex_color()-validated above.
+			academy_print_inline_style( 'academy-admin-dark-mode', "
                     html[data-academy-theme=\"dark\"],
                     html[data-academy-user-theme=\"dark\"] {
                         --academy-primary-color: $dark_primary_color;
@@ -174,18 +214,75 @@ class GlobalCss {
                         background: var(--academy-background-gray-color);
                         color: var(--academy-text-color);
                     }
-                </style>
-                <script>
-                    (function () {
-                        try {
-                            var t = window.localStorage.getItem( 'academy_backend_theme' );
-                            if ( 'dark' === t ) {
-                                document.documentElement.setAttribute( 'data-academy-user-theme', 'dark' );
-                            }
-                        } catch ( e ) {}
-                    })();
-                </script>
-            ";
+			" );
+			$theme_script = "( function () {
+				try {
+					if ( 'dark' === window.localStorage.getItem( 'academy_backend_theme' ) ) {
+						document.documentElement.setAttribute( 'data-academy-user-theme', 'dark' );
+					}
+				} catch ( e ) {}
+			} )();";
+			wp_print_inline_script_tag( $theme_script );
 		}//end if
+	}
+
+	/**
+	 * Map Academy's type scale (--academy-fs-*) onto the font-size presets a
+	 * block theme -- or the site owner in Global Styles -- defines, so the
+	 * theme controls Academy's text sizes. Only presets from the `theme` /
+	 * `custom` origins count: WordPress core's own defaults are skipped, and
+	 * any size the theme does not define keeps Academy's default from
+	 * _global.scss.
+	 *
+	 * Block themes only: there the `medium` preset is the body text size.
+	 * Classic themes that ship a theme.json (Astra copies core's 13/20/36/42px)
+	 * mean their presets for editor content, not base text, so mapping them
+	 * would blow Academy's text up to 20px. A classic theme sets the
+	 * --academy-fs-* variables in its own CSS instead.
+	 *
+	 * @return void
+	 */
+	private function print_theme_font_sizes() {
+		if ( ! function_exists( 'wp_get_global_settings' ) || ! Helper::is_fse_theme() ) {
+			return;
+		}
+
+		$sizes = wp_get_global_settings( array( 'typography', 'fontSizes' ) );
+		$slugs = array();
+		foreach ( array( 'theme', 'custom' ) as $origin ) {
+			if ( empty( $sizes[ $origin ] ) || ! is_array( $sizes[ $origin ] ) ) {
+				continue;
+			}
+			foreach ( $sizes[ $origin ] as $size ) {
+				if ( ! empty( $size['slug'] ) ) {
+					$slugs[ $size['slug'] ] = true;
+				}
+			}
+		}
+
+		// Academy token => theme preset slugs, first match wins.
+		$map = array(
+			'xs'  => array( 'x-small', 'small' ),
+			'sm'  => array( 'small' ),
+			'md'  => array( 'medium' ),
+			'lg'  => array( 'large' ),
+			'xl'  => array( 'x-large' ),
+			'2xl' => array( 'xx-large' ),
+		);
+
+		$declarations = '';
+		foreach ( $map as $token => $candidates ) {
+			foreach ( $candidates as $slug ) {
+				if ( isset( $slugs[ $slug ] ) ) {
+					$declarations .= sprintf( '--academy-fs-%s:var(--wp--preset--font-size--%s);', $token, $slug );
+					break;
+				}
+			}
+		}
+
+		if ( '' !== $declarations ) {
+			// Built only from the fixed token/slug map above.
+			academy_print_inline_style( 'academy-theme-font-sizes', ':root{' . $declarations . '}' );
+		}
 	}
 }

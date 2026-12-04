@@ -19,21 +19,39 @@ class Integration extends AbstractAjaxHandler {
 		$this->actions = array(
 			'prepare_other_lms_to_alms_migration' => array(
 				'callback' => array( $this, 'prepare_other_lms_to_alms_migration' ),
+				'payload'  => array(
+					'pluginName' => 'string',
+				),
 			),
 			'learnpress_to_academy_migration' => array(
 				'callback' => array( $this, 'learnpress_to_academy_migration' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+				),
 			),
 			'tutor_to_academy_migration' => array(
 				'callback' => array( $this, 'tutor_to_academy_migration' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+				),
 			),
 			'learndash_to_academy_migration' => array(
 				'callback' => array( $this, 'learndash_to_academy_migration' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+				),
 			),
 			'masterstudy_to_academy_migration' => array(
 				'callback' => array( $this, 'masterstudy_to_academy_migration' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+				),
 			),
 			'lifter_to_academy_migration' => array(
 				'callback' => array( $this, 'lifter_to_academy_migration' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+				),
 			),
 		);
 	}

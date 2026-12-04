@@ -19,7 +19,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 			<?php
 			echo wp_kses_post( \Academy\Helper::star_rating_generator( $reviews->rating_avg ) );
 			?>
-			<span class="academy-author-info__rating-number"><?php echo esc_html( $reviews->rating_avg ) . ' <span>(' . esc_html( $reviews->rating_count ) . ' ' . esc_html__( 'Reviews', 'academy' ) . ')</span>'; ?></span>
+			<span class="academy-author-info__rating-number"><?php
+				/* translators: %s: number of reviews */
+				echo esc_html( $reviews->rating_avg ) . ' <span>(' . sprintf( esc_html__( '%s Reviews', 'academy' ), esc_html( $reviews->rating_count ) ) . ')</span>';
+				?></span>
 		</div>
 			<?php
 			endif;

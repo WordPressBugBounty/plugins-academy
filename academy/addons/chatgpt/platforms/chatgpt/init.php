@@ -3,6 +3,7 @@ namespace AcademyChatgpt\Platforms\Chatgpt;
 
 use Exception;
 use Academy\Classes\AbstractAjaxHandler;
+use AcademyChatgpt\Classes\ModelRegistry;
 if ( ! defined( 'ABSPATH' ) ) {
 	exit();
 }
@@ -12,15 +13,9 @@ class Init extends AbstractAjaxHandler {
 	protected string $api;
 	protected string $model;
 	protected string $img_model;
-	protected array $models = [
-		'gpt-4o'        => Models\Gpt4o::class,
-		'gpt-4o-mini'   => Models\Gpt4oMini::class,
-		'gpt-3.5-turbo' => Models\Gpt35turbo::class,
-		'dall-e-2:create' => Models\Dale2createImg::class,
-		'dall-e-2:edit' => Models\Dale2editImg::class,
-	];
 	protected array $prompts = [
 		'text_generation'  => Prompts\TextGenerationPrompt::class,
+		'rich_content'     => Prompts\RichContentPrompt::class,
 		'change_tone'      => Prompts\ChangeTonePrompt::class,
 		'translation'      => Prompts\TranslationPrompt::class,
 		'rephrase'         => Prompts\RephrasePrompt::class,
@@ -35,19 +30,43 @@ class Init extends AbstractAjaxHandler {
 
 	public function __construct() {
 		$this->api     = $this->get_setting( 'chatgpt_api_key', '' );
-		$this->model   = $this->get_setting( 'chatgpt_model', 'gpt-3.5-turbo' );
-		$this->img_model = $this->get_setting( 'chatgpt_img_model', 'dall-e-2' );
+		$this->model     = ModelRegistry::text_model( $this->get_setting( 'chatgpt_model', '' ) );
+		$this->img_model = ModelRegistry::image_model( $this->get_setting( 'chatgpt_img_model', '' ) );
 		$this->actions = [
 			'ai_integration/chatgpt' => [
 				'callback'   => [ $this, 'handle' ],
+				'payload'  => array(
+					'prompt_handler' => 'string',
+					'prompt' => 'string',
+					'tone' => 'string',
+					'language' => 'string',
+					'character_limit' => 'string',
+					'type' => 'string',
+					'html' => 'boolean',
+					'dash' => 'string',
+				),
 				'capability' => 'read',
 			],
 			'ai_integration/chatgpt/img_handler' => [
 				'callback'   => [ $this, 'img_handler' ],
+				'payload'  => array(
+					'action_type' => 'string',
+					'prompt_handler' => 'string',
+					'prompt' => 'string',
+					'tone' => 'string',
+					'language' => 'string',
+					'character_limit' => 'string',
+					'type' => 'string',
+					'html' => 'boolean',
+					'dash' => 'string',
+				),
 				'capability' => 'read',
 			],
 			'ai_integration/chatgpt/key_test' => [
 				'callback'   => [ $this, 'key_test' ],
+				'payload'  => array(
+					'key' => 'string',
+				),
 				'capability' => 'manage_options',
 			]
 		];
@@ -65,7 +84,7 @@ class Init extends AbstractAjaxHandler {
 	}
 
 	public function key_test( array $payload_data ): void {
-		$key = $payload_data['key'] ?? '';
+		$key = sanitize_text_field( (string) ( $payload_data['key'] ?? '' ) );
 		if ( empty( $key ) ) {
 			wp_send_json_error( __( 'Key field is required.', 'academy' ), 500 );
 		}
@@ -81,9 +100,6 @@ class Init extends AbstractAjaxHandler {
 	public function handle( array $payload_data ): void {
 		$this->authorize();
 		$prompt_handler = sanitize_text_field( $payload_data['prompt_handler'] ?? '' );
-		if ( ! array_key_exists( $this->model, $this->models ) ) {
-			wp_send_json_error( __( 'Model is Not Assigned.', 'academy' ), 500 );
-		}
 		$handler_class = $this->prompts[ $prompt_handler ] ?? '';
 		if ( empty( $handler_class ) ) {
 			wp_send_json_error( __( 'Prompt handler is Not Assigned.', 'academy' ), 500 );
@@ -92,10 +108,13 @@ class Init extends AbstractAjaxHandler {
 		if ( empty( $this->api ) ) {
 			wp_send_json_error( __( 'API key is required.', 'academy' ), 422 );
 		}
-		$model = new $this->models[ $this->model ](
+		$model = new Models\ChatCompletion(
 			$this->api,
-			new $handler_class( $payload_data )
+			new $handler_class( $payload_data ),
+			$this->model
 		);
+		$this->extend_time_limit( Models\ChatCompletion::TIMEOUT + 30 );
+		$model->on_progress( $this->keep_alive() );
 		try {
 			$response = ( $model )->request();
 			wp_send_json_success( $model->content );
@@ -111,9 +130,6 @@ class Init extends AbstractAjaxHandler {
 		if ( ! in_array( $type, [ 'create', 'edit' ], true ) ) {
 			wp_send_json_error( __( 'action type field is required..', 'academy' ), 500 );
 		}
-		if ( ! array_key_exists( $this->img_model . ':' . $type, $this->models ) ) {
-			wp_send_json_error( __( 'Model is Not Assigned.', 'academy' ), 500 );
-		}
 		$handler_class = $this->prompts[ $prompt_handler ] ?? '';
 		if ( empty( $handler_class ) ) {
 			wp_send_json_error( __( 'Prompt handler is Not Assigned.', 'academy' ), 500 );
@@ -122,16 +138,74 @@ class Init extends AbstractAjaxHandler {
 		if ( empty( $this->api ) ) {
 			wp_send_json_error( __( 'API key is required.', 'academy' ), 422 );
 		}
-		$model = new $this->models[ $this->img_model() . ':' . $type ](
+		$model_class = 'edit' === $type ? Models\GptImageEdit::class : Models\GptImage::class;
+		$model       = new $model_class(
 			$this->api,
-			new $handler_class( $payload_data )
+			new $handler_class( $payload_data ),
+			$this->img_model
 		);
+		$this->extend_time_limit( Models\GptImage::TIMEOUT + 30 );
+		$model->on_progress( $this->keep_alive() );
 		try {
 			$response = ( $model )->request();
 			wp_send_json_success( $model->content );
 		} catch ( Exception $e ) {
 			wp_send_json_error( $e->getMessage(), 500 );
 		}
+	}
+
+	/**
+	 * Gives PHP enough time to wait for OpenAI. A full course outline is about
+	 * 7,000 output tokens, roughly a minute of generation, and PHP's default
+	 * limit is 30 seconds. On Windows that limit counts time spent waiting on
+	 * the network, so the request was killed before OpenAI answered.
+	 * A host can block set_time_limit(); the request then keeps the host's limit.
+	 */
+	protected function extend_time_limit( int $seconds ): void {
+		if ( function_exists( 'set_time_limit' ) ) {
+			set_time_limit( $seconds ); // phpcs:ignore WordPressVIPMinimum.Performance.NoSetTimeLimit -- waiting on a long OpenAI generation.
+		}
+	}
+
+	/**
+	 * nginx, Cloudflare and most hosts drop a request that sends nothing for
+	 * about 60 seconds. A course outline takes about that long to write, and a
+	 * detailed image can take longer. While waiting on OpenAI (see
+	 * Http::set_on_progress()), this sends the browser a space every
+	 * 10 seconds so the connection stays open. JSON parsers skip leading
+	 * whitespace, so the final response reads the same.
+	 *
+	 * Nothing is sent in the first 20 seconds, so quick requests (the API key
+	 * check, rephrasing) keep their normal HTTP status codes. Once bytes are
+	 * sent the status is fixed at 200; errors still arrive as `success: false`.
+	 */
+	protected function keep_alive(): callable {
+		$started   = time();
+		$last_sent = 0;
+
+		return function () use ( $started, &$last_sent ) {
+			$now = time();
+			if ( $now - $started < 20 || $now - $last_sent < 10 ) {
+				return;
+			}
+			$last_sent = $now;
+
+			if ( ! headers_sent() ) {
+				header( 'Content-Type: application/json; charset=' . get_option( 'blog_charset' ) );
+				// Ask nginx to pass the bytes on now instead of buffering them.
+				header( 'X-Accel-Buffering: no' );
+				// Output buffers would hold the bytes back; close the ones that can be closed.
+				while ( ob_get_level() > 0 ) {
+					$buffer = ob_get_status();
+					if ( empty( $buffer['flags'] ) || ! ( $buffer['flags'] & PHP_OUTPUT_HANDLER_REMOVABLE ) ) {
+						break;
+					}
+					ob_end_flush();
+				}
+			}
+			echo ' ';
+			flush();
+		};
 	}
 
 	protected function get_setting( string $name, $default = '' ) {

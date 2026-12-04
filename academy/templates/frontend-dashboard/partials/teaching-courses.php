@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 /**
  * The instructor's courses, with enrollments and ratings.
  *
@@ -42,9 +43,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 						</div>
 						<div class="academy-table__row-cell">
 							<?php
-							$rating = \Academy\Helper::get_course_rating( $id );
-							$rating_markup = \Academy\Helper::star_rating_generator( $rating->rating_avg );
-							echo wp_kses_post( $rating_markup );
+							$academy_rating = \Academy\Helper::get_course_rating( $id );
+							$academy_rating_markup = \Academy\Helper::star_rating_generator( $academy_rating->rating_avg );
+							echo wp_kses_post( $academy_rating_markup );
 							?>
 						</div>
 				</div>
@@ -62,6 +63,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 							<h3 class="academy-oops__text"><?php esc_html_e( 'Nothing to show yet.', 'academy' ); ?></h3>
 						</div>
 				<?php endif; ?>
+				</div><!-- .academy-table__body -->
 		</div>
 </div>
 </div>

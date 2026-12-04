@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.WP.DiscouragedFunctions.wp_reset_query_wp_reset_query -- required by legacy template loop structure
 namespace Academy\Ajax;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -23,18 +24,34 @@ class Course extends AbstractAjaxHandler {
 			),
 			'get_course_slug' => array(
 				'callback' => array( $this, 'get_course_slug' ),
+				'payload'  => array(
+					'ID' => 'integer',
+					'new_title' => 'string',
+					'new_slug' => 'string',
+				),
 				'capability'    => 'manage_academy_instructor'
 			),
 			'fetch_course_category' => array(
 				'callback' => array( $this, 'fetch_course_category' ),
+				'payload'  => array(
+					'postId' => 'integer',
+					'keyword' => 'string',
+					'type' => 'string',
+				),
 				'capability'    => 'manage_academy_instructor'
 			),
 			'render_enrolled_courses' => array(
 				'callback' => array( $this, 'render_enrolled_courses' ),
+				'payload'  => array(
+					'request_type' => 'string',
+				),
 				'capability'    => 'read'
 			),
 			'render_pending_enrolled_courses' => array(
 				'callback' => array( $this, 'render_enrolled_courses' ),
+				'payload'  => array(
+					'request_type' => 'string',
+				),
 				'capability'    => 'read'
 			),
 			'render_wishlist_courses' => array(
@@ -43,10 +60,16 @@ class Course extends AbstractAjaxHandler {
 			),
 			'course_add_to_wishlist' => array(
 				'callback' => array( $this, 'course_add_to_wishlist' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+				),
 				'allow_visitor_action'    => true
 			),
 			'course_add_to_favorite' => array(
 				'callback' => array( $this, 'course_add_to_favorite' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+				),
 				'capability'    => 'read'
 			),
 			'get_my_courses' => array(
@@ -55,18 +78,32 @@ class Course extends AbstractAjaxHandler {
 			),
 			'enroll_course' => array(
 				'callback' => array( $this, 'enroll_course' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+				),
 				'allow_visitor_action'    => true
 			),
 			'complete_course' => array(
 				'callback' => array( $this, 'complete_course' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+				),
 				'capability'    => 'read'
 			),
 			'add_course_review' => array(
 				'callback' => array( $this, 'add_course_review' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+					'rating' => 'integer',
+					'review' => 'post',
+				),
 				'capability'    => 'read'
 			),
 			'get_course_details' => array(
 				'callback' => array( $this, 'get_course_details' ),
+				'payload'  => array(
+					'courseID' => 'integer',
+				),
 				'capability'    => 'read'
 			),
 			'import_course' => array(
@@ -75,18 +112,32 @@ class Course extends AbstractAjaxHandler {
 			),
 			'validate_youtube_api' => array(
 				'callback'  => array( $this, 'save_youtube_api_key' ),
+				'payload'  => array(
+					'api_key' => 'string',
+				),
 				'capability' => 'manage_options',
 			),
 			'import_from_playlist' => [
 				'callback'   => [ $this, 'import_from_playlist' ],
+				'payload'  => array(
+					'playlist_url' => 'string',
+					'course_status' => 'string',
+					'course_type' => 'string',
+				),
 				'capability' => 'manage_options',
 			],
 			'get_sticky_courses_priorities' => array(
 				'callback'   => array( $this, 'get_sticky_courses_priorities' ),
+				'payload'  => array(
+					'exclude_id' => 'integer',
+				),
 				'capability' => 'manage_academy_instructor',
 			),
 			'reorder_sticky_courses' => array(
 				'callback'   => array( $this, 'reorder_sticky_courses' ),
+				'payload'  => array(
+					'order' => 'array',
+				),
 				'capability' => 'manage_academy_instructor',
 			),
 		);
@@ -231,7 +282,9 @@ class Course extends AbstractAjaxHandler {
 			'new_title' => 'string',
 			'new_slug' => 'string',
 		], $payload_data );
-		$new_slug = isset( $payload['new_slug'] ) ? $payload['new_slug'] : '';
+		// get_sample_permalink() rebuilds the slug from the title for any
+		// non-null name, so an empty one must be null to show the saved slug.
+		$new_slug = ! empty( $payload['new_slug'] ) ? $payload['new_slug'] : null;
 		wp_send_json_success( Helper::get_sample_permalink_args( $payload['ID'], $payload['new_title'], $new_slug ) );
 	}
 
@@ -355,8 +408,7 @@ class Course extends AbstractAjaxHandler {
 					<div class="academy-mycourse__content">
 						<div class="academy-course__rating">
 								<?php
-									// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-									echo \Academy\Helper::star_rating_generator( $rating->rating_avg );
+									echo \Academy\Helper::kses_rendered( \Academy\Helper::star_rating_generator( $rating->rating_avg ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered().
 								?>
 								<?php echo esc_html( $rating->rating_avg ); ?> <span
 								class="academy-course__rating-count"><?php echo esc_html( '(' . $rating->rating_count . ')' ); ?></span>
@@ -373,7 +425,10 @@ class Course extends AbstractAjaxHandler {
 									style="width: <?php echo esc_attr( $percentage ) . '%'; ?>;">
 								</div>
 							</div>
-							<span class="academy-progress-wrap__percent"><?php echo esc_html( $percentage ) . esc_html__( '%  Complete', 'academy' ); ?></span>
+							<span class="academy-progress-wrap__percent"><?php
+								/* translators: %s: course completion percentage */
+								echo sprintf( esc_html__( '%s%% Complete', 'academy' ), esc_html( $percentage ) );
+								?></span>
 						</div>
 						<?php
 							\Academy\Helper::get_template( 'single-course/enroll/continue.php' );
@@ -394,7 +449,7 @@ class Course extends AbstractAjaxHandler {
 		</div>
 				<?php
 
-				wp_reset_query(); else : ?>
+				wp_reset_postdata(); else : ?>
 				<div class='academy-mycourse'>
 					<h3 class='academy-not-found'>
 						<?php
@@ -439,7 +494,7 @@ class Course extends AbstractAjaxHandler {
 					'title' => get_the_title(),
 				);
 			endwhile;
-			wp_reset_query();
+			wp_reset_postdata();
 		}
 		wp_send_json_success( $response );
 	}
@@ -459,7 +514,7 @@ class Course extends AbstractAjaxHandler {
 							$courses->the_post();
 							\Academy\Helper::get_template_part( 'content', 'course' );
 						endwhile;
-						wp_reset_query();
+						wp_reset_postdata();
 					else :
 						?>
 					<div class='academy-mycourse'>
@@ -480,7 +535,7 @@ class Course extends AbstractAjaxHandler {
 		if ( ! is_user_logged_in() ) {
 			if ( \Academy\Helper::get_settings( 'is_enabled_academy_login', true ) ) {
 				ob_start();
-				echo do_shortcode( '[academy_login_form form_title="' . esc_attr__( 'Hi, Welcome back!', 'academy' ) . '" show_logged_in_message="false"]' );
+				echo \Academy\Helper::kses_rendered( do_shortcode( '[academy_login_form form_title="' . esc_attr__( 'Hi, Welcome back!', 'academy' ) . '" show_logged_in_message="false"]' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered().
 				$markup = ob_get_clean();
 				wp_send_json_error( array( 'markup' => $markup ) );
 			}
@@ -494,6 +549,10 @@ class Course extends AbstractAjaxHandler {
 
 		$course_id          = $payload['course_id'];
 		$user_id            = get_current_user_id();
+		$course_status      = get_post_status( $course_id );
+		if ( 'academy_courses' !== get_post_type( $course_id ) || ! in_array( $course_status, array( 'publish', 'private' ), true ) ) {
+			wp_send_json_error( __( 'This course cannot be added to a wishlist.', 'academy' ) );
+		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$is_already_in_list = $wpdb->get_row( $wpdb->prepare( "SELECT * from {$wpdb->usermeta} WHERE user_id = %d AND meta_key = 'academy_course_wishlist' AND meta_value = %d;", $user_id, $course_id ) );
 		if ( $is_already_in_list ) {
@@ -538,6 +597,11 @@ class Course extends AbstractAjaxHandler {
 			);
 			wp_send_json_success( array( 'is_added' => false ) );
 		}
+		// Only a real, visible course can be added (a course already in the list
+		// can always be removed above).
+		if ( 'academy_courses' !== get_post_type( $course_id ) || ! in_array( get_post_status( $course_id ), array( 'publish', 'private' ), true ) ) {
+			wp_send_json_error( __( 'This course cannot be added to your favorites.', 'academy' ) );
+		}
 		add_user_meta( $user_id, 'academy_course_favorite', $course_id );
 		wp_send_json_success( array( 'is_added' => true ) );
 	}
@@ -568,7 +632,7 @@ class Course extends AbstractAjaxHandler {
 					'total_enrolled'    => $total_enrolled
 				);
 			endwhile;
-			wp_reset_query();
+			wp_reset_postdata();
 		endif;
 		wp_send_json_success( $response );
 	}
@@ -598,8 +662,30 @@ class Course extends AbstractAjaxHandler {
 		}
 
 		if ( $is_enrolled ) {
-			wp_send_json_success( __( 'Successfully Enrolled.', 'academy' ) );
-		}
+			// Optionally send the learner straight into the course instead of
+			// reloading the page (which would leave a second "Start" click).
+			$redirect_url = '';
+			if ( 'academy_courses' === get_post_type( $course_id ) && \Academy\Helper::get_settings( 'is_redirect_to_course_after_enroll', false ) ) {
+				$redirect_url = \Academy\Helper::get_start_course_permalink( $course_id );
+			}
+			/**
+			 * Filters where the learner goes after a successful enrollment.
+			 * Return an empty string to reload the current page.
+			 *
+			 * @param string $redirect_url Redirect URL, '' by default.
+			 * @param int    $course_id    Enrolled course ID.
+			 * @param int    $user_id      Enrolled user ID.
+			 */
+			$redirect_url = (string) apply_filters( 'academy/enroll_course/redirect_url', $redirect_url, $course_id, $user_id );
+			$redirect_url = $redirect_url ? wp_validate_redirect( esc_url_raw( $redirect_url ), '' ) : '';
+
+			wp_send_json_success(
+				array(
+					'message'      => __( 'Successfully Enrolled.', 'academy' ),
+					'redirect_url' => $redirect_url,
+				)
+			);
+		}//end if
 		wp_send_json_error( __( 'Failed to enrolled course.', 'academy' ) );
 	}
 
@@ -715,7 +801,8 @@ class Course extends AbstractAjaxHandler {
 		$review = $payload['review'];
 
 		// Same rules as the REST review route: a real course, reviews enabled,
-		// a valid rating, and an enrolled user who completed it (or an admin).
+		// a valid rating, and an enrolled user who reached the minimum
+		// completion set in the settings (or an admin).
 		if ( ! $current_user || ! $course_id || 'academy_courses' !== get_post_type( $course_id ) ) {
 			wp_send_json_error( __( 'Course not found.', 'academy' ), 404 );
 		}
@@ -725,8 +812,8 @@ class Course extends AbstractAjaxHandler {
 		if ( ! (bool) \Academy\Helper::get_settings( 'is_enabled_course_review', true ) || (bool) get_post_meta( $course_id, 'academy_is_disabled_course_review', true ) ) {
 			wp_send_json_error( __( 'Course reviews are disabled.', 'academy' ), 403 );
 		}
-		if ( ! current_user_can( 'manage_options' ) && ! ( \Academy\Helper::is_enrolled( $course_id, $user_id ) && \Academy\Helper::is_completed_course( $course_id, $user_id ) ) ) {
-			wp_send_json_error( __( 'You must enroll in and complete this course before submitting a review.', 'academy' ), 403 );
+		if ( ! \Academy\Helper::can_user_review_course( $course_id, $user_id ) ) {
+			wp_send_json_error( \Academy\Helper::get_review_not_allowed_message(), 403 );
 		}
 
 		$data = array(
@@ -816,12 +903,13 @@ class Course extends AbstractAjaxHandler {
 			wp_send_json_error( __( 'Upload File is empty.', 'academy' ) );
 		}
 
-		$file = $_FILES['upload_file']; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nonce checked by AbstractAjaxHandler; uploaded-file array, only the PHP tmp path is read.
-		if ( 'csv' !== pathinfo( $file['name'] )['extension'] ) {
-			wp_send_json_error( __( 'Wrong File Format! Please import csv file.', 'academy' ) );
+		// Validated by Helper::validate_csv_upload(): real upload, size, type and extension.
+		$tmp_path = \Academy\Helper::validate_csv_upload( $_FILES['upload_file'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- nonce checked above; the uploaded-file array is validated by validate_csv_upload().
+		if ( is_wp_error( $tmp_path ) ) {
+			wp_send_json_error( $tmp_path->get_error_message() );
 		}
 
-		$file_open = fopen( $file['tmp_name'], 'r' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fopen, WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- reads the PHP upload tmp file
+		$file_open = fopen( $tmp_path, 'r' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_fopen, WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- reads the PHP upload tmp file
 		if ( false !== $file_open ) {
 			$has_course = false;
 			$has_course_meta = false;
@@ -847,6 +935,7 @@ class Course extends AbstractAjaxHandler {
 				if ( false === $item ) {
 					break;
 				}
+				$item = array_map( array( \Academy\Classes\ExportBase::class, 'csv_restore_cell' ), $item );
 				if ( in_array( 'post_title', $item, true ) ) {
 					$course_header = array_map( 'strtolower', $item );
 					$has_course = true;
@@ -891,7 +980,7 @@ class Course extends AbstractAjaxHandler {
 				if ( $has_course ) {
 					$has_course = false;
 					$item = self::combine_csv_item( $item, $course_header );
-					$course_item = array_combine( $course_header, $item );
+					$course_item = array_combine( $course_header, array_pad( array_slice( $item, 0, count( $course_header ) ), count( $course_header ), '' ) );
 					if ( empty( $course_item['post_title'] ) ) {
 						$response[] = __( 'Empty Course data', 'academy' );
 						continue;
@@ -903,18 +992,29 @@ class Course extends AbstractAjaxHandler {
 						$new_course_id = 0;
 						$old_course_id = $course->ID;
 						$course_ids[] = $old_course_id;
-						$response[] = __( 'Failed, Already Inserted the Course', 'academy' ) . ' - ' . $course_item['post_title'];
+						/* translators: %s: course title */
+						$response[] = sprintf( __( 'Failed, Already Inserted the Course - %s', 'academy' ), $course_item['post_title'] );
 						continue;
 					}
 					$old_course_id = 0;
 					$new_course_id = $this->course_data_set( $course_item );
-					$response[] = $new_course_id ? __( 'Successfully Inserted the Course - ', 'academy' ) . $course_item['post_title'] : __( 'Sorry, Failed to Inserted the Course - ', 'academy' ) . $course_item['post_title'];
+					if ( $new_course_id && ! empty( $course_item['course_thumbnail_url'] ) ) {
+						if ( ! \Academy\Classes\MediaImporter::set_post_thumbnail_from_url( $new_course_id, esc_url_raw( $course_item['course_thumbnail_url'] ) ) ) {
+							/* translators: %s: course title */
+							$response[] = sprintf( __( 'Could not import the course thumbnail - %s', 'academy' ), $course_item['post_title'] );
+						}
+					}
+					$response[] = $new_course_id
+						/* translators: %s: course title */
+						? sprintf( __( 'Successfully Inserted the Course - %s', 'academy' ), $course_item['post_title'] )
+						/* translators: %s: course title */
+						: sprintf( __( 'Sorry, Failed to Inserted the Course - %s', 'academy' ), $course_item['post_title'] );
 					$course_ids[] = $new_course_id;
 				} elseif ( $has_course_meta && ( $new_course_id || $old_course_id ) ) {
 					$has_course_meta = false;
 					$item = self::combine_csv_item( $item, $course_meta_header );
-					$course_meta_item = array_combine( $course_meta_header, $item );
-					$meta = isset( $course_meta_item['course_curriculum'] ) ? json_decode( $course_meta_item['course_curriculum'], true ) : false;
+					$course_meta_item = array_combine( $course_meta_header, array_pad( array_slice( $item, 0, count( $course_meta_header ) ), count( $course_meta_header ), '' ) );
+					$meta = isset( $course_meta_item['course_curriculum'] ) ? \Academy\Classes\Sanitizer::sanitize_array_field( $course_meta_item['course_curriculum'] ) : false;
 					$new_curr_item[] = [
 						'course_id' => $new_course_id ? $new_course_id : $old_course_id,
 						'curriculum' => $meta
@@ -925,34 +1025,46 @@ class Course extends AbstractAjaxHandler {
 				} elseif ( $has_lesson ) {
 					$has_lesson = false;
 					$item = self::combine_csv_item( $item, $lesson_header );
-					$lesson_item = array_combine( $lesson_header, $item );
+					$lesson_item = array_combine( $lesson_header, array_pad( array_slice( $item, 0, count( $lesson_header ) ), count( $lesson_header ), '' ) );
 					$exist_lesson = \Academy\Helper::get_lesson_by_title( $lesson_item['lesson_title'] );
 					if ( ! $exist_lesson ) {
 						$new_lesson_id = $this->insert_lesson_data( $lesson_item );
 					}
-					$response[] = ! empty( $new_lesson_id ) ? __( 'Successfully Inserted the Lesson - ', 'academy' ) . $lesson_item['lesson_title'] : __( 'Sorry, Already have the Lesson - ', 'academy' ) . $lesson_item['lesson_title'];
+					$response[] = ! empty( $new_lesson_id )
+						/* translators: %s: lesson title */
+						? sprintf( __( 'Successfully Inserted the Lesson - %s', 'academy' ), $lesson_item['lesson_title'] )
+						/* translators: %s: lesson title */
+						: sprintf( __( 'Sorry, Already have the Lesson - %s', 'academy' ), $lesson_item['lesson_title'] );
 				} elseif ( $has_quiz ) {
 					$has_quiz = false;
 					if ( ! \Academy\Helper::is_active_academy_pro() ) {
 						continue;
 					}
 					$item = self::combine_csv_item( $item, $quiz_header );
-					$quiz_item = array_combine( $quiz_header, $item );
+					$quiz_item = \Academy\Classes\Sanitizer::sanitize_import_row( array_combine( $quiz_header, array_pad( array_slice( $item, 0, count( $quiz_header ) ), count( $quiz_header ), '' ) ) );
 					$exist_quiz = \Academy\Helper::get_page_by_title( $quiz_item['quiz_title'], 'academy_quiz' );
 					if ( ! $exist_quiz ) {
 						$new_quiz_id = apply_filters( 'academy_pro/export-import/insert_quiz_data', $quiz_item );
 					}
-					$response[] = ! empty( $new_quiz_id ) ? __( 'Successfully Inserted the Quiz - ', 'academy' ) . $quiz_item['quiz_title'] : __( 'Sorry, Already have the Quiz - ', 'academy' ) . $quiz_item['quiz_title'];
+					$response[] = ! empty( $new_quiz_id )
+						/* translators: %s: quiz title */
+						? sprintf( __( 'Successfully Inserted the Quiz - %s', 'academy' ), $quiz_item['quiz_title'] )
+						/* translators: %s: quiz title */
+						: sprintf( __( 'Sorry, Already have the Quiz - %s', 'academy' ), $quiz_item['quiz_title'] );
 				} elseif ( $has_question && $new_quiz_id ) {
 					$has_question = false;
 					$item = self::combine_csv_item( $item, $question_header );
-					$question_item = array_combine( $question_header, $item );
+					$question_item = \Academy\Classes\Sanitizer::sanitize_import_row( array_combine( $question_header, array_pad( array_slice( $item, 0, count( $question_header ) ), count( $question_header ), '' ) ) );
 					$new_question_id = apply_filters( 'academy_pro/export-import/insert_question_data', $question_item, $new_quiz_id );
-					$response[] = $new_question_id ? __( 'Successfully Inserted the Question - ', 'academy' ) . $question_item['question_title'] : __( 'Sorry, Already have the Question - ', 'academy' ) . $question_item['question_title'];
+					$response[] = $new_question_id
+						/* translators: %s: question title */
+						? sprintf( __( 'Successfully Inserted the Question - %s', 'academy' ), $question_item['question_title'] )
+						/* translators: %s: question title */
+						: sprintf( __( 'Sorry, Already have the Question - %s', 'academy' ), $question_item['question_title'] );
 				} elseif ( $has_answer && $new_quiz_id && $new_question_id ) {
 					// Keep reading answers: the export writes one header per question, then one row per answer.
 					$item = self::combine_csv_item( $item, $answer_header );
-					$answer_item = array_combine( $answer_header, $item );
+					$answer_item = \Academy\Classes\Sanitizer::sanitize_import_row( array_combine( $answer_header, array_pad( array_slice( $item, 0, count( $answer_header ) ), count( $answer_header ), '' ) ) );
 					apply_filters( 'academy_pro/export-import/insert_answer_data', $answer_item, $new_quiz_id, $new_question_id );
 				} elseif ( $has_assignment ) {
 					$has_assignment = false;
@@ -960,12 +1072,16 @@ class Course extends AbstractAjaxHandler {
 						continue;
 					}
 					$item = self::combine_csv_item( $item, $assignment_header );
-					$assignment_item = array_combine( $assignment_header, $item );
+					$assignment_item = \Academy\Classes\Sanitizer::sanitize_import_row( array_combine( $assignment_header, array_pad( array_slice( $item, 0, count( $assignment_header ) ), count( $assignment_header ), '' ) ) );
 					$exist_assignment = \Academy\Helper::get_page_by_title( $assignment_item['assignment_title'], 'academy_assignments' );
 					if ( ! $exist_assignment ) {
 						$new_assignment_id = apply_filters( 'academy_pro/export-import/insert_assignment_data', $assignment_item );
 					}
-					$response[] = ! empty( $new_assignment_id ) ? __( 'Successfully Inserted the Assignment - ', 'academy' ) . $assignment_item['assignment_title'] : __( 'Sorry, Already have the Assignment - ', 'academy' ) . $assignment_item['assignment_title'];
+					$response[] = ! empty( $new_assignment_id )
+						/* translators: %s: assignment title */
+						? sprintf( __( 'Successfully Inserted the Assignment - %s', 'academy' ), $assignment_item['assignment_title'] )
+						/* translators: %s: assignment title */
+						: sprintf( __( 'Sorry, Already have the Assignment - %s', 'academy' ), $assignment_item['assignment_title'] );
 				}//end if
 			}//end while
 
@@ -990,7 +1106,7 @@ class Course extends AbstractAjaxHandler {
 		$allowed_post_fields = [
 			'post_title'      => 'sanitize_text_field',
 			'post_date'       => 'sanitize_text_field',
-			'post_content'    => 'sanitize_textarea_field',
+			'post_content'    => 'wp_kses_post',
 			'post_excerpt'    => 'sanitize_text_field',
 			'post_status'     => 'sanitize_key',
 			'comment_status'  => 'sanitize_key',
@@ -1003,6 +1119,7 @@ class Course extends AbstractAjaxHandler {
 		foreach ( $allowed_post_fields as $key => $sanitizer ) {
 			$post_data[ $key ] = isset( $course_item[ $key ] ) ? call_user_func( $sanitizer, $course_item[ $key ] ) : '';
 		}
+		$post_data['post_content'] = \Academy\Classes\MediaImporter::import_content_images( $post_data['post_content'] );
 		$user_id = get_current_user_id();
 		$post_data['post_type'] = 'academy_courses';
 		$post_data['post_author'] = $user_id;
@@ -1131,7 +1248,7 @@ class Course extends AbstractAjaxHandler {
 			'allowfullscreen' => true,
 		];
 
-		$content = wp_kses( $item['lesson_content'], $allowed_tags );
+		$content = \Academy\Classes\MediaImporter::import_content_images( wp_kses( $item['lesson_content'], $allowed_tags ) );
 
 		try {
 			$lesson = LessonApi::create(
@@ -1140,10 +1257,10 @@ class Course extends AbstractAjaxHandler {
 					'lesson_title'   => sanitize_text_field( $item['lesson_title'] ),
 					'lesson_name'    => \Academy\Helper::generate_unique_lesson_slug( $item['lesson_title'] ),
 					'lesson_content' => $content,
-					'lesson_status'  => $item['lesson_status'],
+					'lesson_status'  => \Academy\Classes\Sanitizer::sanitize_post_status( $item['lesson_status'] ?? '' ),
 				],
 				[
-					'featured_media' => 0,
+					'featured_media' => \Academy\Classes\MediaImporter::import_image_from_url( esc_url_raw( $item['lesson_featured_media_url'] ?? '' ) ),
 					'attachment'     => 0,
 					'is_previewable' => sanitize_text_field( $item['is_previewable'] ),
 					'video_duration' => sanitize_text_field( $item['video_duration'] ),
@@ -1165,11 +1282,11 @@ class Course extends AbstractAjaxHandler {
 	public function sanitize_video_source( $source, $url ) {
 		switch ( $source ) {
 			case 'embedded':
-				return filter_var( $url, FILTER_SANITIZE_URL );
+				return \Academy\Helper::sanitize_video_embed( wp_unslash( (string) $url ) );
 			case 'short_code':
-				return wp_kses_post( $url );
+				return \Academy\Helper::sanitize_video_shortcode( wp_unslash( $url ) );
 			default:
-				return sanitize_text_field( $url );
+				return \Academy\Helper::sanitize_video_url( wp_unslash( $url ) );
 		}
 	}
 
@@ -1274,7 +1391,14 @@ class Course extends AbstractAjaxHandler {
 			wp_send_json_error( esc_html__( 'YouTube API Key is required.', 'academy' ) );
 		}
 
-		$url = "https://www.googleapis.com/youtube/v3/videos?part=id&id=dQw4w9WgXcQ&key={$api_key}";
+		$url = add_query_arg(
+			array(
+				'part' => 'id',
+				'id'   => 'dQw4w9WgXcQ',
+				'key'  => $api_key,
+			),
+			'https://www.googleapis.com/youtube/v3/videos'
+		);
 		$response = wp_safe_remote_get( $url, [ 'timeout' => 3 ] );
 
 		if ( is_wp_error( $response ) ) {

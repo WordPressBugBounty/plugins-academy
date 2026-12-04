@@ -38,6 +38,7 @@ class Lesson implements Interfaces\Insertable {
 	public function insert(): int {
 
 		$res = $this->wpdb->insert( $this->wpdb->prefix . 'academy_lessons', [
+			'lesson_author'       => get_current_user_id(),
 			'lesson_title'        => $this->title,
 			'lesson_name'         => $this->name,
 			'lesson_content'      => $this->content,
@@ -74,6 +75,15 @@ class Lesson implements Interfaces\Insertable {
 	}
 
 	public static function delete( int $id ): bool {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			// A curriculum can list another author's lesson: leave it in place.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$author = (int) $GLOBALS['wpdb']->get_var( $GLOBALS['wpdb']->prepare( "SELECT lesson_author FROM {$GLOBALS['wpdb']->prefix}academy_lessons WHERE ID = %d", $id ) );
+			if ( get_current_user_id() !== $author ) {
+				return false;
+			}
+		}
+
 		return $GLOBALS['wpdb']->delete( $GLOBALS['wpdb']->prefix . 'academy_lessons', [ 'id' => $id ] ) === false ? false : true;
 	}
 }

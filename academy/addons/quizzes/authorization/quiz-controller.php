@@ -70,7 +70,7 @@ class QuizController extends WP_REST_Posts_Controller {
 		}
 
 		$user_id = get_current_user_id();
-		if ( (int) $post->post_author !== $user_id && ! $this->is_assigned_instructor_for_quiz( $user_id, $post_id ) ) {
+		if ( (int) $post->post_author !== $user_id && ! ( in_array( $request->get_method(), [ 'GET', 'HEAD' ], true ) && $this->is_assigned_instructor_for_quiz( $user_id, $post_id ) ) ) {
 			return new WP_Error( 'forbidden', __( 'You are not the owner of this quiz.', 'academy' ), [ 'status' => 403 ] );
 		}
 

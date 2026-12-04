@@ -15,6 +15,10 @@ class Admin extends AbstractAjaxHandler {
 		$this->actions = array(
 			'fetch_products' => array(
 				'callback' => array( $this, 'fetch_products' ),
+				'payload'  => array(
+					'keyword' => 'string',
+					'postId' => 'integer',
+				),
 				'capability' => 'manage_academy_instructor',
 			)
 		);

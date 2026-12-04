@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter -- only $wpdb-prefixed internal table names are interpolated; values use $wpdb->prepare()
 namespace Academy\Traits;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -63,14 +64,19 @@ trait Withdrawals {
 	public static function get_withdraw_request( $offset = 0, $per_page = 10, $status = 'any' ) {
 		global $wpdb;
 
-		$query = "SELECT {$wpdb->prefix}academy_withdraws.ID, user_id, amount, method_data, status, created_at, {$wpdb->prefix}users.user_login, {$wpdb->prefix}users.user_email FROM {$wpdb->prefix}academy_withdraws LEFT JOIN {$wpdb->prefix}users ON {$wpdb->prefix}academy_withdraws.user_id = {$wpdb->prefix}users.ID";
+		$query = "SELECT {$wpdb->prefix}academy_withdraws.ID, user_id, amount, method_data, status, created_at, {$wpdb->users}.user_login, {$wpdb->users}.user_email FROM {$wpdb->prefix}academy_withdraws LEFT JOIN {$wpdb->users} ON {$wpdb->prefix}academy_withdraws.user_id = {$wpdb->users}.ID";
+		$values = array();
 		if ( 'any' !== $status ) {
-			$query .= $wpdb->prepare( ' WHERE status = %s', $status );
+			$query   .= ' WHERE status = %s';
+			$values[] = (string) $status;
 		}
 
-		$query .= ' ORDER BY created_at DESC LIMIT %d, %d';
+		$query   .= ' ORDER BY created_at DESC LIMIT %d, %d';
+		$values[] = (int) $offset;
+		$values[] = (int) $per_page;
+		// $query holds only table names and placeholders; every value is bound here.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
-		return $wpdb->get_results( $wpdb->prepare( $query, $offset, $per_page ) );
+		return $wpdb->get_results( $wpdb->prepare( $query, $values ) );
 	}
 	public static function get_withdraw_by_withdraw_id( $ID ) {
 		global $wpdb;
@@ -84,10 +90,10 @@ trait Withdrawals {
                     method_data, 
                     status, 
                     created_at, 
-                    {$wpdb->prefix}users.user_login, 
-                    {$wpdb->prefix}users.user_email
-                FROM {$wpdb->prefix}academy_withdraws LEFT JOIN {$wpdb->prefix}users 
-                    ON {$wpdb->prefix}academy_withdraws.user_id = {$wpdb->prefix}users.ID 
+                    {$wpdb->users}.user_login, 
+                    {$wpdb->users}.user_email
+                FROM {$wpdb->prefix}academy_withdraws LEFT JOIN {$wpdb->users} 
+                    ON {$wpdb->prefix}academy_withdraws.user_id = {$wpdb->users}.ID 
                 WHERE {$wpdb->prefix}academy_withdraws.ID=%d",
 				$ID
 			)

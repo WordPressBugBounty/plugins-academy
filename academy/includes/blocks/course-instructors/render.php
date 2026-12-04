@@ -31,7 +31,7 @@ if ( $academy_extra > 0 ) {
 	$academy_names[] = esc_html( sprintf( _n( '%s other', '%s others', $academy_extra, 'academy' ), number_format_i18n( $academy_extra ) ) );
 }
 ?>
-<div <?php echo get_block_wrapper_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by core. ?>>
+<div <?php echo wp_kses_data( get_block_wrapper_attributes() ); ?>>
 	<?php if ( ! empty( $attributes['showAvatar'] ) ) : ?>
 		<span class="academy-course-instructors__avatars" aria-hidden="true">
 			<?php foreach ( $academy_people as $academy_person ) : ?>

@@ -36,6 +36,7 @@ class Dashboard {
 		add_action( 'template_redirect', [ __CLASS__, 'handle_logout_endpoint' ], 5 );
 		add_action( 'wp_head', [ __CLASS__, 'print_styles' ], 30 );
 		add_action( 'wp_body_open', [ __CLASS__, 'print_theme_script' ], 1 );
+		add_action( 'academy/frontend_dashboard_topbar_right_content', [ __CLASS__, 'render_theme_toggle' ], 5 );
 		add_action( 'academy/templates/frontend_dashboard/before_analytics_cards', [ __CLASS__, 'welcome' ] );
 		add_action( 'academy/templates/frontend_dashboard/after_analytics_cards', [ __CLASS__, 'continue_learning' ], 5 );
 		add_action( 'wp_enqueue_scripts', [ __CLASS__, 'enqueue_block_assets' ] );
@@ -237,7 +238,7 @@ class Dashboard {
 		--$depth;
 		?>
 		<div class="academy-dashboard-page entry-content">
-			<?php echo $content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the page's own content. ?>
+			<?php echo \Academy\Helper::kses_rendered( $content ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered(). ?>
 		</div>
 		<?php
 	}
@@ -245,11 +246,10 @@ class Dashboard {
 	/**
 	 * Cards on the home page, in the saved order, without the hidden ones.
 	 *
-	 * @param array  $cards Cards, key => card.
-	 * @param string $view  learning|teaching|family.
+	 * @param array $cards Cards, key => card.
 	 * @return array
 	 */
-	public static function apply_cards( $cards, $view = '' ) {
+	public static function apply_cards( $cards ) {
 		$saved = Settings::get()['cards'];
 		if ( ! $saved || ! is_array( $cards ) ) {
 			return $cards;
@@ -272,13 +272,13 @@ class Dashboard {
 	 * Boxed or full width. "Auto" keeps Academy's behaviour: full width for
 	 * instructors, boxed for students.
 	 *
-	 * @param string $class   Container class.
+	 * @param string $class_name Container class.
 	 * @param int    $page_id Page ID.
 	 * @return string
 	 */
-	public static function container_class( $class, $page_id ) {
+	public static function container_class( $class_name, $page_id ) {
 		if ( (int) Helper::get_settings( 'frontend_dashboard_page' ) !== (int) $page_id ) {
-			return $class;
+			return $class_name;
 		}
 		$width = Settings::get()['width'];
 		if ( 'full' === $width ) {
@@ -288,7 +288,7 @@ class Dashboard {
 			return 'academy-container';
 		}
 
-		return $class;
+		return $class_name;
 	}
 
 	/**
@@ -382,6 +382,18 @@ class Dashboard {
 		// page. Printed before the Customize colours so a set one still wins.
 		$css .= 'body.academy-dashboard-body[data-academy-user-theme="dark"] .academy-canvas,body.academy-dashboard-body--bare[data-academy-user-theme="dark"],body.academy-dashboard-body[data-academy-user-theme="dark"] .academy-frontend-dashboard{background:var(--academy-body-background-color);color:var(--academy-text-color)}';
 
+		// The top bar's light/dark switch. Plain rules, not the learn page's
+		// button class, so a theme's button styles (Neve FSE sets padding and a
+		// fill on every button) can't squash or hide the icon.
+		$css .= 'body.academy-dashboard-body .academy-dash-theme-toggle{display:inline-flex;flex:none;align-items:center;justify-content:center;width:36px;height:36px;margin:0;padding:0;border:1px solid var(--academy-border-color,#e4e7ec);border-radius:8px;background:transparent;color:var(--academy-description-color,#475467);cursor:pointer;box-shadow:none}';
+		$css .= 'body.academy-dashboard-body .academy-dash-theme-toggle:hover{background:var(--academy-gray-color,#f2f4f7);color:var(--academy-heading-color,#101828)}';
+		// A text colour set on the top bar block reaches the switch too (the rule above is more specific than the block stylesheet's).
+		$css .= 'body.academy-dashboard-body .wp-block-academy-dashboard-topbar.has-text-color .academy-dash-theme-toggle{color:inherit}';
+		$css .= 'body.academy-dashboard-body .academy-dash-theme-toggle svg{flex:none;width:18px;height:18px}';
+		$css .= 'body.academy-dashboard-body .academy-dash-theme-toggle svg.academy-dash-theme-toggle__moon{display:block}';
+		$css .= 'body.academy-dashboard-body .academy-dash-theme-toggle svg.academy-dash-theme-toggle__sun,body.academy-dashboard-body[data-academy-user-theme="dark"] .academy-dash-theme-toggle svg.academy-dash-theme-toggle__moon{display:none}';
+		$css .= 'body.academy-dashboard-body[data-academy-user-theme="dark"] .academy-dash-theme-toggle svg.academy-dash-theme-toggle__sun{display:block}';
+
 		// Only hex colours get here (Settings::colors()).
 		foreach ( [ 'light', 'dark' ] as $mode ) {
 			$scope  = 'dark' === $mode ? 'body.academy-dashboard-body[data-academy-user-theme="dark"]' : 'body.academy-dashboard-body';
@@ -394,9 +406,12 @@ class Dashboard {
 				// only element behind the whole dashboard — include it too, or this
 				// colour never has anything to paint on the most common layout.
 				'background' => '%1$s .academy-canvas,%1$s.academy-dashboard-body--bare,%1$s .academy-frontend-dashboard{background:%2$s}',
-				'sidebar'    => '%1$s .academy-dashboard-menu,%1$s .academy-frontend-dashboard__user{background:%2$s}',
+				// `.academy-dash-sidebar` / `.academy-dash-topbar` are the block
+				// dashboard's menu and top bar; a colour set on those blocks
+				// themselves is inline and still wins.
+				'sidebar'    => '%1$s .academy-dashboard-menu,%1$s .academy-frontend-dashboard__user,%1$s .academy-dash-sidebar{background:%2$s}',
 				'active'     => '%1$s .academy-dashboard-menu__item-current>a{background:%2$s}',
-				'topbar'     => '%1$s .academy-frontend-dashboard .academy-topbar{background:%2$s}',
+				'topbar'     => '%1$s .academy-frontend-dashboard .academy-topbar,%1$s .academy-dash-topbar{background:%2$s}',
 				'card'       => '%1$s .academy-analytics-cards--card,%1$s .academy-dashboard-continue__course{background:%2$s}',
 			];
 			foreach ( $rules as $key => $rule ) {
@@ -406,12 +421,13 @@ class Dashboard {
 			}
 		}//end foreach
 
-		printf( "<style id=\"academy-dashboard-customize\">%s</style>\n", $css ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		printf( "<style id=\"academy-dashboard-customize\">%s</style>\n", wp_strip_all_tags( $css ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSS body is built from colour settings validated above; wp_strip_all_tags guards against a stray tag ever reaching the <style>.
 	}
 
 	/**
-	 * Light or dark, before the page paints: the student's own choice (shared
-	 * with the learn page), or the site's default.
+	 * Light or dark, before the page paints: the student's own dashboard
+	 * choice, or the site's default. Kept apart from the learn page's choice
+	 * (`academy_theme`), so dark mode there does not darken the dashboard.
 	 *
 	 * @return void
 	 */
@@ -421,18 +437,51 @@ class Dashboard {
 		}
 		$theme = Settings::get()['theme'];
 		?>
-		<script>
+		<?php ob_start(); ?>
 			( function () {
 				try {
-					var saved = window.localStorage.getItem( 'academy_theme' );
-					var theme = 'dark' === saved || 'light' === saved ? saved : <?php echo wp_json_encode( $theme ); ?>;
+					var saved = window.localStorage.getItem( 'academy_dashboard_theme' );
+					var theme = 'dark' === saved || 'light' === saved ? saved : <?php echo wp_json_encode( $theme, JSON_HEX_TAG | JSON_HEX_AMP ); ?>;
 					if ( 'system' === theme ) {
 						theme = window.matchMedia && window.matchMedia( '(prefers-color-scheme: dark)' ).matches ? 'dark' : 'light';
 					}
 					document.body.setAttribute( 'data-academy-user-theme', theme );
 				} catch ( e ) {}
+				document.addEventListener( 'click', function ( event ) {
+					if ( ! event.target.closest( '.academy-dash-theme-toggle' ) ) {
+						return;
+					}
+					var next = 'dark' === document.body.getAttribute( 'data-academy-user-theme' ) ? 'light' : 'dark';
+					document.body.setAttribute( 'data-academy-user-theme', next );
+					try {
+						window.localStorage.setItem( 'academy_dashboard_theme', next );
+					} catch ( e ) {}
+				} );
 			} )();
-		</script>
+		<?php wp_print_inline_script_tag( ob_get_clean() ); ?>
+		<?php
+	}
+
+	/**
+	 * The light/dark switch in the top bar, when "People can switch to dark
+	 * mode" is on. Both top bars (classic and block) print it through the same
+	 * action. The choice is kept in `academy_dashboard_theme`, which
+	 * `print_theme_script()` reads before the page paints.
+	 *
+	 * @return void
+	 */
+	public static function render_theme_toggle() {
+		// The block editor draws the top bar through the REST API, where this is not the dashboard page.
+		$in_editor = defined( 'REST_REQUEST' ) && REST_REQUEST;
+		if ( ( ! $in_editor && ! self::is_page() ) || ! Settings::get()['learnerTheme'] ) {
+			return;
+		}
+		$label = __( 'Dark mode', 'academy' );
+		?>
+		<button type="button" class="academy-dash-theme-toggle" aria-label="<?php echo esc_attr( $label ); ?>" title="<?php echo esc_attr( $label ); ?>">
+			<svg class="academy-dash-theme-toggle__moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg>
+			<svg class="academy-dash-theme-toggle__sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
+		</button>
 		<?php
 	}
 

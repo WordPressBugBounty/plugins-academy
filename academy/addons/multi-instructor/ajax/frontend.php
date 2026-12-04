@@ -22,9 +22,23 @@ class Frontend extends AbstractAjaxHandler {
 			),
 			'set_user_withdraw_settings' => array(
 				'callback' => array( $this, 'set_user_withdraw_settings' ),
+				'payload'  => array(
+					'withdrawMethodType' => 'string',
+					'paypalEmailAddress' => 'string',
+					'echeckAddress' => 'string',
+					'bankAccountName' => 'string',
+					'bankAccountNumber' => 'string',
+					'bankName' => 'string',
+					'bankIBAN' => 'string',
+					'bankSWIFTCode' => 'string',
+				),
 			),
 			'withdraw_request_by_user' => array(
 				'callback' => array( $this, 'withdraw_request_by_user' ),
+				'payload'  => array(
+					'withdrawAmount' => 'integer',
+					'withdrawMethodType' => 'string',
+				),
 			),
 		);
 	}

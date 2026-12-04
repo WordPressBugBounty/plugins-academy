@@ -17,7 +17,12 @@ class FakeOrder extends AbstractAjaxHandler {
 		$this->actions = array(
 			'fake_earning_orders' => array(
 				'callback' => array( $this, 'fake_earning_orders' ),
-				'capability' => 'manage_academy_instructor',
+				'payload'  => array(
+					'status' => 'string',
+					'id' => 'string',
+				),
+				// Lists and deletes every instructor's earning rows: administrators only.
+				'capability' => 'manage_options',
 			)
 		);
 	}
@@ -62,6 +67,9 @@ class FakeOrder extends AbstractAjaxHandler {
 			preg_match_all( '/\d+/', $order_ids, $matches );
 			$log = [];
 			$order_ids = array_map( 'intval', $matches[0] );
+			// Only rows that really are fake earning orders may be deleted.
+			$fake_ids  = array_map( 'intval', wp_list_pluck( (array) \Academy\Helper::get_academy_fake_earning_orders( 'get' ), 'ID' ) );
+			$order_ids = array_values( array_intersect( $order_ids, $fake_ids ) );
 			$is_deleted = \Academy\Helper::delete_academy_fake_earning_orders( $order_ids );
 
 			if ( $is_deleted ) {

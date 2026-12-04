@@ -55,25 +55,27 @@ $academy_wrapper = get_block_wrapper_attributes(
 	]
 );
 ?>
-<div <?php echo $academy_wrapper; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
-	<?php if ( $academy_light_vars || $academy_dark_vars ) : ?>
-		<style>
-			<?php
-			// Only hex colours reach here (Settings::colors()).
-			if ( $academy_light_vars ) {
-				echo '.academy-learn{' . $academy_light_vars . '}'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-			}
-			if ( $academy_dark_vars ) {
-				echo '.academy-learn[data-academy-user-theme="dark"]{' . $academy_dark_vars . '}'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-			}
-			?>
-		</style>
-	<?php endif; ?>
-	<script>
+<div <?php echo wp_kses_data( $academy_wrapper ); ?>>
+	<?php
+	if ( $academy_light_vars || $academy_dark_vars ) {
+		// Only hex colours reach here (Settings::colors()); esc_css() is a
+		// belt-and-braces guard if a future variable type is added.
+		$academy_css = '';
+		if ( $academy_light_vars ) {
+			$academy_css .= '.academy-learn{' . \Academy\Helper::esc_css( $academy_light_vars ) . '}';
+		}
+		if ( $academy_dark_vars ) {
+			$academy_css .= '.academy-learn[data-academy-user-theme="dark"]{' . \Academy\Helper::esc_css( $academy_dark_vars ) . '}';
+		}
+		academy_print_inline_style( wp_unique_id( 'academy-learn-colors-' ), $academy_css );
+	}
+	?>
+	<?php ob_start(); ?>
 		( function () {
 			try {
-				var saved = window.localStorage.getItem( 'academy_theme' );
-				var fallback = <?php echo wp_json_encode( $academy_settings['theme'] ); ?>;
+				var fallback = <?php echo wp_json_encode( $academy_settings['theme'], JSON_HEX_TAG | JSON_HEX_AMP ); ?>;
+				// A learner's choice counts only while the admin colour mode it was made against is unchanged.
+				var saved = window.localStorage.getItem( 'academy_learn_theme_base' ) === fallback ? window.localStorage.getItem( 'academy_theme' ) : null;
 				var theme = 'dark' === saved || 'light' === saved ? saved : fallback;
 				if ( 'system' === theme ) {
 					theme = window.matchMedia && window.matchMedia( '(prefers-color-scheme: dark)' ).matches ? 'dark' : 'light';
@@ -81,15 +83,16 @@ $academy_wrapper = get_block_wrapper_attributes(
 				document.body.setAttribute( 'data-academy-user-theme', theme );
 				document.currentScript.parentNode.setAttribute( 'data-academy-user-theme', theme );
 				var width = window.localStorage.getItem( 'academy_learn_width' );
-				if ( width ) {
+				var widthBase = window.localStorage.getItem( 'academy_learn_width_base' );
+				if ( width && widthBase === <?php echo wp_json_encode( $academy_settings['width'], JSON_HEX_TAG | JSON_HEX_AMP ); ?> ) {
 					document.currentScript.parentNode.setAttribute( 'data-width', width );
 				}
 			} catch ( e ) {}
 		} )();
-	</script>
+	<?php wp_print_inline_script_tag( ob_get_clean() ); ?>
 	<span class="academy-learn__loading" aria-hidden="true" data-wp-class--is-active="state.navigating"></span>
 	<a class="academy-learn__skip" href="#academy-learn-main"><?php esc_html_e( 'Skip to the lesson', 'academy' ); ?></a>
-	<?php echo $content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+	<?php echo \Academy\Helper::kses_rendered( $content ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered(). ?>
 
 	<button
 		type="button"
@@ -107,13 +110,17 @@ $academy_wrapper = get_block_wrapper_attributes(
 	if ( $academy_learn['courseId'] && $academy_learn['loggedIn'] && get_post_meta( $academy_learn['courseId'], 'academy_is_enabled_course_qa', true ) ) {
 		$academy_drawers['qa'] = [ __( 'Questions & Answers', 'academy' ), do_shortcode( '[academy_course_questions_answers]' ) ];
 	}
+	if ( $academy_learn['courseId'] && $academy_learn['loggedIn'] && \Academy\Helper::get_addon_active_status( 'notes' ) ) {
+		// The React Notes app mounts here; it reads the topic on screen from #academy-notes-context.
+		$academy_drawers['notes'] = [ __( 'My Notes', 'academy' ), '<div id="academy-notes-mount"></div>' ];
+	}
 	foreach ( $academy_drawers as $academy_drawer => $academy_panel ) :
 		?>
 		<aside
 			class="academy-learn-panel"
 			id="<?php echo esc_attr( 'academy-learn-panel-' . $academy_drawer ); ?>"
 			aria-label="<?php echo esc_attr( $academy_panel[0] ); ?>"
-			<?php echo wp_interactivity_data_wp_context( [ 'drawer' => $academy_drawer ] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+			<?php echo 'data-wp-context="' . esc_attr( wp_json_encode( (object) [ 'drawer' => $academy_drawer ] ) ) . '"'; ?>
 			data-wp-class--is-open="state.isDrawerOpen"
 			data-wp-bind--inert="!state.isDrawerOpen"
 		>
@@ -127,7 +134,7 @@ $academy_wrapper = get_block_wrapper_attributes(
 				</button>
 			</header>
 			<div class="academy-learn-panel__body">
-				<?php echo $academy_panel[1]; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+				<?php echo \Academy\Helper::kses_rendered( $academy_panel[1] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered(). ?>
 			</div>
 		</aside>
 	<?php endforeach; ?>

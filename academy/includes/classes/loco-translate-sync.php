@@ -325,8 +325,7 @@ class LocoTranslateSync {
 	}
 
 	private static function log( string $msg ): void {
-		if ( defined( 'WP_DEBUG_LOG' ) && WP_DEBUG_LOG ) {
-			error_log( $msg ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- opt-in debug log only.
-		}
+		// no-op; error logging is removed per wp.org review.
+		unset( $msg );
 	}
 }

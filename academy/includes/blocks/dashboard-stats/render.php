@@ -32,7 +32,7 @@ $academy_wrapper = get_block_wrapper_attributes(
 	]
 );
 ?>
-<div <?php echo $academy_wrapper; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+<div <?php echo wp_kses_data( $academy_wrapper ); ?>>
 	<div class="academy-analytics-cards academy-dash-stats__grid">
 		<?php foreach ( $academy_home['data'] as $academy_item ) : ?>
 			<a class="academy-analytics-cards--card academy-dash-stats__card" href="<?php echo esc_url( $academy_item['link'] ?? '' ); ?>">

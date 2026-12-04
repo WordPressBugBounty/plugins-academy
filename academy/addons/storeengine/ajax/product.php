@@ -19,14 +19,27 @@ class Product extends AbstractAjaxHandler {
 		$this->actions = array(
 			'get_product_list' => array(
 				'callback'   => array( $this, 'get_product_list' ),
+				'payload'  => array(
+					'integration_id' => 'integer',
+					'search' => 'string',
+					'provider' => 'string',
+				),
 				'capability' => 'manage_academy_instructor',
 			),
 			'get_product'      => array(
 				'callback'   => array( $this, 'get_product' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+				),
 				'capability' => 'manage_academy_instructor',
 			),
 			'save_product'     => array(
 				'callback'   => array( $this, 'save_product' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+					'prices' => 'json_string',
+					'course_title' => 'string',
+				),
 				'capability' => 'manage_academy_instructor',
 			),
 		);
@@ -57,6 +70,9 @@ class Product extends AbstractAjaxHandler {
 		}
 
 		$this->item_id = absint( sanitize_text_field( $payload['course_id'] ) );
+		if ( ! \Academy\Helper::current_user_can_manage_course( $this->item_id ) ) {
+			wp_send_json_error( [ 'message' => esc_html__( 'Sorry, you are not allowed to manage this course.', 'academy' ) ], 403 );
+		}
 		$this->get_integrations();
 	}
 
@@ -83,11 +99,16 @@ class Product extends AbstractAjaxHandler {
 			] );
 		}
 
+		if ( ! \Academy\Helper::current_user_can_manage_course( absint( $payload['course_id'] ) ) ) {
+			wp_send_json_error( [ 'message' => esc_html__( 'Sorry, you are not allowed to manage this course.', 'academy' ) ], 403 );
+		}
+
 		if ( isset( $payload['prices'] ) ) {
-			$payload['prices'] = json_decode( $payload['prices'], true );
+			$payload['prices'] = json_decode( (string) $payload['prices'], true );
+			$payload['prices'] = is_array( $payload['prices'] ) ? map_deep( $payload['prices'], 'sanitize_text_field' ) : null;
 			if ( ! is_array( $payload['prices'] ) ) {
 				wp_send_json_error( [
-					'message' => 'prices are required'
+					'message' => __( 'prices are required', 'academy' ),
 				] );
 			}
 		}

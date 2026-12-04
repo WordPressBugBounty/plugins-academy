@@ -18,13 +18,13 @@ $academy_page = (string) get_query_var( 'academy_dashboard_page' );
 
 $academy_wrapper = get_block_wrapper_attributes( [ 'class' => 'academy-dash-content academy-frontend-dashboard__content' ] );
 ?>
-<main <?php echo $academy_wrapper; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+<main <?php echo wp_kses_data( $academy_wrapper ); ?>>
 	<?php
 	if ( '' !== $academy_page && 'index' !== $academy_page && has_action( 'academy_frontend_dashboard_' . $academy_page . '_endpoint' ) ) {
 		// A page from the menu, drawn by its own template.
 		do_action( 'academy_frontend_dashboard_' . $academy_page . '_endpoint', $academy_page );
 	} else {
-		echo $content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo \Academy\Helper::kses_rendered( $content ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered().
 	}
 	?>
 </main>

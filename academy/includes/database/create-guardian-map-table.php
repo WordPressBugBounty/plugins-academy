@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class CreateGuardianMapTable {
 	public static function up( $prefix, $charset_collate ) {
 		$table_name = $prefix . ACADEMY_PLUGIN_SLUG . '_guardian_map';
-		$sql        = "CREATE TABLE IF NOT EXISTS $table_name (
+		$sql        = "CREATE TABLE $table_name (
 			id bigint(20) unsigned NOT NULL auto_increment,
 			guardian_id bigint(20) unsigned NOT NULL,
 			student_id bigint(20) unsigned NOT NULL,
@@ -24,6 +24,7 @@ class CreateGuardianMapTable {
 			UNIQUE KEY guardian_student (guardian_id, student_id),
 			KEY student_id (student_id)
 		) $charset_collate;";
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		dbDelta( $sql );
 	}
 }

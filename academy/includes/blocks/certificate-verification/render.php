@@ -33,11 +33,13 @@ if ( empty( $attributes['showHeading'] ) ) {
 
 printf(
 	'<div %1$s>%2$s</div>',
-	get_block_wrapper_attributes( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by core.
-		[
-			'class' => $academy_classes,
-			'style' => \Academy\Blocks::academy_colors_style( $attributes ),
-		]
+	wp_kses_data(
+		get_block_wrapper_attributes(
+			[
+				'class' => $academy_classes,
+				'style' => \Academy\Blocks::academy_colors_style( $attributes ),
+			]
+		)
 	),
-	$academy_form // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the shortcode template.
+	\Academy\Helper::kses_rendered( $academy_form ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered().
 );

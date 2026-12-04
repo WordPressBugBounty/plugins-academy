@@ -29,8 +29,8 @@ $academy_wrapper = get_block_wrapper_attributes(
 	]
 );
 ?>
-<div <?php echo $academy_wrapper; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
-	<script>
+<div <?php echo wp_kses_data( $academy_wrapper ); ?>>
+	<?php ob_start(); ?>
 		( function ( frame ) {
 			try {
 				var saved = window.localStorage.getItem( 'academy_dashboard_collapsed' );
@@ -39,7 +39,7 @@ $academy_wrapper = get_block_wrapper_attributes(
 				}
 			} catch ( e ) {}
 		} )( document.currentScript.parentNode );
-	</script>
-	<?php echo $content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+	<?php wp_print_inline_script_tag( ob_get_clean() ); ?>
+	<?php echo \Academy\Helper::kses_rendered( $content ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered(). ?>
 	<button type="button" class="academy-dash__scrim" tabindex="-1" aria-hidden="true" data-wp-interactive="academy/dashboard" data-wp-on--click="actions.closeMenu"></button>
 </div>

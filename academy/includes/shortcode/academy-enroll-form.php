@@ -68,6 +68,7 @@ class AcademyEnrollForm {
 			}//end if
 			echo '</div>';
 		}//end if
-		return apply_filters( 'academy/templates/shortcode/enroll_form', ob_get_clean() );
+		$output = ob_get_clean();
+		return apply_filters( 'academy/templates/shortcode/enroll_form', $output );
 	}
 }

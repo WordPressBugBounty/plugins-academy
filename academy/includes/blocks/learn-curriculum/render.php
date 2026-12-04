@@ -34,13 +34,11 @@ if ( ! function_exists( 'academy_learn_curriculum_topic' ) ) {
 		<li
 			class="<?php echo esc_attr( $classes ); ?>"
 			<?php
-			echo wp_interactivity_data_wp_context( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-				[
-					'key'  => $topic['key'],
-					'id'   => $topic['id'],
-					'type' => $topic['type'],
-				]
-			);
+			echo 'data-wp-context="' . esc_attr( wp_json_encode( (object) [
+				'key'  => $topic['key'],
+				'id'   => $topic['id'],
+				'type' => $topic['type'],
+			] ) ) . '"';
 			?>
 			data-wp-class--is-current="state.isCurrent"
 			data-wp-class--is-completed="state.isCompleted"
@@ -94,7 +92,7 @@ $academy_wrapper = get_block_wrapper_attributes(
 	]
 );
 ?>
-<nav <?php echo $academy_wrapper; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+<nav <?php echo wp_kses_data( $academy_wrapper ); ?>>
 	<div class="academy-learn-curriculum__head">
 		<b><?php esc_html_e( 'Course content', 'academy' ); ?></b>
 		<button type="button" class="academy-learn-icon-button academy-learn-curriculum__close" data-wp-on--click="actions.toggleSidebar" aria-label="<?php esc_attr_e( 'Close course content', 'academy' ); ?>">
@@ -138,12 +136,10 @@ $academy_wrapper = get_block_wrapper_attributes(
 			<section
 				class="academy-learn-section"
 				<?php
-				echo wp_interactivity_data_wp_context( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-					[
-						'open' => $academy_open,
-						'keys' => $academy_keys,
-					]
-				);
+				echo 'data-wp-context="' . esc_attr( wp_json_encode( (object) [
+					'open' => $academy_open,
+					'keys' => $academy_keys,
+				] ) ) . '"';
 				?>
 				data-wp-class--is-open="context.open"
 				data-wp-watch="callbacks.openCurrentSection"

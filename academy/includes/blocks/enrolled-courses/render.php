@@ -24,7 +24,7 @@ if ( ! is_user_logged_in() ) {
 		'shortcode/academy-enrolled-courses/login-required.php',
 		[ 'message' => __( 'Please log in to view your enrolled courses.', 'academy' ) ]
 	);
-	printf( '<div %1$s>%2$s</div>', get_block_wrapper_attributes( [ 'style' => \Academy\Blocks::academy_colors_style( $attributes ) ] ), ob_get_clean() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core wrapper attributes and an escaped template.
+	printf( '<div %1$s>%2$s</div>', wp_kses_data( get_block_wrapper_attributes( [ 'style' => \Academy\Blocks::academy_colors_style( $attributes ) ] ) ), \Academy\Helper::kses_rendered( ob_get_clean() ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- both values are escaped: wp_kses_data() and wp_kses() in kses_rendered().
 	return;
 }
 
@@ -63,7 +63,7 @@ if ( empty( $academy_ids ) ) {
 			'browse_url' => get_post_type_archive_link( 'academy_courses' ),
 		]
 	);
-	printf( '<div %s>%s</div>', $academy_wrapper, ob_get_clean() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core wrapper attributes and an escaped template.
+	printf( '<div %s>%s</div>', wp_kses_data( $academy_wrapper ), \Academy\Helper::kses_rendered( ob_get_clean() ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- both values are escaped: wp_kses_data() and wp_kses() in kses_rendered().
 	return;
 }
 
@@ -93,7 +93,7 @@ $academy_icon = static function ( $name ) use ( $academy_icons ) {
 	return '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $academy_icons[ $name ] . '</svg>';
 };
 ?>
-<div <?php echo $academy_wrapper; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- core-escaped. ?>>
+<div <?php echo wp_kses_data( $academy_wrapper ); ?>>
 	<ul class="academy-enrolled-progress" style="--academy-enrolled-columns: <?php echo (int) $academy_columns; ?>">
 		<?php
 		foreach ( $academy_query->posts as $academy_course ) :
@@ -172,12 +172,12 @@ $academy_icon = static function ( $name ) use ( $academy_icons ) {
 					<?php if ( $academy_facts || ( ! empty( $attributes['showEnrolled'] ) && ! empty( $academy_enrolment->post_date ) ) ) : ?>
 						<ul class="academy-enrolled-progress__facts">
 							<?php foreach ( $academy_facts as $academy_fact ) : ?>
-								<li><?php echo $academy_icon( $academy_fact[0] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed markup. ?><?php echo esc_html( $academy_fact[1] ); ?></li>
+								<li><?php echo \Academy\Helper::kses_rendered( $academy_icon( $academy_fact[0] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered(). ?><?php echo esc_html( $academy_fact[1] ); ?></li>
 							<?php endforeach; ?>
 							<?php if ( ! empty( $attributes['showEnrolled'] ) && ! empty( $academy_enrolment->post_date ) ) : ?>
 								<li>
 									<?php
-									echo $academy_icon( 'enrolled' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed markup.
+									echo \Academy\Helper::kses_rendered( $academy_icon( 'enrolled' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered(). 
 									/* translators: %s: date the student enrolled. */
 									echo esc_html( sprintf( __( 'Enrolled %s', 'academy' ), mysql2date( $academy_date_format, $academy_enrolment->post_date ) ) );
 									?>

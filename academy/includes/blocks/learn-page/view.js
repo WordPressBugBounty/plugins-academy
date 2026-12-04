@@ -9,8 +9,14 @@ const { store, getContext, getElement, getServerState } = interactivity;
 const withSyncEvent = interactivity.withSyncEvent || ( ( callback ) => callback );
 
 const THEME_KEY = 'academy_theme';
+// The admin colour mode a learner's choice was made against; a new admin mode drops it.
+const THEME_BASE_KEY = 'academy_learn_theme_base';
 const WIDTH_KEY = 'academy_learn_width';
+// The admin width a learner's choice was made against; a new admin width drops it.
+const WIDTH_BASE_KEY = 'academy_learn_width_base';
 const SIDEBAR_KEY = 'academy_learn_sidebar';
+// The admin "Open the curriculum" a learner's choice was made against; a new admin value drops it.
+const SIDEBAR_BASE_KEY = 'academy_learn_sidebar_base';
 const WIDTHS = [ 'standard', 'wide', 'focused' ];
 const SMALL = '(max-width: 1023px)';
 
@@ -112,6 +118,7 @@ const { state, actions } = store( 'academy/learn', {
 			state.menuOpen = false;
 			if ( ! state.small ) {
 				write( SIDEBAR_KEY, state.sidebarOpen ? '1' : '0' );
+				write( SIDEBAR_BASE_KEY, state.defaultSidebarOpen ? '1' : '0' );
 			}
 		},
 
@@ -154,6 +161,7 @@ const { state, actions } = store( 'academy/learn', {
 		toggleTheme() {
 			state.userTheme = state.isDark ? 'light' : 'dark';
 			write( THEME_KEY, state.userTheme );
+			write( THEME_BASE_KEY, state.defaultTheme );
 			document.body.setAttribute( 'data-academy-user-theme', state.userTheme );
 		},
 
@@ -161,6 +169,7 @@ const { state, actions } = store( 'academy/learn', {
 			const index = WIDTHS.indexOf( state.width );
 			state.width = WIDTHS[ ( index + 1 ) % WIDTHS.length ];
 			write( WIDTH_KEY, state.width );
+			write( WIDTH_BASE_KEY, state.defaultWidth );
 		},
 
 		toggleSection() {
@@ -299,7 +308,7 @@ const { state, actions } = store( 'academy/learn', {
 
 	callbacks: {
 		init() {
-			const saved = read( THEME_KEY );
+			const saved = read( THEME_BASE_KEY ) === state.defaultTheme ? read( THEME_KEY ) : null;
 			let theme = 'dark' === saved || 'light' === saved ? saved : state.defaultTheme;
 			if ( 'system' === theme ) {
 				theme = window.matchMedia && window.matchMedia( '(prefers-color-scheme: dark)' ).matches ? 'dark' : 'light';
@@ -307,21 +316,21 @@ const { state, actions } = store( 'academy/learn', {
 			state.userTheme = theme;
 			document.body.setAttribute( 'data-academy-user-theme', theme );
 
+			state.defaultWidth = state.width;
 			const width = read( WIDTH_KEY );
-			if ( WIDTHS.includes( width ) ) {
+			if ( WIDTHS.includes( width ) && read( WIDTH_BASE_KEY ) === state.defaultWidth ) {
 				state.width = width;
 			}
 
+			state.defaultSidebarOpen = state.sidebarOpen;
 			const query = window.matchMedia( SMALL );
 			const applySize = () => {
 				state.small = query.matches;
 				if ( state.small ) {
 					state.sidebarOpen = false;
 				} else {
-					const open = read( SIDEBAR_KEY );
-					if ( null !== open ) {
-						state.sidebarOpen = '1' === open;
-					}
+					const open = read( SIDEBAR_BASE_KEY ) === ( state.defaultSidebarOpen ? '1' : '0' ) ? read( SIDEBAR_KEY ) : null;
+					state.sidebarOpen = null !== open ? '1' === open : state.defaultSidebarOpen;
 				}
 			};
 			applySize();

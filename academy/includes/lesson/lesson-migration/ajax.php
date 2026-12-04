@@ -63,7 +63,7 @@ class Ajax extends AbstractAjaxHandler {
 								'left' => $obj->left(),
 								'updated' => $obj->updated(),
 							] ) . "\n\n",
-							fn( CourseLessonUpdater $obj ): string => '',
+							fn(): string => '',
 						);
 
 					} while ( $count > 0 );

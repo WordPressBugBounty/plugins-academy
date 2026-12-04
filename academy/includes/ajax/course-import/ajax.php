@@ -16,6 +16,11 @@ class Ajax extends AbstractAjaxHandler {
 		$this->actions = [
 			'course_importer' => [
 				'callback' => [ $this, 'course_importer' ],
+				'payload'  => array(
+					'data' => 'json_string',
+					'course_id' => 'integer',
+					'thumbnail_id' => 'integer',
+				),
 			],
 		];
 	}

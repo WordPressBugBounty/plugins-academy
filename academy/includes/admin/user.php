@@ -14,7 +14,7 @@ class User {
 		add_action( 'profile_update', array( $self, 'profile_update' ) );
 		add_action( 'set_user_role', array( $self, 'set_user_role' ), 10, 3 );
 	}
-	public function edit_user_profile( $user ) {
+	public function edit_user_profile( $user ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- $user is read by the included view.
 		include ACADEMY_ROOT_DIR_PATH . 'includes/admin/views/user-profile-fields.php';
 	}
 	public function profile_update( $user_id ) {
@@ -24,7 +24,7 @@ class User {
 			}
 			$academy_profile_designation = ( isset( $_POST['academy_profile_designation'] ) ? sanitize_text_field( wp_unslash( $_POST['academy_profile_designation'] ) ) : '' );
 			$academy_profile_bio         = ( isset( $_POST['academy_profile_bio'] ) ? wp_kses_post( wp_unslash( $_POST['academy_profile_bio'] ) ) : '' );
-			$academy_profile_photo       = ( isset( $_POST['academy_profile_photo'] ) ? wp_kses_post( wp_unslash( $_POST['academy_profile_photo'] ) ) : '' );
+			$academy_profile_photo       = ( isset( $_POST['academy_profile_photo'] ) ? esc_url_raw( wp_unslash( $_POST['academy_profile_photo'] ) ) : '' );
 			update_user_meta( $user_id, 'academy_profile_designation', $academy_profile_designation );
 			update_user_meta( $user_id, 'academy_profile_bio', $academy_profile_bio );
 			update_user_meta( $user_id, 'academy_profile_photo', $academy_profile_photo );

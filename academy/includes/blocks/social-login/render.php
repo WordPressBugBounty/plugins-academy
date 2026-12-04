@@ -26,4 +26,4 @@ $academy_html = \Academy\Blocks::render_shortcode_block(
 	$block
 );
 
-echo $academy_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the shortcode template and core.
+echo \Academy\Helper::kses_rendered( $academy_html ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered().

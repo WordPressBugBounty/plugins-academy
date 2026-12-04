@@ -12,11 +12,6 @@
 
 namespace Academy\setasign\Fpdi;
 
-use Academy\setasign\Fpdi\PdfParser\CrossReference\CrossReferenceException;
-use Academy\setasign\Fpdi\PdfParser\PdfParserException;
-use Academy\setasign\Fpdi\PdfParser\Type\PdfIndirectObject;
-use Academy\setasign\Fpdi\PdfParser\Type\PdfNull;
-
 /**
  * Class Fpdi
  *
@@ -32,5 +27,5 @@ class Fpdi extends FpdfTpl
      *
      * @string
      */
-    const VERSION = '2.6.6';
+    const VERSION = '2.6.10';
 }

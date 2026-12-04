@@ -9,10 +9,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Registration {
 
 	protected function get_form_fields( string $type ): array {
-		return json_decode(
-			get_option( 'academy_form_builder_settings' ),
-			true
-		)[ $type ];
+		$settings = json_decode( (string) get_option( 'academy_form_builder_settings', '' ), true );
+		if ( ! is_array( $settings ) || ! is_array( $settings[ $type ] ?? null ) ) {
+			// Nothing saved yet (fresh install): use the Form Builder defaults.
+			$settings = \Academy\Admin\Settings\FormBuilder::get_default_data();
+		}
+		return is_array( $settings[ $type ] ?? null ) ? $settings[ $type ] : [];
 	}
 
 	protected function check_and_send_error( $post_data ) {
@@ -56,7 +58,7 @@ class Registration {
 			);
 		}
 
-		if ( empty( $post_data['email'] ) ) {
+		if ( empty( $post_data['email'] ) || ! is_email( $post_data['email'] ) ) {
 			return new \WP_REST_Response(
 				array(
 					'success' => false,

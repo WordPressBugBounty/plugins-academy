@@ -1,7 +1,30 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+/**
+ * A piece of answer content, cut short behind "Read More" unless the quiz is
+ * set to show full answer content, as the React player does.
+ *
+ * @param string $html      Rich-text content.
+ * @param bool   $show_full Whether the quiz shows full answer content.
+ * @return string Escaped HTML.
+ */
+$academy_answer_text = static function ( $html, $show_full ) {
+	$html  = (string) $html;
+	$plain = trim( wp_strip_all_tags( $html ) );
+	if ( $show_full || mb_strlen( $plain ) <= 30 ) {
+		return wp_kses_post( $html );
+	}
+
+	return '<details class="academy-read-more"><summary>'
+		. '<span class="academy-read-more__short">' . esc_html( mb_substr( $plain, 0, 30 ) ) . '</span>'
+		. '<span class="academy-read-more__more">' . esc_html__( 'Read More', 'academy' ) . '</span>'
+		. '<span class="academy-read-more__less">' . esc_html__( 'Read Less', 'academy' ) . '</span>'
+		. '</summary>' . wp_kses_post( $html ) . '</details>';
+};
 ?>
 <div class="academy-quiz-attempt-answer-details">
 	<h3 class="academy-quiz-attempt-entry-title-details">
@@ -37,50 +60,59 @@ if ( ! defined( 'ABSPATH' ) ) {
 							</div>
 							<div class="academy-table__body">
 								<?php
-								$count = 0;
-								foreach ( $attempt_answer_details as $attempt_answer_detail ) :
-									++$count;
-									$question_type = $attempt_answer_detail->question_type;
+								$academy_count = 0;
+								foreach ( $attempt_answer_details as $academy_attempt_answer_detail ) :
+									++$academy_count;
+									$academy_question_type = $academy_attempt_answer_detail->question_type;
+									$academy_show_full     = ! empty( $academy_attempt_answer_detail->academy_quiz_show_full_answer_content );
 									?>
 									<div class="academy-table__body-row">
 										<div class="academy-table__row-cell">
-											<?php echo esc_html( $count ); ?>
+											<?php echo esc_html( $academy_count ); ?>
 										</div>
 										<div class="academy-table__row-cell">
 											<?php
-											echo esc_html( \Academy\Helper::convert_camel_case_to_words( $question_type ) );
+											echo esc_html( \Academy\Helper::convert_camel_case_to_words( $academy_question_type ) );
 											?>
 										</div>
 										<div class="academy-table__row-cell">
-											<?php echo wp_kses_post( $attempt_answer_detail->question_title ); ?>
+											<div class="academy-quiz-attempt-question">
+												<div><?php echo wp_kses_post( $academy_answer_text( $academy_attempt_answer_detail->question_title, $academy_show_full ) ); ?></div>
+												<?php if ( ! empty( $academy_attempt_answer_detail->academy_quiz_explanation_enabled ) && '' !== trim( wp_strip_all_tags( (string) $academy_attempt_answer_detail->question_explanation ) ) ) : ?>
+													<div class="academy-quiz-attempt-explanation">
+														<strong><?php esc_html_e( 'Explanation', 'academy' ); ?>:</strong>
+														<?php echo wp_kses_post( $academy_answer_text( $academy_attempt_answer_detail->question_explanation, $academy_show_full ) ); ?>
+													</div>
+												<?php endif; ?>
+											</div>
 										</div>
 										<div class="academy-table__row-cell">
 											<div class="academy-items-column">
 												<?php
-												foreach ( $attempt_answer_detail->correct_answer as $correct ) : ?>
+												foreach ( $academy_attempt_answer_detail->correct_answer as $academy_correct ) : ?>
 													<div class="academy-quiz-table-answer-entry">
 														<?php
 														// Answer titles are rich-text HTML (bold/italic/sub/sup/etc, same
 														// as question_title above) — esc_html() here previously escaped
 														// that markup to literal "&lt;p&gt;..." text instead of
 														// rendering it.
-														echo wp_kses_post( is_array( $correct ) ? $correct['answer_title'] : ( $correct->answer_title ?? $correct ) );
-														if ( isset( $correct->image_url ) ) : ?>
+														echo wp_kses_post( $academy_answer_text( is_array( $academy_correct ) ? $academy_correct['answer_title'] : ( $academy_correct->answer_title ?? $academy_correct ), $academy_show_full ) );
+														if ( isset( $academy_correct->image_url ) ) : ?>
 															<div class="academy-quiz-table-answers-item">
 
 																<?php
 
 																// phpcs:ignore PluginCheck.CodeAnalysis.ImageFunctions.NonEnqueuedImage
-																echo '<img src="' . esc_url( $correct->image_url ) . '" width="50" class="academy-quiz-table-answers-item" alt="' . esc_attr( $correct->answer_title ) . '">'; ?>
+																echo '<img src="' . esc_url( $academy_correct->image_url ) . '" width="50" class="academy-quiz-table-answers-item" alt="' . esc_attr( $academy_correct->answer_title ) . '">'; ?>
 
 
 															</div>
-														<?php elseif ( is_array( $correct ) && ! empty( $correct['image_url'] ) ) : ?>
+														<?php elseif ( is_array( $academy_correct ) && ! empty( $academy_correct['image_url'] ) ) : ?>
 															<div class="academy-quiz-table-answers-item">
 																<?php
 
 																// phpcs:ignore PluginCheck.CodeAnalysis.ImageFunctions.NonEnqueuedImage
-																echo '<img src="' . esc_url( $correct['image_url'] ) . '" width="50" class="academy-quiz-table-answers-item" alt="' . esc_attr( $correct['answer_title'] ) . '">'; ?>
+																echo '<img src="' . esc_url( $academy_correct['image_url'] ) . '" width="50" class="academy-quiz-table-answers-item" alt="' . esc_attr( $academy_correct['answer_title'] ) . '">'; ?>
 															</div>
 														<?php endif; ?>
 													</div>
@@ -90,37 +122,37 @@ if ( ! defined( 'ABSPATH' ) ) {
 										<div class="academy-table__row-cell">
 											<div class="academy-items-column">
 												<?php
-												foreach ( $attempt_answer_detail->given_answer as $given ) : ?>
+												foreach ( $academy_attempt_answer_detail->given_answer as $academy_given ) : ?>
 													<div class="academy-quiz-table-answer-entry">
-														<?php if ( isset( $given->image_url ) ) : ?>
+														<?php if ( isset( $academy_given->image_url ) ) : ?>
 															<div class="academy-quiz-table-answers-item">
 																<?php
 																// phpcs:ignore PluginCheck.CodeAnalysis.ImageFunctions.NonEnqueuedImage
-																echo '<img src="' . esc_url( $given->image_url ) . '" width="50" class="academy-quiz-table-answers-item" alt="' . esc_attr( $given->answer_title ) . '">'; ?>
+																echo '<img src="' . esc_url( $academy_given->image_url ) . '" width="50" class="academy-quiz-table-answers-item" alt="' . esc_attr( $academy_given->answer_title ) . '">'; ?>
 															</div>
 
-														<?php elseif ( is_array( $given ) && ! empty( $given['image_url'] ) ) : ?>
+														<?php elseif ( is_array( $academy_given ) && ! empty( $academy_given['image_url'] ) ) : ?>
 															<div class="academy-quiz-table-answers-item">
 																<?php
 																// phpcs:ignore PluginCheck.CodeAnalysis.ImageFunctions.NonEnqueuedImage
-																echo '<img src="' . esc_url( $given['image_url'] ) . '" width="50" class="academy-quiz-table-answers-item" alt="' . esc_attr( $given['answer_title'] ) . '">'; ?>
+																echo '<img src="' . esc_url( $academy_given['image_url'] ) . '" width="50" class="academy-quiz-table-answers-item" alt="' . esc_attr( $academy_given['answer_title'] ) . '">'; ?>
 															</div>
 
 														<?php endif;
 
 														// Same rich-text HTML rendering fix as the Correct Answer column above.
-														echo wp_kses_post( is_array( $given ) ? $given['answer_title'] : $given->answer_title );
+														echo wp_kses_post( $academy_answer_text( is_array( $academy_given ) ? $academy_given['answer_title'] : $academy_given->answer_title, $academy_show_full ) );
 														?>
 													</div>
 												<?php endforeach; ?>
 											</div>
 										</div>
 										<div class="academy-table__row-cell">
-											<?php if ( $attempt_answer_detail->is_correct ) : ?>
+											<?php if ( $academy_attempt_answer_detail->is_correct ) : ?>
 												<span class="academy-passed">
 													<?php echo esc_html__( 'Correct', 'academy' ); ?>
 												</span>
-											<?php elseif ( $attempt_answer_detail->is_skipped_question ) : ?>
+											<?php elseif ( $academy_attempt_answer_detail->is_skipped_question ) : ?>
 												<span class="academy-skipped">
 													<?php echo esc_html__( 'Skipped', 'academy' ); ?>
 												</span>

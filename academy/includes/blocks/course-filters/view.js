@@ -92,6 +92,8 @@
 		}
 		busy = true;
 		var focus = describeFocus();
+		// The filters are swapped in, so remember an open category dropdown.
+		var dropdownOpen = !! document.querySelector( '.academy-course-filters__dropdown[open]' );
 		each( document.querySelectorAll( '.wp-block-query' ), function ( query ) {
 			query.setAttribute( 'aria-busy', 'true' );
 		} );
@@ -138,6 +140,11 @@
 				window.history.replaceState( window.history.state, '', url );
 				document.title = doc.title;
 				markForms();
+				if ( dropdownOpen ) {
+					each( document.querySelectorAll( '.academy-course-filters__dropdown' ), function ( dropdown ) {
+						dropdown.setAttribute( 'open', '' );
+					} );
+				}
 				restoreFocus( focus );
 				announce( courseCount( document ) );
 
@@ -177,6 +184,28 @@
 		if ( form && event.target.matches( 'input[type="checkbox"], input[type="radio"], select' ) ) {
 			navigate( formUrl( form ), {} );
 		}
+	} );
+
+	// Category dropdown: close on a click elsewhere or Escape.
+	document.addEventListener( 'click', function ( event ) {
+		each( document.querySelectorAll( '.academy-course-filters__dropdown[open]' ), function ( dropdown ) {
+			if ( ! dropdown.contains( event.target ) ) {
+				dropdown.removeAttribute( 'open' );
+			}
+		} );
+	} );
+
+	document.addEventListener( 'keydown', function ( event ) {
+		if ( 'Escape' !== event.key ) {
+			return;
+		}
+		each( document.querySelectorAll( '.academy-course-filters__dropdown[open]' ), function ( dropdown ) {
+			dropdown.removeAttribute( 'open' );
+			var control = dropdown.querySelector( '.academy-course-filters__dropdown-control' );
+			if ( control ) {
+				control.focus();
+			}
+		} );
 	} );
 
 	// Pagination of course grids on pages with course filters or sorting.

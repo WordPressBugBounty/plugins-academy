@@ -17,17 +17,10 @@ class Hooks {
 
 	public function mark_quiz_complete( $topic_type, $course_id, $topic_id, $user_id ) {
 		if ( 'quiz' === $topic_type ) {
-			$attempts = \AcademyQuizzes\Helper::has_attempt_quiz( $course_id, $topic_id, $user_id );
-
-			$is_passed = false;
-			if ( $attempts ) {
-				foreach ( $attempts as $attempt ) {
-					if ( 'passed' === $attempt->attempt_status ) {
-						$is_passed = true;
-						break;
-					}
-				}
-			}
+			// Two targeted lookups instead of loading the attempt list: a pass
+			// can be any of the student's attempts, not just the newest page.
+			$attempts  = \AcademyQuizzes\Classes\Query::has_attempt_quiz( $course_id, $topic_id, $user_id );
+			$is_passed = $attempts && \AcademyQuizzes\Classes\Query::has_passed_quiz_attempt( $course_id, $topic_id, $user_id );
 
 			if ( ! $attempts || ! $is_passed ) {
 				if ( \Academy\Helper::is_server_learn_page() ) {

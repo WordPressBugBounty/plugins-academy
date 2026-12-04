@@ -15,6 +15,8 @@ use Academy\Ajax\Miscellaneous;
 use Academy\Ajax\Settings;
 use Academy\Ajax\PluginDownloader;
 use Academy\Ajax\AttachmentDownload;
+use Academy\Ajax\ScreenOptions;
+use Academy\Ajax\UsageSharing;
 use Academy\Lesson\LessonMigration\Ajax as MigrationAjax;
 
 class Ajax {
@@ -34,5 +36,7 @@ class Ajax {
 		( new MigrationAjax() )->dispatch_actions();
 		( new PluginDownloader() )->dispatch_actions();
 		( new AttachmentDownload() )->dispatch_actions();
+		( new ScreenOptions() )->dispatch_actions();
+		( new UsageSharing() )->dispatch_actions();
 	}
 }

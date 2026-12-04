@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter -- only $wpdb-prefixed internal table names are interpolated; values use $wpdb->prepare()
 namespace Academy\Guardian;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -106,7 +107,8 @@ class Store {
 		$table = self::table();
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- only $wpdb-prefixed table names / generated placeholders are interpolated; values are prepared
 		return array_map( 'intval', $wpdb->get_col( $wpdb->prepare(
-			"SELECT student_id FROM {$table} WHERE guardian_id = %d ORDER BY is_primary DESC, id ASC",
+			'SELECT student_id FROM %i WHERE guardian_id = %d ORDER BY is_primary DESC, id ASC',
+			$table,
 			(int) $guardian_id
 		) ) );
 		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
@@ -124,7 +126,8 @@ class Store {
 		$table = self::table();
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- only $wpdb-prefixed table names / generated placeholders are interpolated; values are prepared
 		return array_map( 'intval', $wpdb->get_col( $wpdb->prepare(
-			"SELECT guardian_id FROM {$table} WHERE student_id = %d",
+			'SELECT guardian_id FROM %i WHERE student_id = %d',
+			$table,
 			(int) $student_id
 		) ) );
 		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching

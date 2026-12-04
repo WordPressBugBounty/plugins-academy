@@ -42,6 +42,7 @@ class AcademyPasswordReset {
 				$attributes
 			);
 		}//end if
-		return apply_filters( 'academy/shortcode/password-reset', ob_get_clean() );
+		$output = ob_get_clean();
+		return apply_filters( 'academy/shortcode/password-reset', $output );
 	}
 }

@@ -18,30 +18,75 @@ class Frontend extends AbstractAjaxHandler {
 		$this->actions = array(
 			'render_quiz' => array(
 				'callback' => array( $this, 'render_quiz' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+					'quiz_id' => 'integer',
+				),
 				'capability' => 'read'
 			),
 			'render_quiz_answers' => array(
 				'callback' => array( $this, 'render_quiz_answers' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+					'question_type' => 'string',
+					'question_id' => 'integer',
+				),
 				'capability' => 'read'
 			),
 			'insert_quiz_answers' => array(
 				'callback' => array( $this, 'insert_quiz_answers' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+					'quiz_id' => 'integer',
+					'attempt_id' => 'integer',
+					'attempt_answers' => 'string',
+				),
 				'capability' => 'read'
 			),
 			'insert_quiz_answer' => array(
 				'callback' => array( $this, 'insert_quiz_answer' ),
+				'payload'  => [
+			'course_id' => 'integer',
+			'quiz_id' => 'integer',
+			'attempt_id' => 'integer',
+			'question_id' => 'integer',
+			'question_score' => 'float',
+			'question_type' => 'string',
+			'given_answer' => 'string',
+			// Resume Mode: current wizard step + remaining timer seconds,
+			// piggybacked on the same autosave call so no extra round-trip
+			// is needed just to keep resume position/timer in sync.
+			'current_step_index' => 'integer',
+			'remaining_seconds' => 'integer',
+		],
 				'capability' => 'read'
 			),
 			'get_student_quiz_attempt_details' => array(
 				'callback' => array( $this, 'get_student_quiz_attempt_details' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+					'attempt_id' => 'integer',
+					'user_id' => 'integer',
+				),
 				'capability' => 'read'
 			),
 			'get_resume_attempt_answers' => array(
 				'callback' => array( $this, 'get_resume_attempt_answers' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+					'attempt_id' => 'integer',
+				),
 				'capability' => 'read'
 			),
 			'update_resume_progress' => array(
 				'callback' => array( $this, 'update_resume_progress' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+					'quiz_id' => 'integer',
+					'attempt_id' => 'integer',
+					'current_step_index' => 'integer',
+					'remaining_seconds' => 'integer',
+				),
 				'capability' => 'read'
 			),
 		);
@@ -73,23 +118,24 @@ class Frontend extends AbstractAjaxHandler {
 		if ( $has_permission ) {
 			do_action( 'academy_quizzes/before_render_quiz', $course_id, $quiz_id, $user_id );
 			$question_order = get_post_meta( $quiz_id, 'academy_quiz_questions_order', true );
+			// A quiz whose Settings step was never saved has no order; the form
+			// defaults to random, so do the same instead of failing to load.
+			$question_order = $question_order ? $question_order : 'rand';
 			$questions = \AcademyQuizzes\Classes\Query::get_questions_by_quid_id( $quiz_id, $question_order );
-			$layout = get_post_meta( $quiz_id, 'academy_quiz_questions_layout', true );
-			$order = get_post_meta( $quiz_id, 'academy_quiz_questions_order', true );
+			$order = $question_order;
 			if ( count( $questions ) && $order ) {
 				do_action( 'academy_quizzes/frontend/before_render_quiz', $course_id, $quiz_id );
-				if ( 'all' === $layout ) {
-					foreach ( $questions as &$question ) {
-						$question->answers = \AcademyQuizzes\Classes\Query::get_quiz_answers_by_question_id( $question->question_id, $question->question_type );
-					}
-					unset( $question );
+				// Every question's answers ship with the quiz (any layout), so moving
+				// between questions needs no per-question request.
+				foreach ( $questions as &$question ) {
+					$question->answers = \AcademyQuizzes\Classes\Query::get_quiz_answers_by_question_id( $question->question_id, $question->question_type );
 				}
+				unset( $question );
 				$settings = \AcademyQuizzes\Classes\Query::get_question_settings_by_quiz_id( $quiz_id, $order );
-				$settings['quiz_proctoring_browser_lock'] = (bool) \Academy\Helper::get_settings( 'quiz_proctoring_browser_lock', false );
 				wp_send_json_success([
 					'questions' => $questions,
 					'settings' => $settings,
-					'content' => get_post_field( 'post_content', $quiz_id ),
+					'content' => wp_kses_post( get_post_field( 'post_content', $quiz_id ) ),
 				]);
 			}
 			wp_send_json_error( esc_html__( 'Sorry, something went wrong!', 'academy' ) );
@@ -284,6 +330,8 @@ class Frontend extends AbstractAjaxHandler {
 			// is needed just to keep resume position/timer in sync.
 			'current_step_index' => 'integer',
 			'remaining_seconds' => 'integer',
+			// Seconds actually spent in the attempt (shown as its Time).
+			'time_spent_seconds' => 'integer',
 		], $payload_data );
 
 		$course_id = $payload['course_id'];
@@ -362,6 +410,9 @@ class Frontend extends AbstractAjaxHandler {
 				if ( isset( $payload['remaining_seconds'] ) ) {
 					$resume_partial['remaining_seconds'] = $payload['remaining_seconds'];
 				}
+				if ( isset( $payload['time_spent_seconds'] ) ) {
+					$resume_partial['time_spent_seconds'] = $payload['time_spent_seconds'];
+				}
 				$resume_partial['last_saved_at'] = current_time( 'mysql' );
 				$resume_partial['submitted']     = false;
 				\AcademyQuizzes\Classes\Query::update_quiz_attempt_resume_info( $attempt_id, $resume_partial );
@@ -389,6 +440,8 @@ class Frontend extends AbstractAjaxHandler {
 			'attempt_id' => 'integer',
 			'current_step_index' => 'integer',
 			'remaining_seconds' => 'integer',
+			// Seconds actually spent in the attempt (shown as its Time).
+			'time_spent_seconds' => 'integer',
 		], $payload_data );
 
 		$attempt_id = $payload['attempt_id'] ?? 0;
@@ -408,6 +461,9 @@ class Frontend extends AbstractAjaxHandler {
 		}
 		if ( isset( $payload['remaining_seconds'] ) ) {
 			$resume_partial['remaining_seconds'] = $payload['remaining_seconds'];
+		}
+		if ( isset( $payload['time_spent_seconds'] ) ) {
+			$resume_partial['time_spent_seconds'] = $payload['time_spent_seconds'];
 		}
 		\AcademyQuizzes\Classes\Query::update_quiz_attempt_resume_info( $attempt_id, $resume_partial );
 
@@ -447,7 +503,7 @@ class Frontend extends AbstractAjaxHandler {
 				$attempt_item->given_answer = \AcademyQuizzes\Helper::prepare_given_answer( $attempt_item->question_type, $attempt_item );
 				$attempt_item->is_correct = (bool) $attempt_item->is_correct;
 				$attempt_item->correct_answer = \AcademyQuizzes\Helper::prepare_correct_answer( $attempt_item->question_type, $attempt_item );
-				$attempt_item->question_title = html_entity_decode( $attempt_item->question_title );
+				$attempt_item->question_title = \AcademyQuizzes\Helper::kses_title( $attempt_item->question_title, $attempt_item->question_title_type ?? 'plain' );
 				$attempt_item->question_image_url = ! empty( $attempt_item->question_image_id ) ? wp_get_attachment_url( $attempt_item->question_image_id ) : '';
 				$attempt_answer_id = $attempt_item->attempt_answer_id ? $attempt_item->attempt_answer_id : $attempt_item->question_id;
 				$attempt_item->is_skipped_question = (bool) $attempt_item->attempt_answer_id ? false : true;

@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- legacy hook names kept for backward compatibility
 namespace Academy\API;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -143,7 +144,7 @@ class Auth extends Registration {
 			);
 		}
 
-		$current_permalink = $request->get_param( 'current_permalink' );
+		$current_permalink = wp_validate_redirect( (string) $request->get_param( 'current_permalink' ), home_url( '/' ) );
 
 		$register_url = esc_url(
 			add_query_arg(
@@ -154,17 +155,16 @@ class Auth extends Registration {
 			)
 		);
 
-		ob_start();
-
-		echo do_shortcode(
-			'[academy_login_form 
-				form_title="' . esc_attr__( 'Hi, Welcome back!', 'academy' ) . '" 
-				show_logged_in_message="false" 
-				student_register_url="' . esc_url( $register_url ) . '"
-			login_redirect_url="' . esc_url( $current_permalink ) . '"]'
+		// Sanitized with wp_kses() inside kses_rendered(); returned as JSON, not echoed.
+		$markup = \Academy\Helper::kses_rendered(
+			do_shortcode(
+				'[academy_login_form 
+					form_title="' . esc_attr__( 'Hi, Welcome back!', 'academy' ) . '" 
+					show_logged_in_message="false" 
+					student_register_url="' . esc_url( $register_url ) . '"
+				login_redirect_url="' . esc_url( $current_permalink ) . '"]'
+			)
 		);
-
-		$markup = ob_get_clean();
 
 		return new WP_REST_Response(
 			array(
@@ -181,7 +181,7 @@ class Auth extends Registration {
 		$password = $request->get_param( 'password' );
 		$remember = $request->get_param( 'remember' );
 		$login_redirect_url = $request->get_param( 'login_redirect_url' );
-		$rechaptcha_response = ! empty( $request->get_param( 'g-recaptcha-response' ) ) ? $request->get_param( 'g-recaptcha-response' ) : '';
+		$rechaptcha_response = sanitize_text_field( (string) $request->get_param( 'g-recaptcha-response' ) );
 
 		// Allow login via email
 		if ( is_email( $username ) ) {
@@ -214,11 +214,13 @@ class Auth extends Registration {
 
 		wp_set_current_user( $user_signon->ID );
 
-		do_action( 'set_current_user' );
+		do_action( 'set_current_user' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core hook.
 
+		$dashboard_url = \Academy\Helper::get_page_permalink( 'frontend_dashboard_page' );
+		// Same-site (or allowed-host) URLs only: never bounce a user to an attacker-supplied domain.
 		$redirect_url = ! empty( $login_redirect_url )
-			? esc_url_raw( $login_redirect_url )
-			: \Academy\Helper::get_page_permalink( 'frontend_dashboard_page' );
+			? wp_validate_redirect( esc_url_raw( $login_redirect_url ), $dashboard_url )
+			: $dashboard_url;
 
 		return new WP_REST_Response(
 			array(
@@ -232,7 +234,7 @@ class Auth extends Registration {
 
 	public function password_reset_handler( WP_REST_Request $request ) {
 		$username = $request->get_param( 'username' );
-		$rechaptcha_response = ! empty( $request->get_param( 'g-recaptcha-response' ) ) ? $request->get_param( 'g-recaptcha-response' ) : '';
+		$rechaptcha_response = sanitize_text_field( (string) $request->get_param( 'g-recaptcha-response' ) );
 		// Throttle key only; behind a proxy REMOTE_ADDR is the proxy, which just makes the limit stricter.
 		$ip  = isset( $_SERVER['REMOTE_ADDR'] ) ? (string) filter_var( wp_unslash( $_SERVER['REMOTE_ADDR'] ), FILTER_VALIDATE_IP ) : ''; // phpcs:ignore WordPressVIPMinimum.Variables.ServerVariables.UserControlledHeaders, WordPressVIPMinimum.Variables.RestrictedVariables.cache_constraints___SERVER__REMOTE_ADDR__ -- REST request, never page-cached; validated as an IP.
 		$key = 'academy_reset_limit_' . md5( $ip . $username );
@@ -308,7 +310,7 @@ class Auth extends Registration {
 	}
 
 	private function process_user_registration( $role, $submitted_data ) {
-		$rechaptcha_response = ! empty( $submitted_data['g-recaptcha-response'] ) ? $submitted_data['g-recaptcha-response'] : '';
+		$rechaptcha_response = sanitize_text_field( (string) ( $submitted_data['g-recaptcha-response'] ?? '' ) );
 		// A block form's own fields; the classic Form Builder's otherwise.
 		$form_fields = \Academy\RegistrationForms::fields_for( (string) ( $submitted_data['academy_form_id'] ?? '' ), $role );
 		if ( null === $form_fields ) {

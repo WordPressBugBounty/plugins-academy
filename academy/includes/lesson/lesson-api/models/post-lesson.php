@@ -1,4 +1,6 @@
 <?php
+// phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter -- only $wpdb-prefixed internal table names are interpolated; values use $wpdb->prepare()
+// phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- indexed meta_key lookup against plugin-owned data
 namespace Academy\Lesson\LessonApi\Models;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -28,18 +30,16 @@ class PostLesson extends Base\Lesson {
 	}
 
 	public function is_slug_available(): bool {
+		global $wpdb;
 		$slug = $this->data['post_name']
 			?? sanitize_title( $this->data['post_title'] ?? '' );
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$sql = "SELECT ID
-				FROM {$this->wpdb->posts} 
-				WHERE post_name = %s
-				LIMIT 1";
-
-		$found_id = (int) $this->wpdb->get_var(
-			$this->wpdb->prepare(// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-				$sql, $slug// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom lesson table / one-off lesson migration query; no WP API equivalent.
+		$found_id = (int) $wpdb->get_var(
+			$wpdb->prepare(
+				'SELECT ID FROM %i WHERE post_name = %s LIMIT 1',
+				$wpdb->posts,
+				$slug
 			)
 		);
 
@@ -204,7 +204,9 @@ class PostLesson extends Base\Lesson {
 			throw new Exception( esc_html__( 'Slug is not available.', 'academy' ) );
 		}
 
+		academy_enable_iframe_kses();
 		$id = wp_insert_post( $this->data );
+		academy_disable_iframe_kses();
 
 		if ( is_wp_error( $id ) ) {
 			throw new Exception( ( $this->data['ID'] ?? false ) > 0 ? esc_html__( 'Lesson update failed. An unexpected error occurred.', 'academy' ) : esc_html__( 'Failed to create Lesson.', 'academy' ) );
@@ -228,50 +230,12 @@ class PostLesson extends Base\Lesson {
 	}
 
 	public function update_meta(): void {
-		global $wpdb;
-
-		$table = $wpdb->postmeta;
-
-		$keys = array_keys( $this->meta );
-
-		$placeholders = implode( ',', array_fill( 0, count( $keys ), '%s' ) );
-
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- custom query with no WP API equivalent
-		$existing_keys = $wpdb->get_col( $wpdb->prepare(// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-			"SELECT meta_key FROM $table WHERE post_id = %d AND meta_key IN ($placeholders)", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$this->id, ...$keys// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-		) );
-		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
-
 		foreach ( $this->meta as $key => $value ) {
 			if ( is_array( $value ) || is_object( $value ) ) {
 				$value = wp_json_encode( $value );
 			}
-			if ( in_array( $key, $existing_keys, true ) ) {
-				// Update
-				// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- custom query with no WP API equivalent; meta/tax lookup the feature depends on; no cheaper equivalent
-				$wpdb->update(
-					$table,
-					[ 'meta_value' => $value ],
-					[
-						'post_id' => $this->id,
-						'meta_key' => $key
-					]
-				);
-				// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
-			} else {
-				// Insert
-				// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- custom query with no WP API equivalent; meta/tax lookup the feature depends on; no cheaper equivalent
-				$wpdb->insert(
-					$table,
-					[
-						'post_id'    => $this->id,
-						'meta_key'   => $key,
-						'meta_value' => $value
-					]
-				);
-				// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
-			}//end if
-		}//end foreach
+			// update_post_meta() adds the key when it is missing and keeps the meta cache in sync.
+			update_post_meta( $this->id, $key, wp_slash( $value ) );
+		}
 	}
 }

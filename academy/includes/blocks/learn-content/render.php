@@ -52,7 +52,7 @@ $academy_wrapper = get_block_wrapper_attributes(
 	]
 );
 ?>
-<main <?php echo $academy_wrapper; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+<main <?php echo wp_kses_data( $academy_wrapper ); ?>>
 	<div class="academy-learn-content__inner">
 		<?php if ( $academy_settings['contentHeader'] && $academy_current ) : ?>
 			<header class="academy-learn-content__header">
@@ -106,10 +106,11 @@ $academy_wrapper = get_block_wrapper_attributes(
 				// The topic itself, drawn by its own type: lesson, quiz, assignment…
 				do_action( 'academy/templates/curriculum/' . $academy_learn['type'] . '_content', $academy_learn['courseId'], $academy_learn['topicId'] );
 				?>
+				<?php \Academy\Helper::get_template( 'curriculums/partials/notes-context.php', [ 'course_id' => $academy_learn['courseId'], 'type' => $academy_learn['type'], 'id' => $academy_learn['topicId'] ] ); ?>
 				<?php if ( 'lesson' === $academy_learn['type'] && is_user_logged_in() && \Academy\Helper::get_settings( 'is_enabled_academy_lessons_comment', false ) ) : ?>
 					<section class="academy-learn-comments" aria-label="<?php esc_attr_e( 'Lesson discussion', 'academy' ); ?>">
 						<h2 class="academy-learn-comments__title"><?php esc_html_e( 'Discussion', 'academy' ); ?></h2>
-						<?php echo do_shortcode( '[academy_course_lesson_comments]' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+						<?php echo \Academy\Helper::kses_rendered( do_shortcode( '[academy_course_lesson_comments]' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered(). ?>
 					</section>
 				<?php endif; ?>
 			<?php endif; ?>

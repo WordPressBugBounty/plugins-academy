@@ -13,6 +13,8 @@ class WpSuperCache extends CachePluginAbstract {
 	protected $plugin = 'wp-super-cache/wp-cache.php';
 
 	public function do_not_cache() {
-		Helper::maybe_define_constant( 'DONOTCACHEPAGE', 1 );
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', 1 ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- standard constant read by page-cache plugins.
+		}
 	}
 }

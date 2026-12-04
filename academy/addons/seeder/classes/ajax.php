@@ -26,6 +26,11 @@ class Ajax extends AbstractAjaxHandler {
 			],
 			'seeder_run'   => [
 				'capability' => 'manage_options',
+				'payload'    => [
+					'only'   => 'array',
+					'counts' => 'json_string',
+					'force'  => 'boolean',
+				],
 				'callback'   => [ $this, 'run' ],
 			],
 			'seeder_reset' => [
@@ -50,7 +55,7 @@ class Ajax extends AbstractAjaxHandler {
 	 * @return void
 	 */
 	public function run( $payload ) {
-		$force = ! empty( $payload['force'] ) && 'false' !== $payload['force'];
+		$force = isset( $payload['force'] ) && filter_var( $payload['force'], FILTER_VALIDATE_BOOLEAN );
 		if ( 'production' === wp_get_environment_type() && ! $force ) {
 			wp_send_json_error( __( 'Seeding is disabled on production. Tick the override to proceed.', 'academy' ) );
 		}

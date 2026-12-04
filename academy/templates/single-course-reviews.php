@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 /*
  * If the current post is protected by a password and
  * the visitor has not yet entered the password,
@@ -9,10 +10,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 global $current_user, $post;
 
-$is_enabled_course_review = (bool) \Academy\Helper::get_settings( 'is_enabled_course_review', true );
-$is_disable_single_course_review = get_post_meta( $post->ID, 'academy_is_disabled_course_review', true );
+$academy_is_enabled_course_review = (bool) \Academy\Helper::get_settings( 'is_enabled_course_review', true );
+$academy_is_disable_single_course_review = get_post_meta( $post->ID, 'academy_is_disabled_course_review', true );
 
-if ( ! $is_enabled_course_review || $is_disable_single_course_review ) {
+if ( ! $academy_is_enabled_course_review || $academy_is_disable_single_course_review ) {
 	return;
 }
 $academy_comments_count = get_comments_number();
@@ -21,30 +22,30 @@ $academy_comments_count = get_comments_number();
 <div id="comments" class="academy-single-course__content-item academy-single-course__content-item--reviews">
 	<?php
 		// Get the comments for the logged in user.
-		$usercomment = get_comments(array(
+		$academy_usercomment = get_comments(array(
 			'user_id' => $current_user->ID,
 			'post_id' => $post->ID,
 		));
 
-		if ( ! $usercomment && Academy\Helper::is_enrolled( $post->ID, $current_user->ID ) ) {
+		if ( ! $academy_usercomment && Academy\Helper::is_enrolled( $post->ID, $current_user->ID ) ) {
 			\Academy\Helper::get_template( 'single-course/review-form.php' );
 		}
 
 		if ( have_comments() ) {
 			$paged = get_query_var( 'cpage' ) ? get_query_var( 'cpage' ) : 1; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-			$comments_per_page = 5;
+			$academy_comments_per_page = 5;
 
 			// Fetch approved comments for the current post.
-			$args = array(
+			$academy_args = array(
 				'post_id' => get_the_ID(),
 				'status'  => 'approve',
 				'type'    => 'academy_courses',
-				'number'  => $comments_per_page,
+				'number'  => $academy_comments_per_page,
 				'paged'   => $paged,
 			);
 
-			$comment_query = new WP_Comment_Query();
-			$comments = $comment_query->query( $args ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			$academy_comment_query = new WP_Comment_Query();
+			$comments = $academy_comment_query->query( $academy_args ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		}
 		if ( ! empty( $comments ) ) :
 			?>
@@ -58,18 +59,18 @@ $academy_comments_count = get_comments_number();
 
 			<?php
 			// Calculate total pages for pagination.
-			$total_comments = get_comments( array(
+			$academy_total_comments = get_comments( array(
 				'post_id' => get_the_ID(),
 				'status'  => 'approve',
 				'count'   => true,
 			));
 
-			$max_pages = ceil( (int) $total_comments / $comments_per_page );
+			$academy_max_pages = ceil( (int) $academy_total_comments / $academy_comments_per_page );
 
 			// Display pagination if multiple pages exist.
 			the_comments_pagination(
 				array(
-					'total'     => $max_pages,
+					'total'     => $academy_max_pages,
 					'current'   => $paged,
 					'mid_size'  => 1,
 					'prev_text' => sprintf(

@@ -40,8 +40,13 @@ class Course implements Interfaces\Insertable {
 	public function __construct( array $data, int $course_id, int $thumbnail_id ) {
 
 		$this->is_edit = $course_id > 0;
-		if ( $this->is_edit && ! get_post( $course_id ) ) {
+		// Only an existing course the user manages can be replaced: a course ID
+		// must never turn another post type into a course.
+		if ( $this->is_edit && 'academy_courses' !== get_post_type( $course_id ) ) {
 			throw new Exception( esc_html__( 'Course not found.', 'academy' ) );
+		}
+		if ( $this->is_edit && ! \Academy\Helper::current_user_can_manage_course( $course_id ) ) {
+			throw new Exception( esc_html__( 'You are not allowed to update this course.', 'academy' ) );
 		}
 
 		if ( $thumbnail_id > 0 && ! wp_attachment_is_image( $thumbnail_id ) ) {

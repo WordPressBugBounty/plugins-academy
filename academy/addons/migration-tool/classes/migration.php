@@ -51,9 +51,12 @@ class Migration {
 			$is_enrolled = \Academy\Helper::is_enrolled( $course_id, $enrollment->user_id );
 			$time = strtotime( $enrollment->order_post_date );
 			if ( ! $is_enrolled ) {
-				$post_title = __( 'Course Enrolled', 'academy' ) . ' ' .
-				gmdate( get_option( 'date_format' ), $time ) . ' @ ' .
-				gmdate( get_option( 'time_format' ), $time );
+				$post_title = sprintf(
+					/* translators: 1: enrollment date, 2: enrollment time */
+					__( 'Course Enrolled %1$s @ %2$s', 'academy' ),
+					gmdate( get_option( 'date_format' ), $time ),
+					gmdate( get_option( 'time_format' ), $time )
+				);
 				$enroll_data = array(
 					'post_title' => $post_title,
 					'post_type' => 'academy_enrolled',

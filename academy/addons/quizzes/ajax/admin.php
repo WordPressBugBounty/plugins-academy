@@ -17,22 +17,45 @@ class Admin extends AbstractAjaxHandler {
 		$this->actions = array(
 			'update_quiz_attempt_instructor_feedback' => array(
 				'callback' => array( $this, 'update_quiz_attempt_instructor_feedback' ),
+				'payload'  => array(
+					'attempt_id' => 'integer',
+					'instructor_feedback' => 'string',
+				),
 				'capability' => 'manage_academy_instructor',
 			),
 			'quiz_answer_manual_review' => array(
 				'callback' => array( $this, 'quiz_answer_manual_review' ),
+				'payload'  => array(
+					'answer_id' => 'integer',
+					'attempt_id' => 'integer',
+					'question_id' => 'integer',
+					'quiz_id' => 'integer',
+					'mark_as' => 'string',
+				),
 				'capability' => 'manage_academy_instructor',
 			),
 			'get_student_quiz_courses' => array(
 				'callback' => array( $this, 'get_student_quiz_courses' ),
+				'payload'  => array(
+					'student_id' => 'integer',
+				),
 				'capability' => 'manage_academy_instructor',
 			),
 			'get_student_attempted_quizzes' => array(
 				'callback' => array( $this, 'get_student_attempted_quizzes' ),
+				'payload'  => array(
+					'student_id' => 'integer',
+					'course_id' => 'integer',
+				),
 				'capability' => 'manage_academy_instructor',
 			),
 			'get_student_quiz_attempts' => array(
 				'callback' => array( $this, 'get_student_quiz_attempts' ),
+				'payload'  => array(
+					'student_id' => 'integer',
+					'course_id' => 'integer',
+					'quiz_id' => 'integer',
+				),
 				'capability' => 'manage_academy_instructor',
 			),
 		);
@@ -46,8 +69,10 @@ class Admin extends AbstractAjaxHandler {
 
 		$attempt_id = ( isset( $payload['attempt_id'] ) ? $payload['attempt_id'] : 0 );
 		$instructor_feedback = ( isset( $payload['instructor_feedback'] ) ? $payload['instructor_feedback'] : '' );
-		// get exising attempt
-		$attempt = (array) Query::get_quiz_attempt( $attempt_id );
+		// get exising attempt. A missing attempt comes back as false, which
+		// (array) would turn into a one-item array that is not empty.
+		$existing = Query::get_quiz_attempt( $attempt_id );
+		$attempt  = $existing ? (array) $existing : array();
 		// manage_academy_instructor is site-wide, so also require the attempt's
 		// own course; otherwise any instructor could edit any course's attempts.
 		if ( empty( $attempt ) || ! self::can_manage_course( (int) ( $attempt['course_id'] ?? 0 ) ) ) {

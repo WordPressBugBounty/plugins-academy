@@ -268,20 +268,20 @@ class LegacyMigrator {
 	 *
 	 * @param mixed $raw       Legacy line-height value.
 	 * @param int   $font_size Font size in px.
-	 * @param float $default   Default multiplier for the block type.
+	 * @param float $fallback  Default multiplier for the block type.
 	 */
-	protected static function normalize_line_height( $raw, $font_size, $default ) {
+	protected static function normalize_line_height( $raw, $font_size, $fallback ) {
 		if ( null === $raw || '' === $raw ) {
-			return $default;
+			return $fallback;
 		}
 		$value = (float) $raw;
 		if ( $value <= 0 ) {
-			return $default;
+			return $fallback;
 		}
 		if ( $value <= 3 ) {
 			return $value;
 		}
-		return $font_size > 0 ? round( $value / $font_size, 2 ) : $default;
+		return $font_size > 0 ? round( $value / $font_size, 2 ) : $fallback;
 	}
 
 	/**
@@ -291,7 +291,7 @@ class LegacyMigrator {
 	 * @return int|null
 	 */
 	protected static function natural_width( $url ) {
-		// Stored URLs and site_url()/content_url() can disagree on http vs
+		// Stored URLs and site URLs can disagree on http vs
 		// https depending on when/how the content was saved (the same class
 		// of mismatch documented on `image_source()` in renderer.php) — drop
 		// the scheme from both sides of the prefix match so that doesn't
@@ -303,8 +303,9 @@ class LegacyMigrator {
 
 		$upload = wp_upload_dir();
 		$roots  = array(
-			content_url()       => WP_CONTENT_DIR,
-			$upload['baseurl']  => $upload['basedir'],
+			$upload['baseurl']                    => $upload['basedir'],
+			untrailingslashit( plugins_url() )    => untrailingslashit( dirname( ACADEMY_ROOT_DIR_PATH ) ),
+			untrailingslashit( get_theme_root_uri() ) => untrailingslashit( get_theme_root() ),
 		);
 		$path = null;
 		foreach ( $roots as $url_root => $dir_root ) {

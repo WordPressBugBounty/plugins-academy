@@ -126,6 +126,7 @@ class Export extends ExportBase {
 					'video_duration'            => wp_json_encode( $lesson['meta'] ),
 					'video_source_type'         => isset( $lesson['meta']['video_source']['type'] ) ? $lesson['meta']['video_source']['type'] : '',
 					'video_source_url'          => isset( $lesson['meta']['video_source']['url'] ) ? $lesson['meta']['video_source']['url'] : '',
+					'featured_media_url'        => \Academy\Classes\MediaImporter::get_attachment_url( $lesson['meta']['featured_media'] ?? 0 ),
 				];
 			}
 			return $csv_data;
@@ -140,6 +141,7 @@ class Export extends ExportBase {
 				'video_duration'            => '',
 				'video_source_type'         => '',
 				'video_source_url'          => '',
+				'featured_media_url'        => '',
 			)
 		];
 	}

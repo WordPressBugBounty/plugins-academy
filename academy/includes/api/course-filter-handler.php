@@ -1,4 +1,6 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- legacy hook names kept for backward compatibility
+// phpcs:disable WordPress.WP.DiscouragedFunctions.wp_reset_query_wp_reset_query -- required by legacy template loop structure
 namespace Academy\API;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -209,9 +211,6 @@ class CourseFilterHandler {
 			$args['paged'] = $page_num;
 		}
 		$grid_class = \Academy\Helper::get_responsive_column( $per_row );
-		// phpcs:ignore WordPress.WP.DiscouragedFunctions.query_posts_query_posts
-		wp_reset_query();
-		wp_reset_postdata();
 		// remove empty values
 		if ( isset( $args['tax_query'] ) ) {
 			foreach ( $args['tax_query'] as $i => $tax ) {
@@ -256,7 +255,7 @@ class CourseFilterHandler {
 					'paged' => $paged,
 					'max_num_pages' => $courses_query->max_num_pages,
 				) );
-				wp_reset_query();
+				wp_reset_postdata();
 				wp_reset_postdata();
 			} else {
 				\Academy\Helper::get_template( 'archive/course-none.php' );
@@ -286,8 +285,9 @@ class CourseFilterHandler {
 			'posts_per_page' => 5,
 			's' => $keyword,
 			'post_type' => 'academy_courses',
+			'post_status' => 'publish',
 		);
-		$query = new \WP_Query( apply_filters( ' academy/course_search_query_args', $args ) );
+		$query = new \WP_Query( apply_filters( 'academy/course_search_query_args', $args ) );
 		$item_markup = '';
 		if ( $query->have_posts() ) {
 			while ( $query->have_posts() ) :

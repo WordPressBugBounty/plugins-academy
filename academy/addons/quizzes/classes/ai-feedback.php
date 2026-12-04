@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable PluginCheck.CodeAnalysis.AIProvider.DirectIntegration -- opt-in AI integration; keys/providers are user-configured, not bundled
 namespace AcademyQuizzes\Classes;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -23,6 +24,10 @@ class AiFeedback {
 	 * Whether any usable AI provider is available right now.
 	 */
 	public static function is_available(): bool {
+		// Off until an administrator opts in: this sends student answers to an AI provider.
+		if ( ! \Academy\Helper::get_settings( 'quiz_ai_feedback', false ) ) {
+			return false;
+		}
 		return self::is_chatgpt_ready() || self::is_wp_ai_client_ready();
 	}
 
@@ -37,6 +42,10 @@ class AiFeedback {
 	 * @param array $context The answer to explain.
 	 */
 	public static function generate( array $context ): ?string {
+		if ( ! self::is_available() ) {
+			return null;
+		}
+
 		if ( self::is_chatgpt_ready() ) {
 			$feedback = self::generate_via_chatgpt( $context );
 			if ( null !== $feedback ) {
@@ -119,7 +128,7 @@ class AiFeedback {
 
 	private static function generate_via_chatgpt( array $context ): ?string {
 		$api_key = trim( (string) \Academy\Helper::get_settings( 'chatgpt_api_key', '' ) );
-		$model   = \Academy\Helper::get_settings( 'chatgpt_model', 'gpt-3.5-turbo' );
+		$model   = \AcademyChatgpt\Classes\ModelRegistry::text_model( \Academy\Helper::get_settings( 'chatgpt_model', '' ) );
 
 		$response = wp_remote_post(
 			'https://api.openai.com/v1/chat/completions',
@@ -130,18 +139,21 @@ class AiFeedback {
 					'Authorization' => "Bearer {$api_key}",
 				),
 				'body'    => wp_json_encode(
-					array(
-						'model'    => $model,
-						'messages' => array(
-							array(
-								'role'    => 'system',
-								'content' => self::system_instruction(),
-							),
-							array(
-								'role'    => 'user',
-								'content' => self::build_user_prompt( $context ),
+					array_merge(
+						array(
+							'model'    => $model,
+							'messages' => array(
+								array(
+									'role'    => 'system',
+									'content' => self::system_instruction(),
+								),
+								array(
+									'role'    => 'user',
+									'content' => self::build_user_prompt( $context ),
+								),
 							),
 						),
+						\AcademyChatgpt\Classes\ModelRegistry::chat_request_options( $model )
 					)
 				),
 			)

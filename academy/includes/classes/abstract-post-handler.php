@@ -38,9 +38,34 @@ abstract class AbstractPostHandler {
 		}
 
 		if ( is_callable( $details['callback'] ) ) {
-			call_user_func( $details['callback'], wp_unslash( $_POST ) );
+			call_user_func( $details['callback'], $this->get_request_payload( $details ) );
 		} else {
 			wp_die( esc_html__( 'Invalid callback method.', 'academy' ) );
 		}
+	}
+
+	/**
+	 * The data an action's callback receives.
+	 *
+	 * Every Academy action declares the fields it accepts ('payload' => schema,
+	 * or a callable returning one). Only those fields are read from the
+	 * request, and each is typed by Sanitizer::sanitize_payload() before the
+	 * callback runs. An action that declares nothing receives nothing.
+	 *
+	 * @param array $details Action definition.
+	 * @return array
+	 */
+	protected function get_request_payload( $details ) {
+		$schema = isset( $details['payload'] ) ? $details['payload'] : null;
+		if ( is_callable( $schema ) ) {
+			$schema = call_user_func( $schema );
+		}
+		if ( is_array( $schema ) ) {
+			return Sanitizer::sanitize_request_fields( $schema );
+		}
+		// An action that declares no payload receives none: the request is never
+		// handed to a callback wholesale. Every action, including those added by
+		// other plugins, lists the fields it accepts.
+		return array();
 	}
 }

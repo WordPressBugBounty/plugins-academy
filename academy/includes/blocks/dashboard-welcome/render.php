@@ -23,7 +23,7 @@ if ( ! is_user_logged_in() || ! Settings::get()['welcome'] ) {
 
 $academy_wrapper = get_block_wrapper_attributes( [ 'class' => 'academy-dashboard-welcome academy-dash-welcome' ] );
 ?>
-<div <?php echo $academy_wrapper; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+<div <?php echo wp_kses_data( $academy_wrapper ); ?>>
 	<?php if ( ! empty( $attributes['showAvatar'] ) ) : ?>
 		<img class="academy-dash-welcome__avatar" src="<?php echo esc_url( get_avatar_url( get_current_user_id(), [ 'size' => 112 ] ) ); ?>" alt="" width="56" height="56" />
 	<?php endif; ?>

@@ -7,6 +7,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 class UserMessage extends Message {
 	protected string $role = 'user';
+	// Keep the user's line breaks and tags: they carry the structure they asked for.
+	protected array $types = [
+		'prompt' => 'prompt',
+	];
 	protected string $content = '
 		{prompt}
 	';

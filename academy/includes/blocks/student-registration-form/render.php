@@ -10,4 +10,4 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-echo \Academy\Blocks::render_shortcode_block( 'academy_student_registration_form', [], $block ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the shortcode template and core.
+echo \Academy\Helper::kses_rendered( \Academy\Blocks::render_shortcode_block( 'academy_student_registration_form', [], $block ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered().

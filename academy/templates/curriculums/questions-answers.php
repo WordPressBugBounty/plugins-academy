@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -17,28 +18,28 @@ if ( ! is_user_logged_in() ) {
 		if ( empty( $qas ) ) {
 			\Academy\Helper::get_template( 'curriculums/question-answer/no-question-message.php' );
 		}
-		$child_comments = [];
-		foreach ( $qas as $qa ) {
-			if ( $qa->comment_parent ) {
-				$child_comments[ $qa->comment_parent ][] = $qa;
+		$academy_child_comments = [];
+		foreach ( $qas as $academy_qa ) {
+			if ( $academy_qa->comment_parent ) {
+				$academy_child_comments[ $academy_qa->comment_parent ][] = $academy_qa;
 				continue;
 			}
 			?>
 			<div class="academy-qa">
 				<?php
-				\Academy\Helper::get_template( 'curriculums/question-answer/questions.php', array( 'qa' => $qa ) );
-				if ( array_key_exists( $qa->comment_ID, $child_comments ) ) {
+				\Academy\Helper::get_template( 'curriculums/question-answer/questions.php', array( 'qa' => $academy_qa ) );
+				if ( array_key_exists( $academy_qa->comment_ID, $academy_child_comments ) ) {
 					?>
 					<div class="academy-qa__answer">
 						<?php
-						foreach ( array_reverse( $child_comments[ $qa->comment_ID ] ) as $child_comment ) {
-							\Academy\Helper::get_template( 'curriculums/question-answer/answers.php', array( 'comment' => $child_comment ) );
+						foreach ( array_reverse( $academy_child_comments[ $academy_qa->comment_ID ] ) as $academy_child_comment ) {
+							\Academy\Helper::get_template( 'curriculums/question-answer/answers.php', array( 'comment' => $academy_child_comment ) );
 						}
 						?>
 					</div>
 					<?php
 				}
-				\Academy\Helper::get_template( 'curriculums/question-answer/answer-form.php', array( 'qa' => $qa ) );
+				\Academy\Helper::get_template( 'curriculums/question-answer/answer-form.php', array( 'qa' => $academy_qa ) );
 				?>
 			</div>
 			<?php

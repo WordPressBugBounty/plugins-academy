@@ -10,5 +10,5 @@ if ( ! is_user_logged_in() ) {
 }
 
 echo '<div class="academy-lessons-content__quizpress-quiz">';
-echo do_shortcode( '[quizpress_quiz quiz_id="' . absint( $quiz_id ) . '"]' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+echo \Academy\Helper::kses_rendered( do_shortcode( '[quizpress_quiz quiz_id="' . absint( $quiz_id ) . '"]' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered().
 echo '</div>';

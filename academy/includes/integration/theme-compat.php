@@ -109,7 +109,7 @@ class ThemeCompat {
 			if ( $style->ver ) {
 				$url = add_query_arg( 'ver', $style->ver, $url );
 			}
-			$imports[] = sprintf( '@import url("%s") layer(%s);', esc_url_raw( $url ), self::LAYER_THEME );
+			$imports[] = sprintf( '@import url("%s") layer(%s);', esc_url( $url ), self::LAYER_THEME );
 
 			// Inline-only handle: WP prints just the inline <style> for it.
 			$style->src = false;

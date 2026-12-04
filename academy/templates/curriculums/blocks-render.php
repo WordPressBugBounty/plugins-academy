@@ -10,5 +10,4 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- rendered blocks.
-echo do_blocks( \Academy\LearnPage::template() );
+echo \Academy\Helper::kses_rendered( do_blocks( \Academy\LearnPage::template() ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered().

@@ -21,6 +21,7 @@ class CourseFilters {
 	 */
 	const PARAMS = [
 		'category' => 'academy_category',
+		'tag'      => 'academy_tag',
 		'level'    => 'academy_level',
 		'type'     => 'academy_type',
 		'search'   => 'academy_search',
@@ -30,17 +31,19 @@ class CourseFilters {
 	/**
 	 * Current filter values from the request.
 	 *
-	 * @return array{category: string[], level: string[], type: string[], search: string, sort: string}
+	 * @return array{category: string[], tag: string[], level: string[], type: string[], search: string, sort: string}
 	 */
 	public static function current() {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only public filters.
 		$list = function ( $param, $sanitize ) {
 			$raw = isset( $_GET[ $param ] ) ? wp_unslash( $_GET[ $param ] ) : []; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized below.
-			return array_values( array_filter( array_map( $sanitize, (array) $raw ) ) );
+			// Nested arrays (?academy_category[a][]=x) are dropped: the sanitizers only take strings.
+			return array_values( array_filter( array_map( $sanitize, array_filter( (array) $raw, 'is_scalar' ) ) ) );
 		};
 
 		$values = [
 			'category' => $list( self::PARAMS['category'], 'sanitize_title' ),
+			'tag'      => $list( self::PARAMS['tag'], 'sanitize_title' ),
 			'level'    => array_values( array_intersect( $list( self::PARAMS['level'], 'sanitize_key' ), array_keys( self::levels() ) ) ),
 			'type'     => array_values( array_intersect( $list( self::PARAMS['type'], 'sanitize_key' ), array_keys( self::types() ) ) ),
 			'search'   => isset( $_GET[ self::PARAMS['search'] ] ) ? sanitize_text_field( wp_unslash( $_GET[ self::PARAMS['search'] ] ) ) : '',
@@ -62,7 +65,7 @@ class CourseFilters {
 	 * @return bool
 	 */
 	public static function has_filters( array $values ) {
-		return $values['category'] || $values['level'] || $values['type'] || '' !== $values['search'];
+		return $values['category'] || $values['tag'] || $values['level'] || $values['type'] || '' !== $values['search'];
 	}
 
 	/**
@@ -115,6 +118,54 @@ class CourseFilters {
 	}
 
 	/**
+	 * Whether the current page is a course archive, category or tag page.
+	 *
+	 * @return bool
+	 */
+	public static function is_archive() {
+		return is_post_type_archive( 'academy_courses' ) || is_tax( [ 'academy_courses_category', 'academy_courses_tag' ] );
+	}
+
+	/**
+	 * Whether categories are shown as a compact dropdown instead of a checkbox
+	 * list (Settings → Course → Category Filter Dropdown). Like the other
+	 * archive settings it only applies on the archive pages.
+	 *
+	 * @return bool
+	 */
+	public static function is_category_dropdown() {
+		return self::is_archive() && (bool) Helper::get_settings( 'course_archive_category_filter_dropdown', false );
+	}
+
+	/**
+	 * Whether a filter is switched on in Settings → Course → Course archive
+	 * filters. That setting is about the course archive, so it only applies on
+	 * the archive and category pages; a Course Filters block placed on any other
+	 * page keeps following its own block settings.
+	 *
+	 * @param string $key One of search, category, tags, levels, type.
+	 * @return bool
+	 */
+	public static function is_enabled_in_archive_settings( $key ) {
+		if ( ! self::is_archive() ) {
+			return true;
+		}
+
+		// Saved as a list of single-key items, e.g. [ { search: "1" }, { levels: "" } ].
+		$filters = array_reduce(
+			(array) Helper::get_settings( 'course_archive_filters', [] ),
+			function ( $carry, $item ) {
+				return array_merge( $carry, (array) $item );
+			},
+			[]
+		);
+		$filters = (array) apply_filters( 'academy/archive/course_filter_widget_args', $filters );
+
+		// A filter missing from the saved list (older settings) stays on.
+		return ! array_key_exists( $key, $filters ) || (bool) $filters[ $key ];
+	}
+
+	/**
 	 * Difficulty levels.
 	 *
 	 * @return array Key => label.
@@ -155,18 +206,28 @@ class CourseFilters {
 	public static function query_args( array $values ) {
 		$args = [];
 
+		$tax = [];
 		if ( $values['category'] ) {
-			$args['tax_query'] = [ // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
-				[
-					'taxonomy'         => 'academy_courses_category',
-					'field'            => 'slug',
-					'terms'            => $values['category'],
-					'include_children' => true,
-				],
+			$tax[] = [
+				'taxonomy'         => 'academy_courses_category',
+				'field'            => 'slug',
+				'terms'            => $values['category'],
+				'include_children' => true,
 			];
 		}
+		if ( $values['tag'] ) {
+			$tax[] = [
+				'taxonomy' => 'academy_courses_tag',
+				'field'    => 'slug',
+				'terms'    => $values['tag'],
+			];
+		}
+		if ( $tax ) {
+			$args['tax_query'] = count( $tax ) > 1 ? array_merge( [ 'relation' => 'AND' ], $tax ) : $tax; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+		}
 
-		$meta = [];
+		$meta       = [];
+		$type_query = [ 'args' => [] ];
 		if ( $values['level'] ) {
 			$meta[] = [
 				'key'     => 'academy_course_difficulty_level',
@@ -175,11 +236,11 @@ class CourseFilters {
 			];
 		}
 		if ( $values['type'] ) {
-			$meta[] = [
-				'key'     => 'academy_course_type',
-				'value'   => $values['type'],
-				'compare' => 'IN',
-			];
+			$type_query = \Academy\Helper::course_type_query( $values['type'] );
+			$meta       = array_merge( $meta, $type_query['meta'] );
+		}
+		if ( ! empty( $type_query['args'] ) ) {
+			$args = \Academy\Helper::merge_course_type_args( $args, $type_query['args'] );
 		}
 		if ( $meta ) {
 			$args['meta_query'] = count( $meta ) > 1 ? array_merge( [ 'relation' => 'AND' ], $meta ) : $meta; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
@@ -270,6 +331,12 @@ class CourseFilters {
 				$query[ $key ] = $args[ $key ];
 			}
 		}
+		// ID lists an integration adds for the course type filter.
+		foreach ( [ 'post__in', 'post__not_in' ] as $key ) {
+			if ( ! empty( $args[ $key ] ) ) {
+				$query[ $key ] = \Academy\Helper::merge_course_type_args( $query, [ $key => $args[ $key ] ] )[ $key ];
+			}
+		}
 
 		return $query;
 	}
@@ -310,6 +377,11 @@ class CourseFilters {
 		}
 		if ( isset( $args['s'] ) ) {
 			$q->set( 's', $args['s'] );
+		}
+		foreach ( [ 'post__in', 'post__not_in' ] as $key ) {
+			if ( ! empty( $args[ $key ] ) ) {
+				$q->set( $key, \Academy\Helper::merge_course_type_args( [ $key => (array) $q->get( $key ) ], [ $key => $args[ $key ] ] )[ $key ] );
+			}
 		}
 		if ( isset( $args['orderby'] ) ) {
 			$q->set( 'orderby', $args['orderby'] );
@@ -420,15 +492,24 @@ class CourseFilters {
 	 */
 	public static function hidden_inputs( array $skip ) {
 		$html = '';
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only.
-		foreach ( $_GET as $key => $value ) {
-			$key = (string) $key;
-			if ( in_array( $key, $skip, true ) || 'paged' === $key || preg_match( '/^query-\d+-page$/', $key ) || is_array( $value ) ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only public filters.
+		foreach ( array_keys( $_GET ) as $raw_key ) {
+			// Sanitized with sanitize_key() and validated: a parameter whose name is
+			// not already a plain key (lower-case letters, digits, "_" and "-") is
+			// not carried over at all.
+			$key = sanitize_key( $raw_key );
+			if ( '' === $key || $key !== $raw_key || in_array( $key, $skip, true ) || 'paged' === $key || preg_match( '/^query-\d+-page$/', $key ) ) {
 				continue;
 			}
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only public filters.
+			if ( ! isset( $_GET[ $key ] ) || ! is_scalar( $_GET[ $key ] ) ) {
+				continue;
+			}
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only public filters.
+			$value = sanitize_text_field( wp_unslash( $_GET[ $key ] ) );
 			$html .= sprintf(
 				'<input type="hidden" name="%1$s" value="%2$s" />',
-				esc_attr( $key ),
+				esc_attr( sanitize_key( $key ) ),
 				esc_attr( sanitize_text_field( wp_unslash( $value ) ) )
 			);
 		}
@@ -442,7 +523,7 @@ class CourseFilters {
 	 * @return string
 	 */
 	public static function clear_url() {
-		$keys = [ self::PARAMS['category'], self::PARAMS['level'], self::PARAMS['type'], self::PARAMS['search'], 'paged' ];
+		$keys = [ self::PARAMS['category'], self::PARAMS['tag'], self::PARAMS['level'], self::PARAMS['type'], self::PARAMS['search'], 'paged' ];
 		$url  = remove_query_arg( $keys );
 
 		return (string) preg_replace( '#/page/\d+/?(\?|$)#', '/$1', $url );

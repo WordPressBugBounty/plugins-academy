@@ -36,9 +36,9 @@ add_action( 'academy/templates/single_course_enroll_content', 'academy_single_co
 add_action( 'academy/templates/single_course_enroll_content_after', 'academy_course_enroll_wishlist_and_share', 10 );
 
 // handle course password form
-add_filter( 'template_include', 'handle_academy_course_password_form' );
+add_filter( 'template_include', 'academy_handle_course_password_form' );
 add_filter( 'post_password_required', 'academy_bypass_password_for_enrolled', 10, 2 );
-add_action( 'login_form_postpass', 'handle_academy_course_password_submit' );
+add_action( 'login_form_postpass', 'academy_handle_course_password_submit' );
 
 /**
  * Archive Course Page
@@ -152,8 +152,19 @@ add_action( 'academy_frontend_dashboard_withdraw_endpoint', 'academy_frontend_da
 add_action( 'academy_frontend_dashboard_withdraw-echeck_endpoint', 'academy_frontend_dashboard_withdraw_echeck_page' );
 add_action( 'academy_frontend_dashboard_withdraw-bank_endpoint', 'academy_frontend_dashboard_withdraw_bank_page' );
 
-// add iframe support in cpt: academy_lessons
-add_filter( 'wp_kses_allowed_html', 'academy_allow_iframe_in_cpt_content', 10, 2 );
+// Iframes are allowed in post content only while Academy saves its own post types
+// (REST saves of courses, lessons and announcements, and PostLesson inserts).
+// Never site-wide: that would let any Author embed arbitrary iframes in any post.
+foreach ( array( 'academy_courses', 'academy_lessons', 'academy_announcement' ) as $academy_iframe_post_type ) {
+	add_filter( "rest_pre_insert_{$academy_iframe_post_type}", 'academy_enable_iframe_kses', 1 );
+	add_filter( "rest_pre_insert_{$academy_iframe_post_type}", 'academy_limit_iframes_in_prepared_post', 99 );
+	add_action( "rest_after_insert_{$academy_iframe_post_type}", 'academy_disable_iframe_kses', 99 );
+}
+unset( $academy_iframe_post_type );
+// No Academy post type stores scripts, whoever saves it.
+add_filter( 'wp_insert_post_data', 'academy_remove_scripts_from_post_data', 99 );
+// Content shown for Academy post types may only embed allowed video hosts.
+add_filter( 'the_content', 'academy_limit_iframes_in_rendered_content', 99 );
 // third party plugin scripts allow
 add_filter( 'academy/allowed_third_party_plugins_assets', 'academy_allowed_third_party_assets', 10, 1 );
 // add custom reset link

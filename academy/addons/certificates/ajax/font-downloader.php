@@ -225,6 +225,10 @@ class FontDownloader extends AbstractAjaxHandler {
 			}
 		}
 
+		// The archive holds fonts only: remove anything that could run on the
+		// server or in a browser, whatever the archive contained.
+		self::remove_non_font_files( $fonts_dir );
+
 		$sse->emit_event( [
 			'type'    => 'message',
 			'message' => esc_html__( 'Unzip complete!', 'academy' ),
@@ -240,11 +244,32 @@ class FontDownloader extends AbstractAjaxHandler {
 		}
 	}
 
+	/**
+	 * Delete every executable or script file under the fonts folder.
+	 *
+	 * @param string $dir Folder the font archive was extracted into.
+	 * @return void
+	 */
+	private static function remove_non_font_files( $dir ) {
+		$blocked = array( 'php', 'php3', 'php4', 'php5', 'php7', 'php8', 'phtml', 'pht', 'phar', 'phps', 'js', 'mjs', 'html', 'htm', 'xhtml', 'svg', 'swf', 'sh', 'cgi', 'pl', 'py', 'exe', 'htaccess' );
+		if ( ! is_dir( $dir ) ) {
+			return;
+		}
+		$files = new \RecursiveIteratorIterator( new \RecursiveDirectoryIterator( $dir, \FilesystemIterator::SKIP_DOTS ), \RecursiveIteratorIterator::LEAVES_ONLY );
+		foreach ( $files as $file ) {
+			$name = strtolower( $file->getFilename() );
+			$ext  = strtolower( pathinfo( $name, PATHINFO_EXTENSION ) );
+			if ( $file->isFile() && ( in_array( $ext, $blocked, true ) || in_array( ltrim( $name, '.' ), $blocked, true ) ) ) {
+				wp_delete_file( $file->getPathname() );
+			}
+		}
+	}
+
 	public static function percentage_callback( $args ) {
 		// Hooks the WP HTTP API's own cURL handle to stream download progress; there is no WP API for this.
 		// phpcs:disable WordPress.WP.AlternativeFunctions.curl_curl_setopt
 		curl_setopt( $args, CURLOPT_NOPROGRESS, false );
-		curl_setopt( $args, CURLOPT_PROGRESSFUNCTION, function ( $resource, $download_size, $downloaded ) {
+		curl_setopt( $args, CURLOPT_PROGRESSFUNCTION, function ( $curl_handle, $download_size, $downloaded ) {
 			if ( $download_size > 0 ) {
 				$percent = round( ( $downloaded / $download_size ) * 100 );
 				self::$sse->emit_event( [

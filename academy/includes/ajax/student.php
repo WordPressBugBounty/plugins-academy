@@ -13,20 +13,40 @@ class Student extends AbstractAjaxHandler {
 		$this->actions = array(
 			'get_enrolled_students' => array(
 				'callback' => array( $this, 'get_enrolled_students' ),
-				'allow_visitor_action' => true
+				'capability' => 'manage_academy_instructor'
 			),
 			'get_all_students' => array(
-				'callback' => array( $this, 'get_all_students' )
+				'callback' => array( $this, 'get_all_students' ),
+				'payload'  => array(
+					'page' => 'integer',
+					'per_page' => 'integer',
+					'search' => 'string',
+					'course_id' => 'integer',
+				),
 			),
 			'remove_student' => array(
-				'callback' => array( $this, 'remove_student' )
+				'callback' => array( $this, 'remove_student' ),
+				'payload'  => array(
+					'student_id' => 'integer',
+				),
 			),
 			'frontend/get_students' => array(
 				'callback' => array( $this, 'get_students' ),
+				'payload'  => array(
+					'page' => 'integer',
+					'per_page' => 'integer',
+					'search' => 'string',
+				),
 				'capability' => 'manage_academy_instructor'
 			),
 			'update_enrollment_status' => array(
 				'callback' => array( $this, 'update_enrollment_status' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+					'enrolled_id' => 'integer',
+					'student_id' => 'integer',
+					'status' => 'string',
+				),
 				'capability' => 'manage_academy_instructor',
 			)
 		);
@@ -112,9 +132,8 @@ class Student extends AbstractAjaxHandler {
 			$results = array_filter( $student_data, function ( $student ) use ( $search ) {
 				return stripos( $student->display_name, $search ) !== false;
 			});
-			foreach ( $results as $result ) {
-				$data[] = $result;
-			}
+			// Always an array: a search that matches nobody must return an empty list.
+			$data = array_values( $results );
 			wp_send_json_success( array_slice( $data, $offset, $per_page ) );
 		}
 		wp_send_json_success( array_slice( $student_data, $offset, $per_page ) );
@@ -135,6 +154,11 @@ class Student extends AbstractAjaxHandler {
 		$updated_status = 'approved' === $status ? 'completed' : $status;
 		if ( ! $course_id || ! $student_id || ! $enrolled_id ) {
 			wp_send_json_error( __( 'Course ID, Enrolled ID and Student ID is Required', 'academy' ) );
+		}
+
+		// Only a real enrollment status: it becomes the status of the enrollment post.
+		if ( ! in_array( $updated_status, \Academy\Helper::enrollment_statuses(), true ) ) {
+			wp_send_json_error( __( 'Invalid enrollment status.', 'academy' ) );
 		}
 
 		// The 'manage_academy_instructor' capability alone doesn't scope this to

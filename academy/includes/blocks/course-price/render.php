@@ -17,4 +17,4 @@ if ( ! $academy_course ) {
 
 $academy_class = ! empty( $attributes['textAlign'] ) ? 'has-text-align-' . sanitize_key( $attributes['textAlign'] ) : '';
 ?>
-<div <?php echo get_block_wrapper_attributes( [ 'class' => $academy_class ] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by core. ?>><?php echo $academy_course['price']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- sanitized with wp_kses_post() in CourseData. ?></div>
+<div <?php echo wp_kses_data( get_block_wrapper_attributes( [ 'class' => $academy_class ] ) ); ?>><?php echo wp_kses_post( $academy_course['price'] ); ?></div>

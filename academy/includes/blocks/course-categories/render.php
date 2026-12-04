@@ -55,7 +55,7 @@ $academy_wrapper = get_block_wrapper_attributes(
 	]
 );
 ?>
-<ul <?php echo $academy_wrapper; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by core. ?>>
+<ul <?php echo wp_kses_data( $academy_wrapper ); ?>>
 	<?php
 	foreach ( $academy_terms as $academy_index => $academy_term ) :
 		$academy_image_id  = (int) get_term_meta( $academy_term->term_id, 'academy_category_image', true );

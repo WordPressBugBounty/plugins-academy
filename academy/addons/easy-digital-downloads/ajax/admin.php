@@ -18,6 +18,9 @@ class Admin extends AbstractAjaxHandler {
 		$this->actions = array(
 			'get_download' => array(
 				'callback' => array( $this, 'edd_get_download' ),
+				'payload'  => array(
+					'productId' => 'integer',
+				),
 				'capability' => 'manage_academy_instructor',
 			),
 			'fetch_downloads' => array(
@@ -42,7 +45,7 @@ class Admin extends AbstractAjaxHandler {
 			wp_send_json_success( $response );
 		}
 		wp_send_json_error( [
-			'message' => 'Download not found'
+			'message' => __( 'Download not found', 'academy' ),
 		] );
 	}
 

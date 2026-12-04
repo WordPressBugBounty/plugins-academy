@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- legacy hook names kept for backward compatibility
 namespace Academy\Classes;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -21,8 +22,10 @@ class ScriptsBase {
 			'academy_nonce'         => wp_create_nonce( 'academy_nonce' ),
 			'rest_url'              => esc_url_raw( rest_url() ),
 			'namespace'             => ACADEMY_PLUGIN_SLUG . '/v1/',
+			// Default for a new quiz's Focus Mode switch (on for new installs).
+			'quiz_focus_mode_default' => (bool) get_option( 'academy_quiz_focus_mode_default', 0 ),
 			'plugin_root_url'       => ACADEMY_PLUGIN_ROOT_URI,
-			'plugin_root_path'      => ACADEMY_ROOT_DIR_PATH,
+			'plugin_root_path'      => is_admin() ? ACADEMY_ROOT_DIR_PATH : '', // never print server paths on front-end pages.
 			'ajaxurl'               => esc_url( admin_url( 'admin-ajax.php' ) ),
 			'admin_url'             => admin_url(),
 			'site_url'              => site_url(),
@@ -52,6 +55,7 @@ class ScriptsBase {
 				'quizpress_is_active'        => Helper::is_plugin_active( 'quizpress/quizpress.php' ),
 				'academy_digital_campus_is_active' => Helper::is_plugin_active( 'academy-digital-campus/academy-digital-campus.php' ),
 				'trueplayer_is_active'  => Helper::is_plugin_active( 'trueplayer/trueplayer.php' ),
+				'gembooking_is_active' => Helper::is_plugin_active( 'gembooking/gembooking.php' ),
 				'ecm_is_active'         => ( Helper::is_active_ecm() ),
 				'buddypress_is_active'  => Helper::is_plugin_active( 'buddypress/bp-loader.php' ),
 				'buddyboss_is_active'   => Helper::is_plugin_active( 'buddyboss-platform/bp-loader.php' ) || Helper::is_plugin_active( 'buddyboss-platform-release/bp-loader.php' ),
@@ -206,6 +210,8 @@ class ScriptsBase {
 			'gemsecurity_social_login_active' => Helper::is_gemsecurity_social_login_active(),
 			// "Extensions & Integrations" catalog for the Add-ons screen.
 			'integrations'          => \Academy\Admin\Integrations::get_teaser_data(),
+			// Per-user Screen Options (columns + items per page) for list screens.
+			'screen_options'        => \Academy\Ajax\ScreenOptions::get_all(),
 		);
 		return apply_filters(
 			'academy/assets/backend_scripts_data',
@@ -346,12 +352,44 @@ class ScriptsBase {
 				has_shortcode( $post->post_content, 'academy_login_form' ) ||
 				has_shortcode( $post->post_content, 'academy_course_search' ) ||
 				has_shortcode( $post->post_content, 'academy_enroll_form' ) ||
-				has_shortcode( $post->post_content, 'academy_password_reset_form' )
+				has_shortcode( $post->post_content, 'academy_password_reset_form' ) ||
+				$this->has_single_course_shortcode( $post->post_content )
 			)
 		) {
 			$flag = true;
 		}//end if
 		return apply_filters( 'academy/is_common_pages', $flag );
+	}
+
+	/**
+	 * Whether the content uses a shortcode that prints a part of a single course
+	 * page. Those are meant for any page (the course comes from a course_id
+	 * attribute), so they need the course page's styles and scripts there too.
+	 *
+	 * @param string $content Post content.
+	 * @return bool
+	 */
+	protected function has_single_course_shortcode( $content ) {
+		$shortcodes = array(
+			'academy_single_course_description',
+			'academy_single_course_addition_info',
+			'academy_single_course_curriculums',
+			'academy_single_course_review_rating',
+			'academy_single_course_review_form',
+			'academy_single_course_attachment_files',
+			'academy_course_reviews',
+			'academy_course_featured_image',
+			'academy_course_instructors',
+			'academy_course_enroll_widget',
+			'academy_course_enroll_widget_content',
+			'academy_tabs',
+		);
+		foreach ( $shortcodes as $shortcode ) {
+			if ( has_shortcode( $content, $shortcode ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	public function is_frontend_dashboard_page() {
@@ -398,7 +436,7 @@ class ScriptsBase {
 		}
 
 		$image_size_names = apply_filters(
-			'image_size_names_choose',
+			'image_size_names_choose', // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core hook.
 			array(
 				'thumbnail' => __( 'Thumbnail', 'academy' ),
 				'medium'    => __( 'Medium', 'academy' ),
@@ -418,8 +456,8 @@ class ScriptsBase {
 		/**
 		 * @psalm-suppress TooManyArguments
 		 */
-		$body_placeholder = apply_filters( 'write_your_story', __( 'Start writing or type / to choose a block', 'academy' ), $post );
-		$allowed_block_types = apply_filters( 'allowed_block_types', true, $post );
+		$body_placeholder = apply_filters( 'write_your_story', __( 'Start writing or type / to choose a block', 'academy' ), $post ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core hook.
+		$allowed_block_types = apply_filters( 'allowed_block_types', true, $post ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core hook.
 
 		return array(
 			'editor'               => array(

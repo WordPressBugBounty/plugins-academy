@@ -20,7 +20,7 @@ class CreateQuizAttemptAnswersTable {
 	 */
 	public static function schema( $prefix, $charset_collate ) {
 		$table_name = self::table_name( $prefix );
-		return "CREATE TABLE IF NOT EXISTS $table_name (
+		return "CREATE TABLE $table_name (
             attempt_answer_id bigint(20) unsigned NOT NULL auto_increment,
 			user_id bigint(20) DEFAULT NULL,
 			quiz_id bigint(20) DEFAULT NULL,
@@ -31,13 +31,14 @@ class CreateQuizAttemptAnswersTable {
             achieved_mark decimal(9,2) DEFAULT NULL,
             minus_mark decimal(9,2) DEFAULT NULL,
             is_correct tinyint(1) DEFAULT NULL,
-            ai_feedback longtext DEFAULT NULL,
+            ai_feedback longtext,
 			PRIMARY KEY  (attempt_answer_id),
 			UNIQUE KEY attempt_question (attempt_id, question_id)
         ) $charset_collate;";
 	}
 
 	public static function up( $prefix, $charset_collate ) {
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		dbDelta( self::schema( $prefix, $charset_collate ) );
 	}
 }

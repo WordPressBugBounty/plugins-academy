@@ -359,7 +359,11 @@ class Generator {
 	 * @return void
 	 */
 	public function print_tokens() {
-		printf( "<style id='academy-course-design'>%s</style>\n", $this->tokens( Settings::get() ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- values validated in Settings::sanitize().
+		// Settings::sanitize() constrains every token to a value primitive
+		// (hex colors, numeric sizes, enum keywords). wp_strip_all_tags adds a
+		// belt-and-braces guarantee that no stray `</style>` or `<script>`
+		// slips in if a future setting is added without re-reading this call.
+		academy_print_inline_style( 'academy-course-design', wp_strip_all_tags( $this->tokens( Settings::get() ) ) );
 	}
 
 	/**

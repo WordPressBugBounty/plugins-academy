@@ -34,12 +34,12 @@ class Options {
 	 *
 	 * @param string $group   Group option name.
 	 * @param string $key     Key in the group.
-	 * @param mixed  $default Returned when the key isn't set.
+	 * @param mixed  $default_value Returned when the key isn't set.
 	 * @return mixed
 	 */
-	public static function get( $group, $key, $default = null ) {
+	public static function get( $group, $key, $default_value = null ) {
 		$values = self::all( $group );
-		return array_key_exists( $key, $values ) ? $values[ $key ] : $default;
+		return array_key_exists( $key, $values ) ? $values[ $key ] : $default_value;
 	}
 
 	/**

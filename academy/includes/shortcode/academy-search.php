@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- legacy hook names kept for backward compatibility
 namespace Academy\Shortcode;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -18,19 +19,22 @@ class AcademySearch {
 			'posts_per_page' => 5,
 			's' => $keyword,
 			'post_type' => 'academy_courses',
+			// admin-ajax counts as an admin screen, where WP_Query would also
+			// return drafts and pending courses.
+			'post_status' => 'publish',
 		);
-		$query = new \WP_Query( apply_filters( ' academy/course_search_query_args', $args ) );
+		$query = new \WP_Query( apply_filters( 'academy/course_search_query_args', $args ) );
 		$item_markup = '';
 		if ( $query->have_posts() ) {
 			while ( $query->have_posts() ) :
 				$query->the_post();
 
 				$item_markup .= '<li>
-								<a href="' . get_the_permalink() . '">' .
+								<a href="' . esc_url( get_the_permalink() ) . '">' .
 
 									// phpcs:ignore PluginCheck.CodeAnalysis.ImageFunctions.NonEnqueuedImage
 									'<img src="' . esc_url( \Academy\Helper::get_the_course_thumbnail_url( 'academy_thumbnail' ) ) . '">
-									' . get_the_title() . '
+									' . esc_html( get_the_title() ) . '
 								</a>
 							</li>';
 			endwhile;
@@ -53,6 +57,7 @@ class AcademySearch {
 				'placeholder'    => $attributes['placeholder'],
 			), $atts)
 		);
-		return apply_filters( 'academy/templates/shortcode/academy_course_search', ob_get_clean() );
+		$output = ob_get_clean();
+		return apply_filters( 'academy/templates/shortcode/academy_course_search', $output );
 	}
 }

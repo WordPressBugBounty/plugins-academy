@@ -1,8 +1,9 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly
 }
-$error_message = get_transient( 'academy_course_password_error_' . get_current_user_id() );
+$academy_error_message = get_transient( 'academy_course_password_error_' . get_current_user_id() );
 academy_get_header();
 ?>
 
@@ -28,14 +29,14 @@ academy_get_header();
 					<input 
 						type="password" name="post_password" id="password"
 						class="academy-password-form__input" 
-						placeholder="Enter course password"
+						placeholder="<?php esc_attr_e( 'Enter course password', 'academy' ); ?>"
 					/>
 					<span id="password-icon-show" class="toggle-password academy-icon academy-icon--eye"></span>
 					<span id="password-icon-hide" class="toggle-password academy-icon academy-icon--lock"
 						style="display: none;"></span>
 				</div>
 
-				<?php echo ! empty( $error_message ) ? '<span class="academy-password-error">' . esc_html( $error_message ) . '</span>' : ''; ?>
+				<?php echo ! empty( $academy_error_message ) ? '<span class="academy-password-error">' . esc_html( $academy_error_message ) . '</span>' : ''; ?>
 		
 				<button type="submit" class="academy-btn academy-btn--bg-purple academy-btn--password-submit">
 					<?php esc_html_e( 'Unlock', 'academy' ); ?>

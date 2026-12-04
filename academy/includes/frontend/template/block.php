@@ -221,7 +221,7 @@ class Block {
 		return $templates;
 	}
 
-	public function get_templates_fils_from_academylms( $template_type ) {
+	public function get_templates_fils_from_academylms() {
 		$directory      = self::templates_dir();
 		$template_files = $this->get_template_paths( $directory );
 		return $template_files;
@@ -559,6 +559,11 @@ class Block {
 			if ( 'custom' !== $template_file->source ) {
 				$template = $this->build_template_result_from_file( $template_file, $template_type );
 			} else {
+				// Core already lists the active theme's saved templates; adding them
+				// again shows every edited template twice in the Site Editor.
+				if ( in_array( $template_file->id, array_column( $query_result, 'id' ), true ) ) {
+					continue;
+				}
 				$template_file->title       = $this->get_block_template_title( $template_file->slug );
 				$template_file->description = $this->get_block_template_description( $template_file->slug );
 				$query_result[]             = $template_file;

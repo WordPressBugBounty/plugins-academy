@@ -1,10 +1,11 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$time_different = \Academy\Helper::get_time_different_dynamically_for_any_time( $comment->comment_date_gmt );
+$academy_time_different = \Academy\Helper::get_time_different_dynamically_for_any_time( $comment->comment_date_gmt );
 
 ?>
 
@@ -19,7 +20,7 @@ $time_different = \Academy\Helper::get_time_different_dynamically_for_any_time( 
 			</h4>
 			<p class="academy-comment-time">
 				<?php
-				echo esc_html( $time_different );
+				echo esc_html( $academy_time_different );
 				?>
 			</p>
 		</div>

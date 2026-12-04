@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- legacy hook names kept for backward compatibility
 
 namespace Academy\Ajax;
 
@@ -24,22 +25,55 @@ class Miscellaneous extends AbstractAjaxHandler {
 			),
 			'change_post_status'        => array(
 				'callback'   => array( $this, 'change_post_status' ),
+				'payload'  => array(
+					'post_id' => 'integer',
+					'status' => 'string',
+				),
 				'capability' => 'manage_academy_instructor'
 			),
 			'fetch_posts'               => array(
 				'callback'   => array( $this, 'fetch_posts' ),
+				'payload'  => array(
+					'postId' => 'integer',
+					'postType' => 'string',
+					'keyword' => 'string',
+				),
 				'capability' => 'manage_academy_instructor'
 			),
 			'mark_topic_complete'       => array(
 				'callback'   => array( $this, 'mark_topic_complete' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+					'topic_type' => 'string',
+					'topic_id' => 'integer',
+				),
 				'capability' => 'read'
 			),
 			'saved_user_info'           => array(
 				'callback'   => array( $this, 'saved_user_info' ),
+				'payload'  => array(
+					'first_name' => 'string',
+					'last_name' => 'string',
+					'academy_profile_photo' => 'url',
+					'academy_cover_photo' => 'url',
+					'academy_phone_number' => 'string',
+					'academy_profile_designation' => 'string',
+					'academy_profile_bio' => 'string',
+					'academy_website_url' => 'url',
+					'academy_github_url' => 'url',
+					'academy_facebook_url' => 'url',
+					'academy_twitter_url' => 'url',
+					'academy_linkedin_url' => 'url',
+				),
 				'capability' => 'read'
 			),
 			'reset_password'            => array(
 				'callback'   => array( $this, 'reset_password' ),
+				'payload'  => array(
+					'current_password' => 'string',
+					'new_password' => 'string',
+					'confirm_new_password' => 'string',
+				),
 				'capability' => 'read'
 			),
 			'get_user_given_reviews'    => array(
@@ -56,14 +90,27 @@ class Miscellaneous extends AbstractAjaxHandler {
 			),
 			'insert_lesson_comment' => array(
 				'callback'   => array( $this, 'insert_lesson_comment' ),
+				'payload'  => array(
+					'post' => 'integer',
+					'lesson_id' => 'integer',
+					'parent' => 'integer',
+					'content' => 'textarea',
+				),
 				'capability' => 'read'
 			),
 			'get_lesson_comment' => array(
 				'callback'   => array( $this, 'get_lesson_comment' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+					'lesson_id' => 'integer',
+				),
 				'capability' => 'read'
 			),
 			'delete_lesson_comment' => array(
 				'callback'   => array( $this, 'delete_lesson_comment' ),
+				'payload'  => array(
+					'comment_id' => 'integer',
+				),
 				'capability' => 'read'
 			),
 			'hide_zencommunity_ads' => array(
@@ -76,14 +123,27 @@ class Miscellaneous extends AbstractAjaxHandler {
 			),
 			'fetch_courses' => array(
 				'callback' => array( $this, 'fetch_courses' ),
+				'payload'  => array(
+					'keyword' => 'string',
+					'per_page' => 'integer',
+					'include_private' => 'boolean',
+				),
 				'capability' => 'manage_options'
 			),
 			'update_review' => array(
 				'callback' => array( $this, 'update_review' ),
+				'payload'  => array(
+					'comment_id' => 'integer',
+					'content' => 'string',
+					'rating' => 'integer',
+				),
 				'capability' => 'read'
 			),
 			'dismiss_admin_notice' => array(
 				'callback'   => array( $this, 'dismiss_admin_notice' ),
+				'payload'  => array(
+					'notice_key' => 'string',
+				),
 				'capability' => 'manage_academy_instructor'
 			),
 		);
@@ -121,12 +181,31 @@ class Miscellaneous extends AbstractAjaxHandler {
 			wp_send_json_error( esc_html__( 'Post not found.', 'academy' ) );
 		}
 
+		// Whoever the caller is, the status must be one WordPress knows.
+		if ( ! in_array( $status, array_keys( get_post_stati() ), true ) ) {
+			wp_send_json_error( esc_html__( 'Invalid post status.', 'academy' ) );
+		}
+
 		$current_user_id = (int) get_current_user_id();
 		$post_author_id  = (int) $post->post_author;
 
 		// Permission check
 		if ( ! current_user_can( 'manage_options' ) && $post_author_id !== $current_user_id ) {
 			wp_send_json_error( esc_html__( 'You are not allowed to update this post.', 'academy' ) );
+		}
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			// Only Academy content, and only the statuses the UI offers.
+			$allowed_statuses = [ 'publish', 'draft', 'pending', 'private' ];
+			if ( 0 !== strpos( $post->post_type, 'academy_' ) || ! in_array( $status, $allowed_statuses, true ) ) {
+				wp_send_json_error( esc_html__( 'You are not allowed to update this post.', 'academy' ) );
+			}
+			// Going live needs the post type's publish capability, which instructors
+			// only hold when "instructor can publish course" is switched on.
+			$post_type_object = get_post_type_object( $post->post_type );
+			if ( in_array( $status, [ 'publish', 'private' ], true ) && ( ! $post_type_object || ! current_user_can( $post_type_object->cap->publish_posts ) ) ) {
+				wp_send_json_error( esc_html__( 'You are not allowed to publish this post.', 'academy' ) );
+			}
 		}
 
 		$result = wp_update_post(
@@ -267,16 +346,16 @@ class Miscellaneous extends AbstractAjaxHandler {
 		$payload = Sanitizer::sanitize_payload( [
 			'first_name'                  => 'string',
 			'last_name'                   => 'string',
-			'academy_profile_photo'       => 'string',
-			'academy_cover_photo'         => 'string',
+			'academy_profile_photo'       => 'url',
+			'academy_cover_photo'         => 'url',
 			'academy_phone_number'        => 'string',
 			'academy_profile_designation' => 'string',
 			'academy_profile_bio'         => 'string',
-			'academy_website_url'         => 'string',
-			'academy_github_url'          => 'string',
-			'academy_facebook_url'        => 'string',
-			'academy_twitter_url'         => 'string',
-			'academy_linkedin_url'        => 'string',
+			'academy_website_url'         => 'url',
+			'academy_github_url'          => 'url',
+			'academy_facebook_url'        => 'url',
+			'academy_twitter_url'         => 'url',
+			'academy_linkedin_url'        => 'url',
 		], $payload_data );
 
 		$user_info = $payload;
@@ -338,7 +417,7 @@ class Miscellaneous extends AbstractAjaxHandler {
 				// Log-in again.
 				wp_set_auth_cookie( $user->ID );
 				wp_set_current_user( $user->ID );
-				do_action( 'wp_login', $user->user_login, $user );
+				do_action( 'wp_login', $user->user_login, $user ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core hook.
 				wp_send_json_success( esc_html__( 'Successfully, updated your password.', 'academy' ) );
 				wp_die();
 			} else {
@@ -475,7 +554,7 @@ class Miscellaneous extends AbstractAjaxHandler {
 			wp_send_json_success( $comment );
 
 		}//end if
-		wp_die( 'You do not have the permission to do this.' );
+		wp_die( esc_html__( 'You do not have the permission to do this.', 'academy' ) );
 	}
 
 	public function delete_lesson_comment( $payload_data ) {
@@ -500,7 +579,7 @@ class Miscellaneous extends AbstractAjaxHandler {
 			|| ( (int) $comment->user_id === (int) $current_user->ID );
 
 		if ( ! $can_delete ) {
-			wp_die( 'You do not have the permission to do this.' );
+			wp_die( esc_html__( 'You do not have the permission to do this.', 'academy' ) );
 		}
 
 		// Remove replies first, then the comment itself.
@@ -571,7 +650,7 @@ class Miscellaneous extends AbstractAjaxHandler {
 			wp_send_json_success( $comment_data );
 		}//end if
 
-		wp_die( 'You do not have the permission to do this.' );
+		wp_die( esc_html__( 'You do not have the permission to do this.', 'academy' ) );
 	}
 
 	public function hide_zencommunity_ads( $payload_data ) {
@@ -583,7 +662,7 @@ class Miscellaneous extends AbstractAjaxHandler {
 
 		$roles = $wp_roles->roles;
 		$results[] = [
-			'label' => 'All Roles',
+			'label' => __( 'All Roles', 'academy' ),
 			'value' => 'all'
 		];
 		if ( is_array( $roles ) && ! empty( $roles ) ) {

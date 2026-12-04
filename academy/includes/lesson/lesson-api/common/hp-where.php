@@ -19,12 +19,12 @@ class HpWhere extends Where {
 
 	protected function clause_like( string $key, string $value ): void {
 		$this->clauses[] = "({$this->alias}meta_key = %s AND {$this->alias}meta_value  LIKE %s)";
-		$this->values = array_merge( $this->values, [ $key, "%{$value}%" ] );
+		$this->values = array_merge( $this->values, [ $key, '%' . $GLOBALS['wpdb']->esc_like( $value ) . '%' ] );
 	}
 
 	protected function clause_not_like( string $key, string $value ): void {
 		$this->clauses[] = "({$this->alias}meta_key = %s AND {$this->alias}meta_value NOT LIKE %s)";
-		$this->values = array_merge( $this->values, [ $key, "%{$value}%" ] );
+		$this->values = array_merge( $this->values, [ $key, '%' . $GLOBALS['wpdb']->esc_like( $value ) . '%' ] );
 	}
 
 	protected function clause_default( string $key, string $value, string $compare ): void {

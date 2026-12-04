@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -32,8 +33,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 						</div>
 						<div class="academy-table__row-cell">
 						<div class="academy-table-title">
-								<?php foreach ( $order['courses'] as $course ) : ?>
-								<p><a href="<?php echo esc_url( $course['permalink'] ); ?>"><?php echo esc_html( $course['title'] ); ?></a></p>
+								<?php foreach ( $order['courses'] as $academy_course ) : ?>
+								<p><a href="<?php echo esc_url( $academy_course['permalink'] ); ?>"><?php echo esc_html( $academy_course['title'] ); ?></a></p>
 								<?php endforeach; ?>
 							</div>
 						</div>
@@ -55,6 +56,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 							<h3 class="academy-oops__text"><?php echo esc_html__( 'No purchases yet.', 'academy' ); ?></h3>
 						</div>
 				<?php endif; ?>
+			</div>
 		</div>
 	</div>
 </div>

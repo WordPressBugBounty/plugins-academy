@@ -30,7 +30,7 @@ class LinkSync {
 		self::sync( $course_id, is_array( $meta_value ) ? $meta_value : array() );
 	}
 
-	public function maybe_sync_on_delete( $meta_ids, $course_id, $meta_key, $meta_value ) {
+	public function maybe_sync_on_delete( $meta_ids, $course_id, $meta_key ) {
 		if ( self::META_KEY !== $meta_key ) {
 			return;
 		}

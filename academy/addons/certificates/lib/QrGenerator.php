@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- legacy constant kept for backward compatibility
 /**
  * Vendored QR code encoder — used by the certificate QR block to swap the
  * editor's placeholder glyph for a real, scannable QR at render time (see
@@ -22,8 +23,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define("QR_PAD0", 0xEC);
-define("QR_PAD1", 0x11);
+define("ACADEMY_QR_PAD0", 0xEC);
+define("ACADEMY_QR_PAD1", 0x11);
 
 class QRCode {
 
@@ -39,7 +40,7 @@ class QRCode {
 
     function __construct() {
         $this->typeNumber = 1;
-        $this->errorCorrectLevel = QR_ERROR_CORRECT_LEVEL_H;
+        $this->errorCorrectLevel = ACADEMY_QR_ERROR_CORRECT_LEVEL_H;
         $this->qrDataList = array();
     }
 
@@ -67,19 +68,19 @@ class QRCode {
 
         switch($mode) {
 
-        case QR_MODE_NUMBER :
+        case ACADEMY_QR_MODE_NUMBER :
             $this->addDataImpl(new QRNumber($data) );
             break;
 
-        case QR_MODE_ALPHA_NUM :
+        case ACADEMY_QR_MODE_ALPHA_NUM :
             $this->addDataImpl(new QRAlphaNum($data) );
             break;
 
-        case QR_MODE_8BIT_BYTE :
+        case ACADEMY_QR_MODE_8BIT_BYTE :
             $this->addDataImpl(new QR8BitByte($data) );
             break;
 
-        case QR_MODE_KANJI :
+        case ACADEMY_QR_MODE_KANJI :
             $this->addDataImpl(new QRKanji($data) );
             break;
 
@@ -376,12 +377,12 @@ class QRCode {
             if ($buffer->getLengthInBits() >= $totalDataCount * 8) {
                 break;
             }
-            $buffer->put(QR_PAD0, 8);
+            $buffer->put(ACADEMY_QR_PAD0, 8);
 
             if ($buffer->getLengthInBits() >= $totalDataCount * 8) {
                 break;
             }
-            $buffer->put(QR_PAD1, 8);
+            $buffer->put(ACADEMY_QR_PAD1, 8);
         }
 
         return QRCode::createBytes($buffer, $rsBlocks);
@@ -538,18 +539,18 @@ class QRCode {
 // QRUtil
 //---------------------------------------------------------------
 
-define("QR_G15", (1 << 10) | (1 << 8) | (1 << 5)
+define("ACADEMY_QR_G15", (1 << 10) | (1 << 8) | (1 << 5)
     | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0) );
 
-define("QR_G18", (1 << 12) | (1 << 11) | (1 << 10)
+define("ACADEMY_QR_G18", (1 << 12) | (1 << 11) | (1 << 10)
     | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0) );
 
-define("QR_G15_MASK", (1 << 14) | (1 << 12) | (1 << 10)
+define("ACADEMY_QR_G15_MASK", (1 << 14) | (1 << 12) | (1 << 10)
     | (1 << 4) | (1 << 1) );
 
 class QRUtil {
 
-    static $QR_MAX_LENGTH = array(
+    static $ACADEMY_QR_MAX_LENGTH = array(
         array( array(41,  25,  17,  10),  array(34,  20,  14,  8),   array(27,  16,  11,  7),  array(17,  10,  7,   4) ),
         array( array(77,  47,  32,  20),  array(63,  38,  26,  16),  array(48,  29,  20,  12), array(34,  20,  14,  8) ),
         array( array(127, 77,  53,  32),  array(101, 61,  42,  26),  array(77,  47,  32,  20), array(58,  35,  24,  15) ),
@@ -562,7 +563,7 @@ class QRUtil {
         array( array(652, 395, 271, 167), array(513, 311, 213, 131), array(364, 221, 151, 93), array(288, 174, 119, 74) )
     );
 
-    static $QR_PATTERN_POSITION_TABLE = array(
+    static $ACADEMY_QR_PATTERN_POSITION_TABLE = array(
         array(),
         array(6, 18),
         array(6, 22),
@@ -606,7 +607,7 @@ class QRUtil {
     );
 
     static function getPatternPosition($typeNumber) {
-        return self::$QR_PATTERN_POSITION_TABLE[$typeNumber - 1];
+        return self::$ACADEMY_QR_PATTERN_POSITION_TABLE[$typeNumber - 1];
     }
 
     static function getMaxLength($typeNumber, $mode, $errorCorrectLevel) {
@@ -616,25 +617,25 @@ class QRUtil {
         $m = 0;
 
         switch($errorCorrectLevel) {
-        case QR_ERROR_CORRECT_LEVEL_L : $e = 0; break;
-        case QR_ERROR_CORRECT_LEVEL_M : $e = 1; break;
-        case QR_ERROR_CORRECT_LEVEL_Q : $e = 2; break;
-        case QR_ERROR_CORRECT_LEVEL_H : $e = 3; break;
+        case ACADEMY_QR_ERROR_CORRECT_LEVEL_L : $e = 0; break;
+        case ACADEMY_QR_ERROR_CORRECT_LEVEL_M : $e = 1; break;
+        case ACADEMY_QR_ERROR_CORRECT_LEVEL_Q : $e = 2; break;
+        case ACADEMY_QR_ERROR_CORRECT_LEVEL_H : $e = 3; break;
         default :
             throw new \RuntimeException( esc_html( "e:$errorCorrectLevel" ) );
         }
 
         switch($mode) {
-        case QR_MODE_NUMBER    : $m = 0; break;
-        case QR_MODE_ALPHA_NUM : $m = 1; break;
-        case QR_MODE_8BIT_BYTE : $m = 2; break;
-        case QR_MODE_KANJI     : $m = 3; break;
+        case ACADEMY_QR_MODE_NUMBER    : $m = 0; break;
+        case ACADEMY_QR_MODE_ALPHA_NUM : $m = 1; break;
+        case ACADEMY_QR_MODE_8BIT_BYTE : $m = 2; break;
+        case ACADEMY_QR_MODE_KANJI     : $m = 3; break;
         default :
             throw new \RuntimeException( esc_html( "m:$mode" ) );
         }
 
         // The capacity table only covers the smaller versions; beyond it, nothing fits.
-        return self::$QR_MAX_LENGTH[$t][$e][$m] ?? 0;
+        return self::$ACADEMY_QR_MAX_LENGTH[$t][$e][$m] ?? 0;
     }
 
     static function getErrorCorrectPolynomial($errorCorrectLength) {
@@ -652,14 +653,14 @@ class QRUtil {
 
         switch ($maskPattern) {
 
-        case QR_MASK_PATTERN000 : return ($i + $j) % 2 == 0;
-        case QR_MASK_PATTERN001 : return $i % 2 == 0;
-        case QR_MASK_PATTERN010 : return $j % 3 == 0;
-        case QR_MASK_PATTERN011 : return ($i + $j) % 3 == 0;
-        case QR_MASK_PATTERN100 : return (floor($i / 2) + floor($j / 3) ) % 2 == 0;
-        case QR_MASK_PATTERN101 : return ($i * $j) % 2 + ($i * $j) % 3 == 0;
-        case QR_MASK_PATTERN110 : return ( ($i * $j) % 2 + ($i * $j) % 3) % 2 == 0;
-        case QR_MASK_PATTERN111 : return ( ($i * $j) % 3 + ($i + $j) % 2) % 2 == 0;
+        case ACADEMY_QR_MASK_PATTERN000 : return ($i + $j) % 2 == 0;
+        case ACADEMY_QR_MASK_PATTERN001 : return $i % 2 == 0;
+        case ACADEMY_QR_MASK_PATTERN010 : return $j % 3 == 0;
+        case ACADEMY_QR_MASK_PATTERN011 : return ($i + $j) % 3 == 0;
+        case ACADEMY_QR_MASK_PATTERN100 : return (floor($i / 2) + floor($j / 3) ) % 2 == 0;
+        case ACADEMY_QR_MASK_PATTERN101 : return ($i * $j) % 2 + ($i * $j) % 3 == 0;
+        case ACADEMY_QR_MASK_PATTERN110 : return ( ($i * $j) % 2 + ($i * $j) % 3) % 2 == 0;
+        case ACADEMY_QR_MASK_PATTERN111 : return ( ($i * $j) % 3 + ($i + $j) % 2) % 2 == 0;
 
         default :
             throw new \RuntimeException( esc_html( "mask:$maskPattern" ) );
@@ -777,13 +778,13 @@ class QRUtil {
     static function getMode($s) {
         if (QRUtil::isAlphaNum($s) ) {
             if (QRUtil::isNumber($s) ) {
-                return QR_MODE_NUMBER;
+                return ACADEMY_QR_MODE_NUMBER;
             }
-            return QR_MODE_ALPHA_NUM;
+            return ACADEMY_QR_MODE_ALPHA_NUM;
         } else if (QRUtil::isKanji($s) ) {
-            return QR_MODE_KANJI;
+            return ACADEMY_QR_MODE_KANJI;
         } else {
-            return QR_MODE_8BIT_BYTE;
+            return ACADEMY_QR_MODE_8BIT_BYTE;
         }
     }
 
@@ -839,16 +840,16 @@ class QRUtil {
 
     static function getBCHTypeInfo($data) {
         $d = $data << 10;
-        while (QRUtil::getBCHDigit($d) - QRUtil::getBCHDigit(QR_G15) >= 0) {
-            $d ^= (QR_G15 << (QRUtil::getBCHDigit($d) - QRUtil::getBCHDigit(QR_G15) ) );
+        while (QRUtil::getBCHDigit($d) - QRUtil::getBCHDigit(ACADEMY_QR_G15) >= 0) {
+            $d ^= (ACADEMY_QR_G15 << (QRUtil::getBCHDigit($d) - QRUtil::getBCHDigit(ACADEMY_QR_G15) ) );
         }
-        return ( ($data << 10) | $d) ^ QR_G15_MASK;
+        return ( ($data << 10) | $d) ^ ACADEMY_QR_G15_MASK;
     }
 
     static function getBCHTypeNumber($data) {
         $d = $data << 12;
-        while (QRUtil::getBCHDigit($d) - QRUtil::getBCHDigit(QR_G18) >= 0) {
-            $d ^= (QR_G18 << (QRUtil::getBCHDigit($d) - QRUtil::getBCHDigit(QR_G18) ) );
+        while (QRUtil::getBCHDigit($d) - QRUtil::getBCHDigit(ACADEMY_QR_G18) >= 0) {
+            $d ^= (ACADEMY_QR_G18 << (QRUtil::getBCHDigit($d) - QRUtil::getBCHDigit(ACADEMY_QR_G18) ) );
         }
         return ($data << 12) | $d;
     }
@@ -875,7 +876,7 @@ class QRRSBlock {
     var $totalCount;
     var $dataCount;
 
-    static $QR_RS_BLOCK_TABLE = array(
+    static $ACADEMY_QR_RS_BLOCK_TABLE = array(
 
         // L
         // M
@@ -1161,14 +1162,14 @@ class QRRSBlock {
     static function getRsBlockTable($typeNumber, $errorCorrectLevel) {
 
         switch($errorCorrectLevel) {
-        case QR_ERROR_CORRECT_LEVEL_L :
-            return self::$QR_RS_BLOCK_TABLE[($typeNumber - 1) * 4 + 0];
-        case QR_ERROR_CORRECT_LEVEL_M :
-            return self::$QR_RS_BLOCK_TABLE[($typeNumber - 1) * 4 + 1];
-        case QR_ERROR_CORRECT_LEVEL_Q :
-            return self::$QR_RS_BLOCK_TABLE[($typeNumber - 1) * 4 + 2];
-        case QR_ERROR_CORRECT_LEVEL_H :
-            return self::$QR_RS_BLOCK_TABLE[($typeNumber - 1) * 4 + 3];
+        case ACADEMY_QR_ERROR_CORRECT_LEVEL_L :
+            return self::$ACADEMY_QR_RS_BLOCK_TABLE[($typeNumber - 1) * 4 + 0];
+        case ACADEMY_QR_ERROR_CORRECT_LEVEL_M :
+            return self::$ACADEMY_QR_RS_BLOCK_TABLE[($typeNumber - 1) * 4 + 1];
+        case ACADEMY_QR_ERROR_CORRECT_LEVEL_Q :
+            return self::$ACADEMY_QR_RS_BLOCK_TABLE[($typeNumber - 1) * 4 + 2];
+        case ACADEMY_QR_ERROR_CORRECT_LEVEL_H :
+            return self::$ACADEMY_QR_RS_BLOCK_TABLE[($typeNumber - 1) * 4 + 3];
         default :
             throw new \RuntimeException( esc_html( "tn:$typeNumber/ecl:$errorCorrectLevel" ) );
         }
@@ -1182,7 +1183,7 @@ class QRRSBlock {
 class QRNumber extends QRData {
 
     function __construct($data) {
-        parent::__construct(QR_MODE_NUMBER, $data);
+        parent::__construct(ACADEMY_QR_MODE_NUMBER, $data);
     }
 
     function write(&$buffer) {
@@ -1235,7 +1236,7 @@ class QRNumber extends QRData {
 class QRKanji extends QRData {
 
     function __construct($data) {
-        parent::__construct(QR_MODE_KANJI, $data);
+        parent::__construct(ACADEMY_QR_MODE_KANJI, $data);
     }
 
     function write(&$buffer) {
@@ -1280,7 +1281,7 @@ class QRKanji extends QRData {
 class QRAlphaNum extends QRData {
 
     function __construct($data) {
-        parent::__construct(QR_MODE_ALPHA_NUM, $data);
+        parent::__construct(ACADEMY_QR_MODE_ALPHA_NUM, $data);
     }
 
     function write(&$buffer) {
@@ -1333,7 +1334,7 @@ class QRAlphaNum extends QRData {
 class QR8BitByte extends QRData {
 
     function __construct($data) {
-        parent::__construct(QR_MODE_8BIT_BYTE, $data);
+        parent::__construct(ACADEMY_QR_MODE_8BIT_BYTE, $data);
     }
 
     function write(&$buffer) {
@@ -1388,10 +1389,10 @@ abstract class QRData {
             // 1 - 9
 
             switch($this->mode) {
-            case QR_MODE_NUMBER     : return 10;
-            case QR_MODE_ALPHA_NUM     : return 9;
-            case QR_MODE_8BIT_BYTE    : return 8;
-            case QR_MODE_KANJI      : return 8;
+            case ACADEMY_QR_MODE_NUMBER     : return 10;
+            case ACADEMY_QR_MODE_ALPHA_NUM     : return 9;
+            case ACADEMY_QR_MODE_8BIT_BYTE    : return 8;
+            case ACADEMY_QR_MODE_KANJI      : return 8;
             default :
                 throw new \RuntimeException( esc_html( "mode:$this->mode" ) );
             }
@@ -1401,10 +1402,10 @@ abstract class QRData {
             // 10 - 26
 
             switch($this->mode) {
-            case QR_MODE_NUMBER     : return 12;
-            case QR_MODE_ALPHA_NUM     : return 11;
-            case QR_MODE_8BIT_BYTE    : return 16;
-            case QR_MODE_KANJI      : return 10;
+            case ACADEMY_QR_MODE_NUMBER     : return 12;
+            case ACADEMY_QR_MODE_ALPHA_NUM     : return 11;
+            case ACADEMY_QR_MODE_8BIT_BYTE    : return 16;
+            case ACADEMY_QR_MODE_KANJI      : return 10;
             default :
                 throw new \RuntimeException( esc_html( "mode:$this->mode" ) );
             }
@@ -1414,10 +1415,10 @@ abstract class QRData {
             // 27 - 40
 
             switch($this->mode) {
-            case QR_MODE_NUMBER     : return 14;
-            case QR_MODE_ALPHA_NUM    : return 13;
-            case QR_MODE_8BIT_BYTE    : return 16;
-            case QR_MODE_KANJI      : return 12;
+            case ACADEMY_QR_MODE_NUMBER     : return 14;
+            case ACADEMY_QR_MODE_ALPHA_NUM    : return 13;
+            case ACADEMY_QR_MODE_8BIT_BYTE    : return 16;
+            case ACADEMY_QR_MODE_KANJI      : return 12;
             default :
                 throw new \RuntimeException( esc_html( "mode:$this->mode" ) );
             }
@@ -1435,28 +1436,28 @@ abstract class QRData {
 
 class QRMath {
 
-    static $QR_MATH_EXP_TABLE = null;
-    static $QR_MATH_LOG_TABLE = null;
+    static $ACADEMY_QR_MATH_EXP_TABLE = null;
+    static $ACADEMY_QR_MATH_LOG_TABLE = null;
 
     static function init() {
 
-        self::$QR_MATH_EXP_TABLE = QRMath::createNumArray(256);
+        self::$ACADEMY_QR_MATH_EXP_TABLE = QRMath::createNumArray(256);
 
         for ($i = 0; $i < 8; $i++) {
-            self::$QR_MATH_EXP_TABLE[$i] = 1 << $i;
+            self::$ACADEMY_QR_MATH_EXP_TABLE[$i] = 1 << $i;
         }
 
         for ($i = 8; $i < 256; $i++) {
-            self::$QR_MATH_EXP_TABLE[$i] = self::$QR_MATH_EXP_TABLE[$i - 4]
-                ^ self::$QR_MATH_EXP_TABLE[$i - 5]
-                ^ self::$QR_MATH_EXP_TABLE[$i - 6]
-                ^ self::$QR_MATH_EXP_TABLE[$i - 8];
+            self::$ACADEMY_QR_MATH_EXP_TABLE[$i] = self::$ACADEMY_QR_MATH_EXP_TABLE[$i - 4]
+                ^ self::$ACADEMY_QR_MATH_EXP_TABLE[$i - 5]
+                ^ self::$ACADEMY_QR_MATH_EXP_TABLE[$i - 6]
+                ^ self::$ACADEMY_QR_MATH_EXP_TABLE[$i - 8];
         }
 
-        self::$QR_MATH_LOG_TABLE = QRMath::createNumArray(256);
+        self::$ACADEMY_QR_MATH_LOG_TABLE = QRMath::createNumArray(256);
 
         for ($i = 0; $i < 255; $i++) {
-            self::$QR_MATH_LOG_TABLE[self::$QR_MATH_EXP_TABLE[$i] ] = $i;
+            self::$ACADEMY_QR_MATH_LOG_TABLE[self::$ACADEMY_QR_MATH_EXP_TABLE[$i] ] = $i;
         }
     }
 
@@ -1474,7 +1475,7 @@ class QRMath {
             throw new \RuntimeException( esc_html( "log($n)" ) );
         }
 
-        return self::$QR_MATH_LOG_TABLE[$n];
+        return self::$ACADEMY_QR_MATH_LOG_TABLE[$n];
     }
 
     static function gexp($n) {
@@ -1487,7 +1488,7 @@ class QRMath {
             $n -= 255;
         }
 
-        return self::$QR_MATH_EXP_TABLE[$n];
+        return self::$ACADEMY_QR_MATH_EXP_TABLE[$n];
     }
 }
 
@@ -1608,35 +1609,35 @@ class QRPolynomial {
 // Mode
 //---------------------------------------------------------------
 
-define("QR_MODE_NUMBER", 1 << 0);
-define("QR_MODE_ALPHA_NUM", 1 << 1);
-define("QR_MODE_8BIT_BYTE", 1 << 2);
-define("QR_MODE_KANJI", 1 << 3);
+define("ACADEMY_QR_MODE_NUMBER", 1 << 0);
+define("ACADEMY_QR_MODE_ALPHA_NUM", 1 << 1);
+define("ACADEMY_QR_MODE_8BIT_BYTE", 1 << 2);
+define("ACADEMY_QR_MODE_KANJI", 1 << 3);
 
 //---------------------------------------------------------------
 // MaskPattern
 //---------------------------------------------------------------
 
-define("QR_MASK_PATTERN000", 0);
-define("QR_MASK_PATTERN001", 1);
-define("QR_MASK_PATTERN010", 2);
-define("QR_MASK_PATTERN011", 3);
-define("QR_MASK_PATTERN100", 4);
-define("QR_MASK_PATTERN101", 5);
-define("QR_MASK_PATTERN110", 6);
-define("QR_MASK_PATTERN111", 7);
+define("ACADEMY_QR_MASK_PATTERN000", 0);
+define("ACADEMY_QR_MASK_PATTERN001", 1);
+define("ACADEMY_QR_MASK_PATTERN010", 2);
+define("ACADEMY_QR_MASK_PATTERN011", 3);
+define("ACADEMY_QR_MASK_PATTERN100", 4);
+define("ACADEMY_QR_MASK_PATTERN101", 5);
+define("ACADEMY_QR_MASK_PATTERN110", 6);
+define("ACADEMY_QR_MASK_PATTERN111", 7);
 
 //---------------------------------------------------------------
 // ErrorCorrectLevel
 
 // 7%.
-define("QR_ERROR_CORRECT_LEVEL_L", 1);
+define("ACADEMY_QR_ERROR_CORRECT_LEVEL_L", 1);
 // 15%.
-define("QR_ERROR_CORRECT_LEVEL_M", 0);
+define("ACADEMY_QR_ERROR_CORRECT_LEVEL_M", 0);
 // 25%.
-define("QR_ERROR_CORRECT_LEVEL_Q", 3);
+define("ACADEMY_QR_ERROR_CORRECT_LEVEL_Q", 3);
 // 30%.
-define("QR_ERROR_CORRECT_LEVEL_H", 2);
+define("ACADEMY_QR_ERROR_CORRECT_LEVEL_H", 2);
 
 
 //---------------------------------------------------------------

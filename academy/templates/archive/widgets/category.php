@@ -1,11 +1,12 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly
 }
 
 
-$queried_object = get_queried_object();
-$selected_category = ( $queried_object && isset( $queried_object->slug ) ) ? $queried_object->slug : '';
+$academy_queried_object = get_queried_object();
+$academy_selected_category = ( $academy_queried_object && isset( $academy_queried_object->slug ) ) ? $academy_queried_object->slug : '';
 
 if ( count( $categories ) ) :
 	?>
@@ -14,24 +15,24 @@ if ( count( $categories ) ) :
 	</h4>
 	<div class="academy-archive-course-widget__body">
 		<?php
-		foreach ( $categories as $parent_category ) :
+		foreach ( $categories as $academy_parent_category ) :
 			?>
 		<label class="parent-term">
-			<img class="academy-archive-course-widget__category-thumb" src="<?php echo esc_url( \Academy\Helper::get_the_course_category_image_url( $parent_category->term_id ) ); ?>" alt="" />
-			<span><?php echo esc_html( $parent_category->name ); ?></span>
+			<img class="academy-archive-course-widget__category-thumb" src="<?php echo esc_url( \Academy\Helper::get_the_course_category_image_url( $academy_parent_category->term_id ) ); ?>" alt="" />
+			<span><?php echo esc_html( $academy_parent_category->name ); ?></span>
 			<input class="academy-archive-course-filter" type="checkbox" name="category"
-				value="<?php echo esc_attr( urldecode( $parent_category->slug ) ); ?>" <?php checked( urldecode( $parent_category->slug ), $selected_category, true ); ?> />
+				value="<?php echo esc_attr( urldecode( $academy_parent_category->slug ) ); ?>" <?php checked( urldecode( $academy_parent_category->slug ), $academy_selected_category, true ); ?> />
 			<span class="checkmark"></span>
 		</label>
 			<?php
-			if ( count( $parent_category->children ) ) :
-				foreach ( $parent_category->children as $child_category ) :
+			if ( count( $academy_parent_category->children ) ) :
+				foreach ( $academy_parent_category->children as $academy_child_category ) :
 					?>
 					<label class="child-term">
-					<img class="academy-archive-course-widget__category-thumb" src="<?php echo esc_url( \Academy\Helper::get_the_course_category_image_url( $child_category->term_id ) ); ?>" alt="" />
-					<span><?php echo esc_html( $child_category->name ); ?></span>
+					<img class="academy-archive-course-widget__category-thumb" src="<?php echo esc_url( \Academy\Helper::get_the_course_category_image_url( $academy_child_category->term_id ) ); ?>" alt="" />
+					<span><?php echo esc_html( $academy_child_category->name ); ?></span>
 						<input class="academy-archive-course-filter" type="checkbox" name="category"
-							value="<?php echo esc_attr( urldecode( $child_category->slug ) ); ?>" <?php checked( urldecode( $child_category->slug ), $selected_category, true ); ?> />
+							value="<?php echo esc_attr( urldecode( $academy_child_category->slug ) ); ?>" <?php checked( urldecode( $academy_child_category->slug ), $academy_selected_category, true ); ?> />
 						<span class="checkmark"></span>
 					</label>
 					<?php

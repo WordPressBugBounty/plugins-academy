@@ -59,8 +59,6 @@ class EventStreamServer {
 	 */
 	protected function setup_headers(): void {
 		// phpcs:disable
-		$previous = error_reporting( error_reporting() ^ E_WARNING ); // Disable warnings temporarily
-
 		// Required headers for SSE
 		header( 'Content-Type: text/event-stream' );
 		header( 'Cache-Control: no-cache' );
@@ -71,13 +69,15 @@ class EventStreamServer {
 			@apache_setenv( 'no-gzip', 1 );
 		}
 
-		// Disable PHP buffering
-		@ini_set( 'output_buffering', 'off' );
-		@ini_set( 'zlib.output_compression', 0 );
-		@ini_set( 'implicit_flush', 1 );
+		// Compressed output reaches the browser only when the request ends. This
+		// applies to the streaming request alone.
+		if ( ini_get( 'zlib.output_compression' ) ) {
+			@ini_set( 'zlib.output_compression', 'Off' );
+		}
 
 		// NGINX-specific buffering control
-		if ( ! empty( $_SERVER['SERVER_SOFTWARE'] ) && stripos( $_SERVER['SERVER_SOFTWARE'], 'nginx' ) !== false ) {
+		$server_software = isset( $_SERVER['SERVER_SOFTWARE'] ) ? sanitize_text_field( wp_unslash( $_SERVER['SERVER_SOFTWARE'] ) ) : '';
+		if ( '' !== $server_software && false !== stripos( $server_software, 'nginx' ) ) {
 			header( 'X-Accel-Buffering: no' );
 			header( 'Content-Encoding: none' );
 		}
@@ -85,11 +85,10 @@ class EventStreamServer {
 		$this->id = intval( wp_unslash( $_SERVER['HTTP_LAST_EVENT_ID'] ?? 0 ) );
 		$this->is_reconnect = isset( $_SERVER['HTTP_LAST_EVENT_ID'] );
 
-		// Restore error reporting previous state.
-		error_reporting( $previous );
-
-		// Prevent script timeout
-		set_time_limit( 0 );
+		// A stream outlives the default limit; a host can block this call.
+		if ( function_exists( 'set_time_limit' ) ) {
+			set_time_limit( 10 * MINUTE_IN_SECONDS );
+		}
 
 		// Clean existing output buffers
 		while ( ob_get_level() != 0 ) {
@@ -113,7 +112,7 @@ class EventStreamServer {
 		$this->setup_headers();
 
 		// Initial padding to prevent browser-side buffering (especially in IE)
-		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static SSE comment padding; HTML escape not applicable to text/event-stream.
 		echo ':' . str_repeat( ' ', 2048 ) . "\n\n";
 		flush();
 
@@ -127,7 +126,7 @@ class EventStreamServer {
 			if ( 0 === $upTime % 300 ) {
 				// No updates needed, send a comment to keep the connection alive.
 				// From https://developer.mozilla.org/en-US/docs/Server-sent_events/Using_server-sent_events
-				// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- sha1(wp_rand()) returns a 40-char hex; SSE comment line, not HTML.
 				echo ': ' . sha1( (string) wp_rand() ) . "\n\n";
 			}
 
@@ -179,15 +178,20 @@ class EventStreamServer {
 	 * @return void
 	 */
 	public function emit_event( array $data = [], bool $terminate = false ): void {
-		$event = $data['event'] ?? 'message';
+		// SSE wire format is text/event-stream, not HTML — HTML-escaping would
+		// break the protocol. Each field is instead type-constrained to the
+		// shape SSE expects: `id` is a numeric sequence from get_new_id(),
+		// `event` is a sanitize_key()-token, `data` is wp_json_encode()d, and
+		// the padding line is a static literal.
+		$event = sanitize_key( $data['event'] ?? 'message' );
 		unset( $data['event'] );
 
-		echo "id: {$this->get_new_id()}\n";// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		echo "event: {$event}\n";// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo 'id: ' . (int) $this->get_new_id() . "\n";
+		echo 'event: ' . $event . "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- sanitize_key()-constrained token for the SSE event-stream wire format.
 		echo 'data: ' . wp_json_encode( $data ) . "\n\n";
 
 		// Browser padding for IE
-		echo ':' . str_repeat( ' ', 2048 ) . "\n\n";// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo ':' . str_repeat( ' ', 2048 ) . "\n\n";// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Static SSE comment padding; HTML escape not applicable to text/event-stream.
 
 		if ( ob_get_level() > 0 ) {
 			ob_flush();

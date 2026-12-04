@@ -1,17 +1,18 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$attempts = \AcademyQuizzes\Classes\Query::get_quiz_attempt_details_by_quiz_id( array(
+$academy_total_attempt = \AcademyQuizzes\Classes\Query::get_total_quiz_attempts_by_quiz_id( array(
 	'course_id' => $course_id,
 	'quiz_id' => $quiz_id,
 ));
-$quiz                    = \AcademyQuizzes\Helper::render_quiz_by_course_and_quiz_id( $course_id, $quiz_id );
-$questions_with_options  = \AcademyQuizzes\Helper::get_questions_with_options_from_quiz_array( $quiz );
-$max_attempt             = in_array( $quiz['settings']['quiz_feedback_mode'], array( 'retry', 'resume' ), true ) ? $quiz['settings']['quiz_max_attempts_allowed'] : 1;
-$is_hide_question_number = $quiz['settings']['quiz_hide_question_number'];
-$is_quiz_time_enabled    = $quiz['settings']['quiz_time'];
+$academy_quiz                    = \AcademyQuizzes\Helper::render_quiz_by_course_and_quiz_id( $course_id, $quiz_id );
+$academy_questions_with_options  = \AcademyQuizzes\Helper::get_questions_with_options_from_quiz_array( $academy_quiz );
+$academy_max_attempt             = in_array( $academy_quiz['settings']['quiz_feedback_mode'], array( 'retry', 'resume' ), true ) ? $academy_quiz['settings']['quiz_max_attempts_allowed'] : 1;
+$academy_is_hide_question_number = $academy_quiz['settings']['quiz_hide_question_number'];
+$academy_is_quiz_time_enabled    = $academy_quiz['settings']['quiz_time'];
 
 ?>
 <div class="academy-lesson-quiz__header">
@@ -20,8 +21,8 @@ $is_quiz_time_enabled    = $quiz['settings']['quiz_time'];
 		<?php
 			echo esc_html__( 'Question No : ', 'academy' );
 
-		if ( ! $is_hide_question_number ) {
-			echo '<span id="academy-quiz-question-number">' . esc_html( $question_count ) . '</span>/' . count( $questions_with_options );
+		if ( ! $academy_is_hide_question_number ) {
+			echo '<span id="academy-quiz-question-number">' . esc_html( $question_count ) . '</span>/' . count( $academy_questions_with_options );
 		} else {
 			echo esc_html__( 'Hidden', 'academy' );
 		}
@@ -32,13 +33,13 @@ $is_quiz_time_enabled    = $quiz['settings']['quiz_time'];
 
 		<?php
 			echo esc_html__( 'Total Attempted : ', 'academy' );
-			echo esc_html( count( $attempts ) . '/' . $max_attempt );
+			echo esc_html( $academy_total_attempt . '/' . $academy_max_attempt );
 		?>
 
 	</div>
 	<div class="academy-quiz-head-item academy-quiz-head-item--time">
 
-		<?php if ( 0 === $is_quiz_time_enabled ) : ?>
+		<?php if ( 0 === $academy_is_quiz_time_enabled ) : ?>
 
 			<span class="academy-quiz-time-no-limit">
 				<?php esc_html_e( 'No time limit', 'academy' ); ?>
@@ -48,7 +49,7 @@ $is_quiz_time_enabled    = $quiz['settings']['quiz_time'];
 
 			<span class="academy-quiz-timer">
 				<?php esc_html_e( 'Time Remaining', 'academy' ); ?>
-				<span id="academy_quiz_timer" data-time="<?php echo esc_attr( $quiz['settings']['quiz_time'] ); ?>" data-unit="<?php echo esc_attr( $quiz['settings']['quiz_time_unit'] ); ?>">00:00</span>
+				<span id="academy_quiz_timer" data-time="<?php echo esc_attr( $academy_quiz['settings']['quiz_time'] ); ?>" data-unit="<?php echo esc_attr( $academy_quiz['settings']['quiz_time_unit'] ); ?>">00:00</span>
 			</span>
 
 		<?php endif; ?>

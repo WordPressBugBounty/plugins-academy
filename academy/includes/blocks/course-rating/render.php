@@ -41,7 +41,7 @@ $academy_wrapper = get_block_wrapper_attributes(
 	]
 );
 ?>
-<div <?php echo $academy_wrapper; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by core. ?>>
+<div <?php echo wp_kses_data( $academy_wrapper ); ?>>
 	<span class="academy-course-rating__stars" role="img" aria-label="
 	<?php
 	/* translators: %s: average rating, e.g. 4.5. */

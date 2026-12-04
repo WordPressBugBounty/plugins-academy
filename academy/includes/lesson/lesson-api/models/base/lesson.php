@@ -59,9 +59,9 @@ abstract class Lesson extends Db {
 	}
 
 	/**
-	 * Load a row read from the database. Its content is trusted according to
-	 * the lesson author's capabilities, not the viewer's, so raw HTML is kept
-	 * only when the author was allowed to save it.
+	 * Load a row read from the database. Its content is filtered again on load
+	 * (see academy_allowed_learnpage_content_tags()), so content stored by an
+	 * older version can never output JavaScript or CSS either.
 	 *
 	 * @param array $data Stored lesson row.
 	 * @return self

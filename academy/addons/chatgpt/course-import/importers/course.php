@@ -67,6 +67,13 @@ class Course implements Interfaces\Insertable {
 	}
 
 	public function insert(): int {
+		// Without the publish capability a course waits for review; one that is
+		// already live stays live.
+		if ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'publish_academy_courses' )
+			&& ( ! $this->is_edit || 'publish' !== get_post_status( $this->id ) ) ) {
+			$this->status = 'pending';
+		}
+
 		$id = wp_insert_post( array_merge( $this->is_edit ? [ 'ID' => $this->id ] : [], [
 			'post_title' => $this->title,
 			'post_type' => 'academy_courses',

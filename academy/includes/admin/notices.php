@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- legacy hook names kept for backward compatibility
 namespace Academy\Admin;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -49,26 +50,22 @@ class Notices {
 			self::add_notice('deprecated_certificate_addon', [
 				'type'                  => 'danger',
 				'message'               => esc_html__( 'To avoid conflicts, please first deactivate the Academy Certificate plugin.', 'academy' ),
-				'button_text'           => __( 'Deactivate Academy Certificate Plugin.', 'academy' ),
-				'button_action' => esc_url(add_query_arg(array(
-					'deactivate-academy-certificates' => true,
-					'security' => wp_create_nonce( 'academy_nonce' ),
-				)))
+				// A plain link to the Plugins screen: the user deactivates it there.
+				'button_text'           => __( 'Go to Plugins', 'academy' ),
+				'button_action' => esc_url( admin_url( 'plugins.php' ) ),
 			]);
 		} elseif ( Helper::is_plugin_active( 'academy-certificates/academy-certificates.php' ) ) {
 			self::add_notice('deprecated_certificate_addon', [
 				'type'                  => 'danger',
 				'message'               => esc_html__( "We've detected that you're using a deprecated certificate addon. We've rebuilt the certificate feature, which is now included in Academy LMS—no need to install an extra plugin.", 'academy' ),
+				// A plain information link; it never changes any plugin's state.
 				'button_text'           => __( 'Learn More', 'academy' ),
-				'button_action' => esc_url(add_query_arg(array(
-					'deactivate-academy-certificates' => true,
-					'security' => wp_create_nonce( 'academy_nonce' ),
-				)))
+				'button_action' => esc_url( 'https://academylms.net/docs/how-to-use-academy-certificate-builder/' ),
 			]);
 		}//end if
 
 		// Check Academy Pro Minimum version notice
-		if ( Helper::is_active_academy_pro() && ! version_compare( implode( '.', array_slice( explode( '.', ACADEMY_VERSION ), 0, 2 ) ), implode( '.', array_slice( explode( '.', ACADEMY_PRO_REQUIRED_CORE_VERSION ), 0, 2 ) ), '=' ) ) {
+		if ( Helper::is_active_academy_pro() && defined( 'ACADEMY_PRO_REQUIRED_CORE_VERSION' ) && ! version_compare( implode( '.', array_slice( explode( '.', ACADEMY_VERSION ), 0, 2 ) ), implode( '.', array_slice( explode( '.', ACADEMY_PRO_REQUIRED_CORE_VERSION ), 0, 2 ) ), '=' ) ) {
 			self::add_notice('version_conflicts_academy_pro', [
 				'type'                  => 'danger',
 				'message'               => esc_html__( 'You are using an outdated version of Academy LMS Pro. Please update to the latest version to ensure compatibility and prevent conflicts.', 'academy' ),
@@ -107,9 +104,9 @@ class Notices {
 		if ( ! Helper::is_plugin_installed( 'gemsecurity/gemsecurity.php' ) ) {
 			self::add_notice( 'academy_gemsecurity_status', [
 				'type'          => 'warning',
-				'message'       => esc_html__( 'You\'re using Academy\'s Social Login and/or reCAPTCHA. GemSecurity is their all-in-one replacement — it handles Social Login, reCAPTCHA, and adds brute-force protection to your login. Download and install it to get started.', 'academy' ),
-				'button_text'   => __( 'Download GemSecurity', 'academy' ),
-				'button_action' => 'https://store.kodezen.com/se-download/free/gemsecurity/latest/',
+				'message'       => esc_html__( 'You\'re using Academy\'s Social Login and/or reCAPTCHA. GemSecurity is their all-in-one replacement — it handles Social Login, reCAPTCHA, and adds brute-force protection to your login. Install it to get started.', 'academy' ),
+				'button_text'   => __( 'Install GemSecurity', 'academy' ),
+				'button_action' => admin_url( 'plugin-install.php?tab=plugin-information&plugin=gemsecurity' ),
 				'dismissible'   => true,
 			] );
 			return;
@@ -134,7 +131,7 @@ class Notices {
 		// with has_filter() and a `true` default so an older GemSecurity
 		// version without this filter, or an unrecognized module id, never
 		// falsely triggers the notice (fail silent, not fail nagging).
-		if ( has_filter( 'gemsecurity/module_active' ) && ! apply_filters( 'gemsecurity/module_active', true, 'login-security' ) ) {
+		if ( has_filter( 'gemsecurity/module_active' ) && ! apply_filters( 'gemsecurity/module_active', true, 'login-security' ) ) { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Gem Security plugin hook.
 			self::add_notice( 'academy_gemsecurity_status', [
 				'type'          => 'warning',
 				'message'       => esc_html__( 'GemSecurity\'s Login Security module is disabled. Enable it to protect Academy\'s login against brute-force attacks.', 'academy' ),
@@ -232,8 +229,6 @@ class Notices {
 				$this->enabled_registration_notice();
 			} elseif ( isset( $_GET['academy-dismiss-notice'] ) && 'pro_upgrade_discount_offer' === $_GET['academy-dismiss-notice'] ) {
 				$this->pro_upgrade_discount_offer();
-			} elseif ( isset( $_GET['deactivate-academy-certificates'] ) && (bool) $_GET['deactivate-academy-certificates'] ) {
-				$this->deactivated_certificate_addon();
 			} elseif ( isset( $_GET['academy-gemsecurity-activate'] ) && (bool) $_GET['academy-gemsecurity-activate'] ) {
 				$this->activate_gemsecurity();
 			}
@@ -249,14 +244,6 @@ class Notices {
 	public function pro_upgrade_discount_offer() {
 		if ( current_user_can( 'manage_academy_instructor' ) ) {
 			add_option( 'academy_disabled_pro_upgrade_discount_offer', true, '', 'no' );
-			wp_safe_redirect( admin_url( 'admin.php?page=academy' ) );
-			exit;
-		}
-	}
-
-	public function deactivated_certificate_addon() {
-		if ( current_user_can( 'activate_plugins' ) ) {
-			deactivate_plugins( 'academy-certificates/academy-certificates.php' );
 			wp_safe_redirect( admin_url( 'admin.php?page=academy' ) );
 			exit;
 		}

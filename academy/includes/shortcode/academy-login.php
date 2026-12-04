@@ -52,6 +52,7 @@ class AcademyLogin {
 				$attributes
 			);
 		}//end if
-		return apply_filters( 'academy/templates/shortcode/login', ob_get_clean() );
+		$output = ob_get_clean();
+		return apply_filters( 'academy/templates/shortcode/login', $output );
 	}
 }

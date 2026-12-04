@@ -23,7 +23,7 @@ $academy_title = Helper::get_frontend_dashboard_page_title( $academy_path ? $aca
 
 $academy_wrapper = get_block_wrapper_attributes( [ 'class' => 'academy-dash-topbar' ] );
 ?>
-<header <?php echo $academy_wrapper; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+<header <?php echo wp_kses_data( $academy_wrapper ); ?>>
 	<div class="academy-dash-topbar__start">
 		<button
 			type="button"

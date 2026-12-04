@@ -74,7 +74,7 @@ class API extends Controller {
 				array(
 					'methods'             => Server::READABLE,
 					'callback'            => array( $this, 'render_question_answers' ),
-					'permission_callback' => array( $this, 'permissions_check' ),
+					'permission_callback' => array( $this, 'render_answers_permissions_check' ),
 					'args'                => array_merge(
 						$context_arg,
 						array(
@@ -165,6 +165,51 @@ class API extends Controller {
 		);
 	}
 
+	/**
+	 * Permission callback for render_answers: the caller must have access to the
+	 * course AND the requested question must belong to a quiz in that course.
+	 *
+	 * @param \WP_REST_Request $request
+	 * @return true|\WP_Error
+	 */
+	public function render_answers_permissions_check( $request ) {
+		if ( is_user_logged_in() && $this->can_read_question_answers( (int) $request->get_param( 'course_id' ), (int) $request->get_param( 'question_id' ) ) ) {
+			return true;
+		}
+		return new \WP_Error(
+			'rest_forbidden_context',
+			esc_html__( 'Sorry, you are not allowed to get quiz attempt answers.', 'academy' ),
+			array( 'status' => rest_authorization_required_code() )
+		);
+	}
+
+	/**
+	 * Whether the current user may read a question's answers within a course.
+	 * The question must belong to a quiz in that course, so a caller cannot pair
+	 * their own course_id with a question from another course (cross-course IDOR).
+	 *
+	 * @param int $course_id
+	 * @param int $question_id
+	 * @return bool
+	 */
+	protected function can_read_question_answers( $course_id, $question_id ) {
+		$user_id = (int) get_current_user_id();
+		if ( ! $user_id || ! $course_id || ! $question_id ) {
+			return false;
+		}
+
+		$question         = Query::get_quiz_question( $question_id );
+		$question_quiz_id = ! empty( $question ) ? (int) $question->quiz_id : 0;
+		if ( ! $question_quiz_id || ! Helper::is_course_curriculum( $course_id, $question_quiz_id, 'quiz' ) ) {
+			return false;
+		}
+
+		return current_user_can( 'manage_options' )
+			|| Helper::is_instructor_of_this_course( $user_id, $course_id )
+			|| Helper::is_enrolled( $course_id, $user_id )
+			|| Helper::is_public_course( $course_id );
+	}
+
 	public function user_quiz_analytics( $values ) {
 		$values['total_quizzes'] = Query::get_total_number_of_quizzes_by_instructor_id( get_current_user_id() );
 		return $values;
@@ -193,6 +238,9 @@ class API extends Controller {
 		if ( $has_permission ) {
 			do_action( 'academy_quizzes/before_render_quiz', $course_id, $quiz_id, $user_id );
 			$question_order = get_post_meta( $quiz_id, 'academy_quiz_questions_order', true );
+			// A quiz whose Settings step was never saved has no order; the form
+			// defaults to random, so do the same instead of failing to load.
+			$question_order = $question_order ? $question_order : 'rand';
 			$questions = Query::get_questions_by_quid_id( $quiz_id, $question_order );
 
 			// type casting
@@ -208,20 +256,16 @@ class API extends Controller {
 			}
 			// type casting end
 			$layout = get_post_meta( $quiz_id, 'academy_quiz_questions_layout', true );
-			$order = get_post_meta( $quiz_id, 'academy_quiz_questions_order', true );
+			$order = $question_order;
 			if ( count( $questions ) && $order ) {
 				do_action( 'academy_quizzes/frontend/before_render_quiz', $course_id, $quiz_id );
-				if ( 'all' === $layout ) {
-					foreach ( $questions as &$question ) {
-						$question->answers = Query::get_quiz_answers_by_question_id( $question->question_id, $question->question_type );
-					}
+				// Every question's answers ship with the quiz (any layout), so moving
+				// between questions needs no per-question request.
+				foreach ( $questions as &$question ) {
+					$question->answers = Query::get_quiz_answers_by_question_id( $question->question_id, $question->question_type );
 				}
+				unset( $question );
 				$settings = Query::get_question_settings_by_quiz_id( $quiz_id, $order );
-				// Mirrors the AJAX render_quiz handler (addons/quizzes/ajax/frontend.php)
-				// so the mobile app can enforce the same proctoring behaviour the web
-				// player does — it isn't part of Query::get_question_settings_by_quiz_id's
-				// per-quiz settings, it's a single site-wide toggle.
-				$settings['quiz_proctoring_browser_lock'] = (bool) Helper::get_settings( 'quiz_proctoring_browser_lock', false );
 				return new Response(array(
 					'questions' => $questions,
 					'settings' => $settings,
@@ -243,19 +287,7 @@ class API extends Controller {
 			return new Response( array( 'error' => esc_html__( 'Course ID, Question ID and Question Type is required to parameter.', 'academy' ) ), 400 );
 		}
 
-		$is_administrator = current_user_can( 'manage_options' );
-		$is_instructor    = Helper::is_instructor_of_this_course( $user_id, $course_id );
-		$enrolled         = Helper::is_enrolled( $course_id, $user_id );
-		$is_public        = Helper::is_public_course( $course_id );
-
-		// Ensure the requested question actually belongs to the course being
-		// authorized against. Otherwise an enrolled user could pass their own
-		// course_id but a question_id from a different course (cross-course IDOR).
-		$question = Query::get_quiz_question( $question_id );
-		$question_quiz_id = ! empty( $question ) ? (int) $question->quiz_id : 0;
-		$question_in_course = $question_quiz_id && Helper::is_course_curriculum( $course_id, $question_quiz_id, 'quiz' );
-
-		if ( ( $is_administrator || $is_instructor || $enrolled || $is_public ) && $question_in_course ) {
+		if ( $this->can_read_question_answers( $course_id, $question_id ) ) {
 			$answers = Query::get_quiz_answers_by_question_id( $question_id, $question_type );
 			foreach ( $answers as &$answer ) {
 				$answer->answer_id = (int) $answer->answer_id;

@@ -250,7 +250,7 @@ class Renderer {
 		$path = $dir . '/' . md5( $m[2] ) . '.' . $ext;
 
 		// phpcs:disable WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_file_put_contents -- cache file inside the uploads dir
-		if ( ! file_exists( $path ) && false === file_put_contents( $path, $data ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_read_file_put_contents
+		if ( ! file_exists( $path ) && false === file_put_contents( $path, $data ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- binary cache file in uploads; WP_Filesystem may need credentials on the front end.
 		// phpcs:enable WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_file_put_contents
 			return null;
 		}
@@ -364,13 +364,13 @@ class Renderer {
 	 *
 	 * @param string $attrs     Raw attribute string of the placeholder div.
 	 * @param string $data_attr Data attribute holding the colour.
-	 * @param string $default   Colour when the attribute is missing or invalid.
+	 * @param string $fallback  Colour when the attribute is missing or invalid.
 	 */
-	protected function qr_color( $attrs, $data_attr, $default ) {
+	protected function qr_color( $attrs, $data_attr, $fallback ) {
 		if ( preg_match( '/' . preg_quote( $data_attr, '/' ) . '="(#[0-9a-fA-F]{3,6})"/', $attrs, $m ) ) {
 			return $m[1];
 		}
-		return $default;
+		return $fallback;
 	}
 
 	/**
@@ -410,7 +410,7 @@ class Renderer {
 		require_once __DIR__ . '/../lib/QrGenerator.php';
 
 		try {
-			$qr = \Academy\Certificates\QrGenerator\QRCode::getMinimumQRCode( $value, QR_ERROR_CORRECT_LEVEL_M );
+			$qr = \Academy\Certificates\QrGenerator\QRCode::getMinimumQRCode( $value, ACADEMY_QR_ERROR_CORRECT_LEVEL_M );
 			// size=6px/module, margin=12px — comfortably scannable at the block's
 			// default 120px box while still fitting the smallest custom size.
 			$image = $qr->createImage( 6, 12, hexdec( ltrim( $fg, '#' ) ), hexdec( ltrim( $bg, '#' ) ) );

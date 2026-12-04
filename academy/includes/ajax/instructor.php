@@ -12,10 +12,20 @@ class Instructor extends AbstractAjaxHandler {
 	public function __construct() {
 		$this->actions = array(
 			'get_all_instructors' => array(
-				'callback' => array( $this, 'get_all_instructors' )
+				'callback' => array( $this, 'get_all_instructors' ),
+				'payload'  => array(
+					'page' => 'integer',
+					'per_page' => 'integer',
+					'search' => 'string',
+					'status' => 'string',
+				),
 			),
 			'update_instructor_status' => array(
-				'callback' => array( $this, 'update_instructor_status' )
+				'callback' => array( $this, 'update_instructor_status' ),
+				'payload'  => array(
+					'ID' => 'integer',
+					'status' => 'string',
+				),
 			),
 			'get_approved_instructors_for_select' => array(
 				'callback'   => array( $this, 'get_approved_instructors_for_select' ),
@@ -64,6 +74,10 @@ class Instructor extends AbstractAjaxHandler {
 
 		if ( get_current_user_id() === $ID ) {
 			wp_send_json_error( __( 'Same user will be not able to update status', 'academy' ) );
+		}
+
+		if ( ! in_array( $status, array( 'approved', 'pending', 'remove' ), true ) ) {
+			wp_send_json_error( __( 'Invalid instructor status.', 'academy' ) );
 		}
 
 		// Administrators are always instructors (Role::add_admin_caps()) — never

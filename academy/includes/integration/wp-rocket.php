@@ -13,6 +13,8 @@ class WpRocket extends CachePluginAbstract {
 	protected $plugin = 'wp-rocket/wp-rocket.php';
 
 	public function do_not_cache() {
-		Helper::maybe_define_constant( 'DONOTCACHEPAGE', true );
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- standard constant read by page-cache plugins.
+		}
 	}
 }

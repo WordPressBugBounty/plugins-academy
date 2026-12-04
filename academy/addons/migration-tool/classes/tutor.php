@@ -576,9 +576,11 @@ class Tutor extends Migration implements MigrationInterface {
 				$new_question_type = isset( $question_type_map[ $question->question_type ] ) ? $question_type_map[ $question->question_type ] : 'unknown';
 
 				$question_settings = maybe_unserialize( $question->question_settings );
-				$display_point     = ! empty( $question_settings['show_question_mark'] ) ? 'true' : 'false';
-				$randomize         = ! empty( $question_settings['randomize_question'] ) ? 'true' : 'false';
-				$answer_required   = ! empty( $question_settings['answer_required'] ) ? 'true' : 'false';
+				// Real booleans, not 'true'/'false' strings: the string 'false' is
+				// truthy in both PHP and JS, so it read as "on".
+				$display_point     = ! empty( $question_settings['show_question_mark'] );
+				$randomize         = ! empty( $question_settings['randomize_question'] );
+				$answer_required   = ! empty( $question_settings['answer_required'] );
 
 				$array = array(
 					'quiz_id'           => (int) $quiz_id,

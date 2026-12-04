@@ -43,14 +43,25 @@ class Customizer {
 		$customizer_css .= $singleBooking;
 		$customizer_css .= $singleCourse;
 		$customizer_css .= $learnPage;
-		return \Academy\Helper::minify_css( $customizer_css );
+		return self::safe_css( \Academy\Helper::minify_css( $customizer_css ) );
 	}
 
 	public function get_dashboard_dynamic_css() {
 		$customizer_css = '';
 		$frontendCourse   = apply_filters( 'academy/frontend_dashboard_styles', Customizer\Style\FrontendDashboard::get_css() );
 		$customizer_css .= $frontendCourse;
-		return \Academy\Helper::minify_css( $customizer_css );
+		return self::safe_css( \Academy\Helper::minify_css( $customizer_css ) );
+	}
+
+	/**
+	 * The values are validated when saved; this is the last line of defence at
+	 * output. Nothing in the CSS may close the <style> element it is printed in.
+	 *
+	 * @param string $css Generated CSS.
+	 * @return string
+	 */
+	private static function safe_css( $css ) {
+		return str_replace( '<', '', wp_strip_all_tags( (string) $css ) );
 	}
 
 	public function styles_loaded() {

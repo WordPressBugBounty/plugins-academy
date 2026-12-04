@@ -41,22 +41,22 @@ class Autoload {
 	/**
 	 * Register autoload directories for namespaces.
 	 *
-	 * @param string $namespace Namespace to autoload.
+	 * @param string $namespace_prefix Namespace to autoload.
 	 * @param string $directory Directory path for the namespace.
 	 */
-	public function add_namespace_directory( $namespace, $directory ) {
-		$this->autoload_directories[ $namespace ] = $directory;
+	public function add_namespace_directory( $namespace_prefix, $directory ) {
+		$this->autoload_directories[ $namespace_prefix ] = $directory;
 	}
 
 	/**
 	 * Autoload classes.
 	 *
-	 * @param string $class Class name.
+	 * @param string $class_name Class name.
 	 */
-	public function autoload( $class ) {
+	public function autoload( $class_name ) {
 		foreach ( $this->autoload_directories as $namespace => $directory ) {
-			if ( 0 === strpos( $class, $namespace ) ) {
-				$class_to_load = $class;
+			if ( 0 === strpos( $class_name, $namespace ) ) {
+				$class_to_load = $class_name;
 				$filename = strtolower(
 					preg_replace(
 						[ '/^' . $namespace . '\\\/', '/([a-z])([A-Z])/', '/_/', '/\\\/' ],

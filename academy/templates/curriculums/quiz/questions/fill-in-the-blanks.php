@@ -5,6 +5,5 @@ if ( ! defined( 'ABSPATH' ) ) {
 ?>
 
 <?php
-	// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-	echo $processQuestion;
+	echo '<div class="academy-blanks">' . wp_kses( $processQuestion, \AcademyQuizzes\Helper::fill_in_the_blanks_allowed_html() ) . '</div>';
 

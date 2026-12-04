@@ -44,7 +44,8 @@ class AttachmentDownload extends AbstractAjaxHandler {
 				'object_id'     => 'integer',
 				'attachment_id' => 'integer',
 			),
-			wp_unslash( $_GET ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			// Only the four parameters this action takes are read from the query string.
+			array_intersect_key( wp_unslash( $_GET ), array_flip( array( 'type', 'course_id', 'object_id', 'attachment_id' ) ) ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitized by Sanitizer::sanitize_payload() below.
 		);
 
 		$type          = $payload['type'] ?? '';
@@ -61,7 +62,7 @@ class AttachmentDownload extends AbstractAjaxHandler {
 			wp_send_json_error( array( 'message' => __( 'Access Denied', 'academy' ) ), 403 );
 		}
 
-		if ( $attachment_id !== $this->get_object_attachment_id( $type, $object_id ) ) {
+		if ( ! in_array( $attachment_id, $this->get_object_attachment_ids( $type, $object_id ), true ) ) {
 			wp_send_json_error( array( 'message' => __( 'Access Denied', 'academy' ) ), 403 );
 		}
 
@@ -72,18 +73,20 @@ class AttachmentDownload extends AbstractAjaxHandler {
 	}
 
 	/**
-	 * The attachment ID actually stored against the lesson/assignment, so a
+	 * The attachment IDs actually stored against the lesson/assignment, so a
 	 * logged-in student with legitimate access to one lesson/assignment can't
 	 * pass an unrelated attachment_id to probe/download arbitrary media.
+	 * A lesson can hold several files (Multimedia Attachment add-on).
 	 *
 	 * @param string $type
 	 * @param int    $object_id
+	 * @return int[]
 	 */
-	protected function get_object_attachment_id( string $type, int $object_id ): int {
+	protected function get_object_attachment_ids( string $type, int $object_id ): array {
 		if ( 'lesson' === $type ) {
-			return (int) Helper::get_lesson_meta( $object_id, 'attachment' );
+			return Helper::get_lesson_attachment_ids( $object_id );
 		}
 
-		return (int) get_post_meta( $object_id, 'academy_assignment_attachment', true );
+		return [ (int) get_post_meta( $object_id, 'academy_assignment_attachment', true ) ];
 	}
 }

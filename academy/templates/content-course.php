@@ -1,17 +1,18 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly
 }
 
 
-	$column_per_row = (array) Academy\Helper::get_settings( 'course_archive_courses_per_row', array(
+	$academy_column_per_row = (array) Academy\Helper::get_settings( 'course_archive_courses_per_row', array(
 		'desktop' => 3,
 		'tablet' => 2,
 		'mobile' => 1,
 	));
-	$grid_class = ! empty( $grid_class ) ? $grid_class : Academy\Helper::get_responsive_column( $column_per_row );
+	$academy_grid_class = ! empty( $grid_class ) ? $grid_class : Academy\Helper::get_responsive_column( $academy_column_per_row );
 	?>
-<div class="<?php echo esc_attr( $grid_class ); ?>">
+<div class="<?php echo esc_attr( $academy_grid_class ); ?>">
 	<div class="academy-course">
 		<?php
 			do_action( 'academy/templates/before_course_loop' );

@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.WP.DiscouragedFunctions.wp_reset_query_wp_reset_query -- required by legacy template loop structure
 /**
  * [academy_enrolled_courses] — the current user's enrolled courses as a grid.
  *
@@ -106,9 +107,7 @@ class AcademyEnrolledCourses {
 			'mobile'  => 12,
 		) );
 
-		wp_reset_query();
-		// phpcs:ignore WordPress.WP.DiscouragedFunctions.query_posts_query_posts
-		query_posts( apply_filters( 'academy_enrolled_courses_shortcode_args', $query_args ) );
+		$courses_query = new \WP_Query( apply_filters( 'academy_enrolled_courses_shortcode_args', $query_args ) );
 
 		$output = self::render(
 			'courses.php',
@@ -116,10 +115,9 @@ class AcademyEnrolledCourses {
 				'grid_class'     => $grid_class,
 				'has_pagination' => $pagination,
 				'paged'          => $paged,
+				'courses_query'  => $courses_query,
 			)
 		);
-
-		wp_reset_query();
 
 		return $output;
 	}

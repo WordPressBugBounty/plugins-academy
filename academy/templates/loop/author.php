@@ -16,10 +16,10 @@ global $authordata;
 			if ( Academy\Helper::get_settings( 'is_show_public_profile' ) ) :
 				?>
 			<a href="<?php echo esc_url( home_url( '/author/' . $authordata->user_nicename ) ); ?>">
-				<?php echo get_the_author(); ?>
+				<?php echo esc_html( get_the_author() ); ?>
 			</a>
 			<?php else : ?>
-				<?php echo get_the_author(); ?>
+				<?php echo esc_html( get_the_author() ); ?>
 			<?php endif; ?>
 		</span>
 	</div>

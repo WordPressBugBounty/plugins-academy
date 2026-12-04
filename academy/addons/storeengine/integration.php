@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter -- only $wpdb-prefixed internal table names are interpolated; values use $wpdb->prepare()
 
 namespace AcademyStoreEngine;
 
@@ -67,7 +68,8 @@ class Integration {
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom query with no WP API equivalent
 		$integration_id = $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT integration_id FROM $table WHERE provider = %s AND product_id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				'SELECT integration_id FROM %i WHERE provider = %s AND product_id = %d',
+				$table,
 				'storeengine/academylms',
 				$product_id
 			)

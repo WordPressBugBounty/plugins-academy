@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly
 }
@@ -12,8 +13,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 		 * @Hooked - academy_course_loop_footer_inner_rating - 11
 		 * @Hooked - academy_course_loop_footer_inner_price - 10
 		 */
-		$card_style = Academy\Helper::get_settings( 'course_card_style' );
-		do_action( 'academy/templates/course_loop_footer_inner', $card_style );
+		$academy_card_style = Academy\Helper::get_settings( 'course_card_style' );
+		do_action( 'academy/templates/course_loop_footer_inner', $academy_card_style );
 		do_action( 'academy/templates/after_course_loop_footer_inner' );
 	?>
 </div>

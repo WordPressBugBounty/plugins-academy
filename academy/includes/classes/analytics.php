@@ -36,19 +36,25 @@ class Analytics {
 
 	public function get_total_number_of_enrolled_courses( $user_id = 0 ) {
 		global $wpdb;
-		$query = $wpdb->prepare(
-			"SELECT COUNT(ID) 
-			FROM {$wpdb->posts} 
-			WHERE post_type = %s 
-			AND post_status = %s",
-			'academy_enrolled',
-			'completed'
-		);
+		// The optional condition is a literal fragment with its own placeholder;
+		// every value is bound by the single prepare() call.
+		$args      = array( 'academy_enrolled', 'completed' );
+		$condition = '';
 		if ( $user_id ) {
-			$query .= $wpdb->prepare( ' AND post_author = %d', $user_id );
+			$condition = ' AND post_author = %d';
+			$args[]    = $user_id;
 		}
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
-		$results = $wpdb->get_var( $query );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $condition only holds the literal fragment above; all values are bound by prepare().
+		$results = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(ID)
+				FROM {$wpdb->posts}
+				WHERE post_type = %s
+				AND post_status = %s{$condition}",
+				$args
+			)
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		return (int) $results;
 	}
 	public static function get_total_number_of_completed_courses() {
@@ -56,7 +62,7 @@ class Analytics {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$number_of_completed = $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(comment_ID), 
+				"SELECT COUNT(comment_ID)
 			FROM	{$wpdb->comments} 
 			WHERE 	comment_agent = %s 
 					AND comment_type = %s 
@@ -170,13 +176,20 @@ class Analytics {
 
 	public function get_total_number_of_reviews( $user_id = 0 ) {
 		global $wpdb;
-		$query = $wpdb->prepare( "SELECT COUNT(comment_ID) FROM {$wpdb->comments} WHERE comment_type =%s", 'academy_courses' );
-
+		$args      = array( 'academy_courses' );
+		$condition = '';
 		if ( $user_id ) {
-			$query .= $wpdb->prepare( ' AND user_id =%d', $user_id );
+			$condition = ' AND user_id = %d';
+			$args[]    = $user_id;
 		}
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
-		$results = $wpdb->get_var( $query );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $condition only holds the literal fragment above; all values are bound by prepare().
+		$results = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(comment_ID) FROM {$wpdb->comments} WHERE comment_type = %s{$condition}",
+				$args
+			)
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		return (int) $results;
 	}
 

@@ -40,6 +40,7 @@ trait Courses {
 							ON {$wpdb->comments}.comment_ID = {$wpdb->commentmeta}.comment_id
 			WHERE 	{$wpdb->comments}.comment_post_ID = %d
 					AND {$wpdb->comments}.comment_type = %s
+					AND {$wpdb->comments}.comment_approved = '1'
 					AND meta_key = %s;
 			",
 				$course_id,
@@ -61,6 +62,7 @@ trait Courses {
 								ON comments.comment_ID = commentmeta.comment_id
 				WHERE	comments.comment_post_ID = %d 
 						AND comments.comment_type = %s
+						AND comments.comment_approved = '1'
 						AND commentmeta.meta_key = %s
 				GROUP BY commentmeta.meta_value;
 				",
@@ -115,7 +117,7 @@ trait Courses {
 					LEFT JOIN {$wpdb->users}
 					ON {$wpdb->comments}.user_id = {$wpdb->users}.ID
 			WHERE 	{$wpdb->comments}.comment_post_ID = %d 
-					AND comment_type = 'academy_courses' AND meta_key = 'academy_rating'
+					AND comment_type = 'academy_courses' AND comment_approved = '1' AND meta_key = 'academy_rating'
 			ORDER BY comment_ID DESC
 			LIMIT 	%d, %d;
 			",
@@ -146,6 +148,7 @@ trait Courses {
 					INNER JOIN {$wpdb->comments} reviews
 							ON courses.meta_value = reviews.comment_post_ID
 						   AND reviews.comment_type = 'academy_courses'
+						   AND reviews.comment_approved = '1'
 					INNER JOIN {$wpdb->commentmeta} rating
 							ON reviews.comment_ID = rating.comment_id
 						   AND rating.meta_key = 'academy_rating'
@@ -208,7 +211,12 @@ trait Courses {
 
 		do_action( 'academy/course/before_enroll', $course_id );
 
-		$title = __( 'Course Enrolled', 'academy' ) . ' ' . gmdate( get_option( 'date_format' ) ) . ' @ ' . gmdate( get_option( 'time_format' ) );
+		$title = sprintf(
+			/* translators: 1: enrollment date, 2: enrollment time */
+			__( 'Course Enrolled %1$s @ %2$s', 'academy' ),
+			gmdate( get_option( 'date_format' ) ),
+			gmdate( get_option( 'time_format' ) )
+		);
 
 		$enrolment_status = 'completed';
 
@@ -241,11 +249,7 @@ trait Courses {
 			}
 		}
 
-		// Handle errors
 		if ( is_wp_error( $enroll_id ) ) {
-			if ( defined( 'WP_DEBUG_LOG' ) && WP_DEBUG_LOG ) {
-				error_log( 'Enrollment failed: ' . $enroll_id->get_error_message() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- opt-in debug log only.
-			}
 			return false;
 		}
 
@@ -322,28 +326,29 @@ trait Courses {
 
 			do_action( 'academy/course/is_enrolled_before', $course_id, $user_id );
 
-			$query = $wpdb->prepare(
-				"SELECT ID,
-					post_author,
-					post_date,
-					post_date_gmt,
-					post_title,
-					post_status as enrolled_status
-				FROM {$wpdb->posts}
-				WHERE post_type = %s
-					AND post_parent = %d
-					AND post_author = %d",
-				'academy_enrolled',
-				$course_id,
-				$user_id
-			);
-
+			$args      = array( 'academy_enrolled', $course_id, $user_id );
+			$condition = '';
 			if ( 'completed' === $status ) {
-				$query .= $wpdb->prepare( ' AND post_status = %s', $status );
+				$condition = ' AND post_status = %s';
+				$args[]    = $status;
 			}
-			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom query with no WP API equivalent
-			$getEnrolled = $wpdb->get_row( $query );// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-			// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter -- custom query with no WP API equivalent; $condition only holds the literal fragment above, all values are bound by prepare().
+			$getEnrolled = $wpdb->get_row(
+				$wpdb->prepare(
+					"SELECT ID,
+						post_author,
+						post_date,
+						post_date_gmt,
+						post_title,
+						post_status as enrolled_status
+					FROM {$wpdb->posts}
+					WHERE post_type = %s
+						AND post_parent = %d
+						AND post_author = %d{$condition}",
+					$args
+				)
+			);
+			// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter
 
 			return apply_filters( 'academy/course/is_enrolled', $getEnrolled, $course_id, $user_id );
 		}//end if
@@ -353,6 +358,15 @@ trait Courses {
 	public static function get_course_product_id( $course_id ) {
 		$product_id = (int) get_post_meta( $course_id, 'academy_course_product_id', true );
 		return apply_filters( 'academy/course/get_course_product_id', $product_id, $course_id );
+	}
+
+	/**
+	 * The statuses an enrollment can have.
+	 *
+	 * @return string[]
+	 */
+	public static function enrollment_statuses() {
+		return array_values( array_filter( (array) apply_filters( 'academy/enrollment_statuses', array( 'completed', 'pending', 'processing', 'on-hold', 'cancel' ) ), 'is_string' ) );
 	}
 
 	public static function update_enrollment_status( $course_id, $enrolled_id, $user_id, $status = 'completed' ) {
@@ -437,6 +451,61 @@ trait Courses {
 		}
 
 		return apply_filters( 'academy/is_completed_course', false, $course_id, $user_id );
+	}
+
+	/**
+	 * Whether a user has progressed far enough to review a course: an admin,
+	 * or an enrolled learner who completed the course or reached the
+	 * "minimum course completion on review" percentage. The review on/off
+	 * settings are checked separately.
+	 *
+	 * @param int $course_id Course ID.
+	 * @param int $user_id   User ID.
+	 *
+	 * @return bool
+	 */
+	public static function can_user_review_course( $course_id, $user_id ) {
+		$course_id = (int) $course_id;
+		$user_id   = (int) $user_id;
+
+		if ( user_can( $user_id, 'manage_options' ) ) {
+			$can_review = true;
+		} elseif ( ! $user_id || ! self::is_enrolled( $course_id, $user_id ) ) {
+			$can_review = false;
+		} elseif ( self::is_completed_course( $course_id, $user_id ) ) {
+			$can_review = true;
+		} else {
+			$required   = (float) self::get_settings( 'minimum_course_completion_on_review', 0 );
+			$completed  = (float) self::get_percentage_of_completed_topics_by_student_and_course_id( $user_id, $course_id );
+			$can_review = $completed >= $required;
+		}
+
+		/**
+		 * Filters whether a user may submit a review for a course.
+		 *
+		 * @param bool $can_review Whether the user may review.
+		 * @param int  $course_id  Course ID.
+		 * @param int  $user_id    User ID.
+		 */
+		return (bool) apply_filters( 'academy/can_user_review_course', $can_review, $course_id, $user_id );
+	}
+
+	/**
+	 * The error shown when can_user_review_course() refuses a review.
+	 *
+	 * @return string
+	 */
+	public static function get_review_not_allowed_message() {
+		$required = (int) self::get_settings( 'minimum_course_completion_on_review', 0 );
+		if ( $required > 0 ) {
+			return sprintf(
+				/* translators: %d: minimum course completion percentage. */
+				__( 'You must enroll in this course and complete at least %d%% of it before submitting a review.', 'academy' ),
+				$required
+			);
+		}
+
+		return __( 'You must enroll in this course before submitting a review.', 'academy' );
 	}
 
 	public static function get_the_course_category( $ID ) {
@@ -581,6 +650,19 @@ trait Courses {
 
 	public static function get_wishlist_courses_by_user( $user_id, $post_status = 'publish' ) {
 		$course_ids = self::get_wishlist_courses_ids_by_user( $user_id );
+		// A private course only shows up for people who may open it: its
+		// editors, and students enrolled in it. Everyone else sees published ones.
+		$course_ids = array_values(
+			array_filter(
+				$course_ids,
+				static function ( $course_id ) use ( $user_id ) {
+					if ( 'private' !== get_post_status( $course_id ) ) {
+						return true;
+					}
+					return user_can( $user_id, 'edit_post', (int) $course_id ) || self::is_enrolled( (int) $course_id, (int) $user_id );
+				}
+			)
+		);
 		if ( count( $course_ids ) ) {
 			$course_args = array(
 				'post_type'      => [ 'academy_courses', 'alms_course_bundle' ],
@@ -721,6 +803,54 @@ trait Courses {
 		return $integration ? $integration->price->get_price_html() : '';
 	}
 
+	/**
+	 * Query parts for filtering courses by type (free / paid / public...).
+	 *
+	 * The saved `academy_course_type` meta is not the whole story: an
+	 * integration can change a course's displayed type at runtime (e.g. a
+	 * StoreEngine membership makes a "free" course paid, see the
+	 * `academy/course/get_course_type` filter). Integrations adjust the parts
+	 * through `academy/course/type_query` so the filter matches what the course
+	 * card shows.
+	 *
+	 * @param string[] $types Selected types.
+	 * @return array{meta: array[], args: array} `meta` clauses to AND with the
+	 *         other meta clauses, `args` to merge into the WP_Query args.
+	 */
+	public static function course_type_query( $types ) {
+		$types = array_values( (array) $types );
+		return apply_filters(
+			'academy/course/type_query',
+			array(
+				'meta' => array(
+					array(
+						'key'     => 'academy_course_type',
+						'value'   => $types,
+						'compare' => 'IN',
+					),
+				),
+				'args' => array(),
+			),
+			$types
+		);
+	}
+
+	/**
+	 * Merge the WP_Query args from course_type_query() into existing ones.
+	 *
+	 * @param array $args  Query args.
+	 * @param array $extra Args from course_type_query().
+	 * @return array
+	 */
+	public static function merge_course_type_args( $args, $extra ) {
+		foreach ( $extra as $key => $value ) {
+			$args[ $key ] = ( isset( $args[ $key ] ) && is_array( $args[ $key ] ) && is_array( $value ) )
+				? array_values( array_unique( array_merge( $args[ $key ], $value ) ) )
+				: $value;
+		}
+		return $args;
+	}
+
 	public static function get_course_type( $course_id ) {
 		$course_type = get_post_meta( $course_id, 'academy_course_type', true );
 		return apply_filters( 'academy/course/get_course_type', $course_type, $course_id );
@@ -835,15 +965,15 @@ trait Courses {
 				);
 			} elseif ( 'embedded' === $type ) {
 				$embed = Helper::parse_embedded_url( $intro_video[1] );
-				$output .= sprintf( '<div class="academy-embed-responsive"><iframe class="academy-embed-responsive-item" src="%s" webkitallowfullscreen mozallowfullscreen allowfullscreen></iframe></div>', esc_url( $embed['url'] ) );
+				$output .= sprintf( '<div class="academy-embed-responsive"><iframe class="academy-embed-responsive-item" src="%s" webkitallowfullscreen mozallowfullscreen allowfullscreen></iframe></div>', esc_url( Helper::allowed_video_embed_url( $embed['url'] ) ) );
 			} elseif ( 'youtube' === $type || 'vimeo' === $type ) {
 				$embed = Helper::get_basic_url_to_embed_url( $intro_video[1] );
-				$output .= sprintf( '<div class="academy-plyr plyr__video-embed" id="academyPlayer"><iframe src="%s" webkitallowfullscreen mozallowfullscreen allowfullscreen></iframe></div>', esc_url( $embed['url'] ) );
+				$output .= sprintf( '<div class="academy-plyr plyr__video-embed" id="academyPlayer"><iframe src="%s" webkitallowfullscreen mozallowfullscreen allowfullscreen></iframe></div>', esc_url( Helper::allowed_video_embed_url( $embed['url'] ) ) );
 			} elseif ( 'shortcode' === $type ) {
-				$output .= do_shortcode( $intro_video[1] );
+				$output .= Helper::render_video_shortcode( $intro_video[1] );
 			} else {
 				$embed = Helper::get_basic_url_to_embed_url( $intro_video[1] );
-				$output .= sprintf( '<div class="academy-embed-responsive academy-embed-responsive-16by9"><iframe class="academy-embed-responsive-item" src="%s" webkitallowfullscreen mozallowfullscreen allowfullscreen></iframe></div>', esc_url( $embed['url'] ) );
+				$output .= sprintf( '<div class="academy-embed-responsive academy-embed-responsive-16by9"><iframe class="academy-embed-responsive-item" src="%s" webkitallowfullscreen mozallowfullscreen allowfullscreen></iframe></div>', esc_url( Helper::allowed_video_embed_url( $embed['url'] ) ) );
 			}//end if
 		}//end if
 		return $output;
@@ -1383,6 +1513,7 @@ trait Courses {
 		}
 		// meta
 		$meta_query = array();
+		$type_query = array( 'args' => array() );
 		if ( count( $data['levels'] ) > 0 ) {
 			$meta_query[] = array(
 				'key'     => 'academy_course_difficulty_level',
@@ -1391,16 +1522,16 @@ trait Courses {
 			);
 		}
 		if ( count( $data['type'] ) > 0 ) {
-			$meta_query[] = array(
-				'key'     => 'academy_course_type',
-				'value'   => $data['type'],
-				'compare' => 'IN',
-			);
+			$type_query = self::course_type_query( $data['type'] );
+			$meta_query = array_merge( $meta_query, $type_query['meta'] );
 		}
 		if ( count( $meta_query ) > 0 ) {
 			$tax_query['relation'] = 'AND';
 			// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
 			$args['meta_query']    = $meta_query;
+		}
+		if ( ! empty( $type_query['args'] ) ) {
+			$args = self::merge_course_type_args( $args, $type_query['args'] );
 		}
 
 		// search
@@ -1576,12 +1707,17 @@ trait Courses {
 
 	public static function update_enroll_status_by_course_ids( $status, $enroll_ids ) {
 		global $wpdb;
-		$enroll_ids = implode( ',', $enroll_ids );
-		$status     = 'complete' === $status ? 'completed' : $status;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$update     = $wpdb->query(
-			$wpdb->prepare( "UPDATE {$wpdb->posts} SET post_status = %s WHERE ID IN (%s)", $status, $enroll_ids )
+		$enroll_ids = array_values( array_filter( array_map( 'absint', (array) $enroll_ids ) ) );
+		if ( empty( $enroll_ids ) ) {
+			return 0;
+		}
+		$status       = 'complete' === $status ? 'completed' : $status;
+		$placeholders = implode( ', ', array_fill( 0, count( $enroll_ids ), '%d' ) );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- placeholders only.
+		$update = $wpdb->query(
+			$wpdb->prepare( "UPDATE {$wpdb->posts} SET post_status = %s WHERE ID IN ( {$placeholders} )", array_merge( array( $status ), $enroll_ids ) )
 		);
+		// phpcs:enable
 		return $update;
 	}
 
@@ -1994,6 +2130,10 @@ trait Courses {
 
 	/**
 	 * Whether $lesson_id is a lesson listed in the curriculum of $course_id.
+	 *
+	 * @param int $lesson_id Lesson ID.
+	 * @param int $course_id Course ID.
+	 * @return bool
 	 */
 	public static function is_lesson_in_course( $lesson_id, $course_id ) {
 		$lesson_id = (int) $lesson_id;
@@ -2084,18 +2224,34 @@ trait Courses {
 	}
 
 	public static function is_course_curriculum( $course_id, $topic_id, $topic_type ): bool {
-		$course_curriculum = get_post_meta( $course_id, 'academy_course_curriculum', true );
+		$course_id = absint( $course_id );
+		$topic_id  = absint( $topic_id );
+		if ( ! $course_id || ! $topic_id || 'academy_courses' !== get_post_type( $course_id ) ) {
+			return false;
+		}
 
-		foreach ( (array) $course_curriculum as $curriculum ) {
+		$course_curriculum = get_post_meta( $course_id, 'academy_course_curriculum', true );
+		if ( ! is_array( $course_curriculum ) ) {
+			return false;
+		}
+
+		foreach ( $course_curriculum as $curriculum ) {
+			if ( ! is_array( $curriculum ) || empty( $curriculum['topics'] ) || ! is_array( $curriculum['topics'] ) ) {
+				continue;
+			}
 			foreach ( $curriculum['topics'] as $topic ) {
-				if ( 'sub-curriculum' === $topic['type'] ) {
+				if ( ! is_array( $topic ) ) {
+					continue;
+				}
+				$type = $topic['type'] ?? '';
+				if ( 'sub-curriculum' === $type && ! empty( $topic['topics'] ) && is_array( $topic['topics'] ) ) {
 					foreach ( $topic['topics'] as $sub_topic ) {
-						if ( (int) $topic_id === (int) $sub_topic['id'] && $topic_type === $sub_topic['type'] ) {
+						if ( is_array( $sub_topic ) && $topic_id === (int) ( $sub_topic['id'] ?? 0 ) && $topic_type === ( $sub_topic['type'] ?? '' ) ) {
 							return true;
 						}
 					}
 				}
-				if ( (int) $topic_id === (int) $topic['id'] && $topic_type === $topic['type'] ) {
+				if ( $topic_id === (int) ( $topic['id'] ?? 0 ) && $topic_type === $type ) {
 					return true;
 				}
 			}

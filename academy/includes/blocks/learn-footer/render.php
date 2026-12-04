@@ -22,33 +22,45 @@ $academy_settings = Settings::get();
 $academy_current  = $academy_learn['current'];
 
 $academy_nav = static function ( $topic, $direction ) {
-	$is_next = 'next' === $direction;
-	$label   = $is_next ? __( 'Next', 'academy' ) : __( 'Previous', 'academy' );
-	$classes = 'academy-learn-footer__nav academy-learn-footer__nav--' . $direction;
-	$arrow   = sprintf( '<span class="academy-icon academy-icon--arrow-%s" aria-hidden="true"></span>', $is_next ? 'right' : 'left' );
+	$is_next   = 'next' === $direction;
+	$label     = $is_next ? __( 'Next', 'academy' ) : __( 'Previous', 'academy' );
+	$classes   = 'academy-learn-footer__nav academy-learn-footer__nav--' . $direction;
+	// Arrow is a fixed decoration — the only variable piece is a two-value
+	// literal (left|right) under our control. Allowing <span class aria-hidden>
+	// via wp_kses is enough to keep the output XSS-proof.
+	$arrow_svg = sprintf( '<span class="academy-icon academy-icon--arrow-%s" aria-hidden="true"></span>', $is_next ? 'right' : 'left' );
+	$arrow     = wp_kses(
+		$arrow_svg,
+		array(
+			'span' => array(
+				'class'       => array(),
+				'aria-hidden' => array(),
+			),
+		)
+	);
 
 	if ( ! $topic || '' === $topic['url'] ) {
 		printf(
 			'<span class="%1$s is-disabled">%2$s<span class="academy-learn-footer__text"><small>%3$s</small><b>%4$s</b></span>%5$s</span>',
 			esc_attr( $classes ),
-			$is_next ? '' : $arrow, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			$is_next ? '' : wp_kses_post( $arrow ),
 			esc_html( $label ),
 			esc_html( $is_next ? __( 'End of course', 'academy' ) : __( 'Start of course', 'academy' ) ),
-			$is_next ? $arrow : '' // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+			$is_next ? wp_kses_post( $arrow ) : ''
 		);
 		return;
 	}
 
 	printf(
-		'<a class="%1$s" href="%2$s" rel="%3$s" %4$s data-wp-on--click="actions.navigate" data-wp-on--mouseenter="actions.prefetch">%5$s<span class="academy-learn-footer__text"><small>%6$s</small><b>%7$s</b></span>%8$s</a>',
+		'<a class="%1$s" href="%2$s" rel="%3$s" data-wp-context="%4$s" data-wp-on--click="actions.navigate" data-wp-on--mouseenter="actions.prefetch">%5$s<span class="academy-learn-footer__text"><small>%6$s</small><b>%7$s</b></span>%8$s</a>',
 		esc_attr( $classes ),
 		esc_url( $topic['url'] ),
 		$is_next ? 'next' : 'prev',
-		wp_interactivity_data_wp_context( [ 'type' => $topic['type'] ] ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		$is_next ? '' : $arrow, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		esc_attr( wp_json_encode( (object) [ 'type' => $topic['type'] ] ) ),
+		$is_next ? '' : wp_kses_post( $arrow ),
 		esc_html( $label ),
 		esc_html( $topic['title'] ),
-		$is_next ? $arrow : '' // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		$is_next ? wp_kses_post( $arrow ) : ''
 	);
 };
 
@@ -61,7 +73,7 @@ $academy_wrapper = get_block_wrapper_attributes(
 	]
 );
 ?>
-<footer <?php echo $academy_wrapper; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+<footer <?php echo wp_kses_data( $academy_wrapper ); ?>>
 	<?php $academy_nav( $academy_learn['previous'], 'previous' ); ?>
 
 	<?php if ( $academy_settings['markComplete'] && $academy_current && $academy_learn['loggedIn'] && $academy_current['accessible'] ) : ?>
@@ -69,13 +81,11 @@ $academy_wrapper = get_block_wrapper_attributes(
 			type="button"
 			class="academy-learn-footer__complete<?php echo $academy_current['completed'] ? ' is-completed' : ''; ?>"
 			<?php
-			echo wp_interactivity_data_wp_context( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-				[
-					'key'  => $academy_current['key'],
-					'id'   => $academy_current['id'],
-					'type' => $academy_current['type'],
-				]
-			);
+			echo 'data-wp-context="' . esc_attr( wp_json_encode( (object) [
+				'key'  => $academy_current['key'],
+				'id'   => $academy_current['id'],
+				'type' => $academy_current['type'],
+			] ) ) . '"';
 			?>
 			data-wp-on--click="actions.toggleComplete"
 			data-wp-class--is-completed="state.isCompleted"

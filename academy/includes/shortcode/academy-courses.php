@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.WP.DiscouragedFunctions.wp_reset_query_wp_reset_query -- required by legacy template loop structure
 namespace Academy\Shortcode;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -9,11 +10,10 @@ class AcademyCourses {
 	public function __construct() {
 		add_shortcode( 'academy_courses', array( $this, 'academy_courses' ) );
 	}
-	public function academy_courses( $atts, $content = '' ) {
+	public function academy_courses( $atts ) {
 		$courses_per_row = \Academy\Helper::get_settings( 'course_archive_courses_per_row' );
 		$order_by = \Academy\Helper::get_settings( 'course_archive_courses_order' ) ?? '';
-		// phpcs:ignore WordPress.PHP.DontExtract.extract_extract
-		extract(shortcode_atts(array(
+		$attributes = shortcode_atts(array(
 			'ids'               => '',
 			'exclude_ids'       => '',
 			'category'          => '',
@@ -27,7 +27,23 @@ class AcademyCourses {
 			'count'             => (int) \Academy\Helper::get_settings( 'course_archive_courses_per_page' ) ?? 3,
 			'column_per_row'    => (int) $courses_per_row->desktop ?? 3,
 			'has_pagination'    => false
-		), $atts));
+		), $atts);
+
+		$ids            = $attributes['ids'];
+		$exclude_ids    = $attributes['exclude_ids'];
+		$category       = $attributes['category'];
+		$cat_not_in     = $attributes['cat_not_in'];
+		$tag            = $attributes['tag'];
+		$tag_not_in     = $attributes['tag_not_in'];
+		$course_level   = $attributes['course_level'];
+		$price_type     = $attributes['price_type'];
+		$orderby        = $attributes['orderby'];
+		$order          = $attributes['order'];
+		$count          = $attributes['count'];
+		$has_pagination = $attributes['has_pagination'];
+		// The grid divides by this, so anything but a positive number falls back.
+		$column_per_row = absint( $attributes['column_per_row'] );
+		$column_per_row = $column_per_row ? $column_per_row : max( 1, absint( $courses_per_row->desktop ?? 3 ) );
 		$args = [
 			'post_type'   => apply_filters( 'academy/get_course_archive_post_types', [ 'academy_courses' ] ),
 			'post_status' => 'publish',
@@ -171,25 +187,23 @@ class AcademyCourses {
 			}
 		}
 
-		wp_reset_query();
-		// phpcs:ignore WordPress.WP.DiscouragedFunctions.query_posts_query_posts
-		query_posts( apply_filters( 'academy_courses_shortcode_args', $args ) );
+		$courses_query = new \WP_Query( apply_filters( 'academy_courses_shortcode_args', $args ) );
 
 		ob_start();
 
-		echo '<div class="academy-courses academy-courses--grid"' . $attr_str . '>'; //phpcs:ignore
+		echo '<div class="academy-courses academy-courses--grid"' . $attr_str . '>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $attr_str is built above from fixed data-* names and esc_attr() values.
 		echo '<div class="academy-courses__body">';
 		echo '<div class="academy-row">';
 
-		if ( have_posts() ) {
+		if ( $courses_query->have_posts() ) {
 			// Load posts loop.
-			while ( have_posts() ) {
-				the_post();
+			while ( $courses_query->have_posts() ) {
+				$courses_query->the_post();
 				\Academy\Helper::get_template( 'content-course.php', array( 'grid_class' => $grid_class ) );
 			}
 			wp_reset_postdata();
 			if ( $has_pagination ) {
-				\Academy\Helper::get_template( 'archive/pagination.php' );
+				\Academy\Helper::get_template( 'archive/pagination.php', array( 'max_num_pages' => $courses_query->max_num_pages ) );
 			}
 		} else {
 			\Academy\Helper::get_template( 'archive/course-none.php' );
@@ -200,7 +214,6 @@ class AcademyCourses {
 		echo '</div>';
 
 		$output = ob_get_clean();
-		wp_reset_query();
 
 		return $output;
 	}

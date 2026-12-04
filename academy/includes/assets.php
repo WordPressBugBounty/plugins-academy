@@ -127,11 +127,10 @@ class Assets extends ScriptsBase {
 		$this->load_web_font_and_icon();
 		$dependencies = include ACADEMY_ASSETS_DIR_PATH . sprintf( 'build/frontendCommon.%s.asset.php', ACADEMY_VERSION );
 		// CSS
-		wp_enqueue_style( 'academy-plyr', ACADEMY_ASSETS_URI . 'lib/css/plyr.css', array(), filemtime( ACADEMY_ASSETS_DIR_PATH . 'lib/css/plyr.css' ), 'all' );
+		$this->enqueue_plyr();
 		wp_enqueue_style( 'academy-common-styles', ACADEMY_ASSETS_URI . 'build/frontendCommon.css', array(), filemtime( ACADEMY_ASSETS_DIR_PATH . 'build/frontendCommon.css' ), 'all' );
 		// js
 		wp_enqueue_script( 'academy-sticksy', ACADEMY_ASSETS_URI . 'lib/js/sticksy.min.js', array( 'jquery' ), $dependencies['version'], false );
-		wp_enqueue_script( 'academy-plyr', ACADEMY_ASSETS_URI . 'lib/js/plyr.js', array( 'jquery' ), $dependencies['version'], false );
 
 		// JS
 		if ( apply_filters( 'academy/is_load_common_js_scripts', true ) ) {
@@ -179,9 +178,7 @@ class Assets extends ScriptsBase {
 		$dependencies = include ACADEMY_ASSETS_DIR_PATH . sprintf( 'build/frontendCurriculums.%s.asset.php', ACADEMY_VERSION );
 
 		// CSS
-		wp_enqueue_style( 'academy-plyr', ACADEMY_ASSETS_URI . 'lib/css/plyr.css', array(), filemtime( ACADEMY_ASSETS_DIR_PATH . 'lib/css/plyr.css' ), 'all' );
-		// js
-		wp_enqueue_script( 'academy-plyr', ACADEMY_ASSETS_URI . 'lib/js/plyr.js', array( 'jquery' ), $dependencies['version'], false );
+		$this->enqueue_plyr();
 
 		wp_enqueue_style( 'academy-course-lessons-styles', ACADEMY_ASSETS_URI . 'build/frontendCurriculums.css', array(), filemtime( ACADEMY_ASSETS_DIR_PATH . 'build/frontendCurriculums.css' ), 'all' );
 
@@ -205,8 +202,7 @@ class Assets extends ScriptsBase {
 
 		$dependencies = include ACADEMY_ASSETS_DIR_PATH . sprintf( 'build/frontendPhpCurriculums.%s.asset.php', ACADEMY_VERSION );
 
-		wp_enqueue_style( 'academy-plyr', ACADEMY_ASSETS_URI . 'lib/css/plyr.css', array(), filemtime( ACADEMY_ASSETS_DIR_PATH . 'lib/css/plyr.css' ), 'all' );
-		wp_enqueue_script( 'academy-plyr', ACADEMY_ASSETS_URI . 'lib/js/plyr.js', array( 'jquery' ), $dependencies['version'], false );
+		$this->enqueue_plyr();
 
 		wp_enqueue_style( 'academy-course-php-render-lessons-styles', ACADEMY_ASSETS_URI . 'build/frontendPhpCurriculums.css', array(), filemtime( ACADEMY_ASSETS_DIR_PATH . 'build/frontendCurriculums.css' ), 'all' );
 
@@ -225,6 +221,32 @@ class Assets extends ScriptsBase {
 		// No web font is loaded and no font family is set: text follows the
 		// theme on the front end and WordPress in wp-admin.
 		wp_enqueue_style( 'academy-icon', ACADEMY_ASSETS_URI . 'lib/css/academy-icon.css', array(), filemtime( ACADEMY_ASSETS_DIR_PATH . 'lib/css/academy-icon.css' ), 'all' );
+	}
+
+	/**
+	 * Enqueue the bundled Plyr library.
+	 *
+	 * Plyr's defaults fetch its icon sprite and a blank video from
+	 * cdn.plyr.io, so both are pointed at the copies shipped in
+	 * assets/lib/plyr/ before any player is created.
+	 *
+	 * @return void
+	 */
+	public function enqueue_plyr() {
+		// Several asset groups can load on one page; add the inline defaults once.
+		if ( wp_script_is( 'academy-plyr', 'enqueued' ) ) {
+			return;
+		}
+		wp_enqueue_style( 'academy-plyr', ACADEMY_ASSETS_URI . 'lib/css/plyr.css', array(), filemtime( ACADEMY_ASSETS_DIR_PATH . 'lib/css/plyr.css' ), 'all' );
+		wp_enqueue_script( 'academy-plyr', ACADEMY_ASSETS_URI . 'lib/js/plyr.js', array( 'jquery' ), filemtime( ACADEMY_ASSETS_DIR_PATH . 'lib/js/plyr.js' ), false );
+		wp_add_inline_script(
+			'academy-plyr',
+			sprintf(
+				'if(window.Plyr){Plyr.defaults.iconUrl=%s;Plyr.defaults.blankVideo=%s;}',
+				wp_json_encode( ACADEMY_ASSETS_URI . 'lib/plyr/plyr.svg' ),
+				wp_json_encode( ACADEMY_ASSETS_URI . 'lib/plyr/blank.mp4' )
+			)
+		);
 	}
 
 	/**
@@ -252,18 +274,101 @@ class Assets extends ScriptsBase {
 			return;
 		}
 
-		$is_learn_page = $this->is_course_lesson_page() || $this->is_course_php_render_lesson_page();
-		if ( ! $is_learn_page ) {
+		// The learn page uses Academy's own fonts and colours, not the theme's.
+		if ( $this->is_course_lesson_page() || $this->is_course_php_render_lesson_page() ) {
+			// The page is wrapped in the theme's own header/footer -- it needs the
+			// theme's CSS, so leave every stylesheet in place.
+			if ( ! \Academy\Helper::get_settings( 'is_enabled_lessons_theme_header_footer', false ) ) {
+				$this->dequeue_active_theme_styles();
+			}
 			return;
 		}
 
-		// The page is wrapped in the theme's own header/footer -- it needs the
-		// theme's CSS, so leave every stylesheet in place.
-		if ( \Academy\Helper::get_settings( 'is_enabled_lessons_theme_header_footer', false ) ) {
+		// The course single page keeps the theme's CSS; it only needs Academy's
+		// colours mapped onto the theme's button style.
+		if ( ! is_singular( 'academy_courses' ) ) {
 			return;
 		}
 
-		$this->dequeue_active_theme_styles();
+		$bridge = $this->extract_theme_button_style( $this->get_active_theme_css() );
+		if ( '' !== $bridge ) {
+			wp_register_style( 'academy-theme-bridge', false, array(), ACADEMY_VERSION );
+			wp_enqueue_style( 'academy-theme-bridge' );
+			wp_add_inline_style( 'academy-theme-bridge', wp_strip_all_tags( $bridge ) );
+		}
+	}
+
+	/**
+	 * Handles of the enqueued stylesheets served from the active theme's own
+	 * directory (parent or child).
+	 *
+	 * @return string[]
+	 */
+	protected function get_active_theme_style_handles() {
+		$styles = wp_styles();
+		if ( ! $styles instanceof \WP_Styles ) {
+			return array();
+		}
+
+		$theme_uris = array_unique( array_filter( array(
+			get_template_directory_uri(),
+			get_stylesheet_directory_uri(),
+		) ) );
+
+		$handles = array();
+		foreach ( $styles->registered as $handle => $style ) {
+			if ( empty( $style->src ) || ! is_string( $style->src ) ) {
+				continue;
+			}
+			foreach ( $theme_uris as $theme_uri ) {
+				if ( false !== strpos( $style->src, $theme_uri ) ) {
+					$handles[] = $handle;
+					break;
+				}
+			}
+		}
+
+		return $handles;
+	}
+
+	/**
+	 * The CSS of the active theme's enqueued stylesheets, in print order: each
+	 * stylesheet file (where themes such as Hello Elementor keep their colours
+	 * and fonts) followed by the inline CSS attached to it (where
+	 * customizer-driven themes such as Astra put theirs).
+	 *
+	 * @return string
+	 */
+	protected function get_active_theme_css() {
+		$styles = wp_styles();
+		$dirs   = array(
+			get_stylesheet_directory_uri() => get_stylesheet_directory(),
+			get_template_directory_uri()   => get_template_directory(),
+		);
+		$css    = '';
+		foreach ( $this->get_active_theme_style_handles() as $handle ) {
+			if ( ! in_array( $handle, $styles->queue, true ) ) {
+				continue;
+			}
+
+			$src = strtok( $styles->registered[ $handle ]->src, '?' );
+			foreach ( $dirs as $uri => $dir ) {
+				if ( 0 !== strpos( $src, $uri . '/' ) ) {
+					continue;
+				}
+				$path = realpath( $dir . substr( $src, strlen( $uri ) ) );
+				// Only real .css files inside the theme, and not huge bundles.
+				if ( $path && 0 === strpos( wp_normalize_path( $path ), wp_normalize_path( realpath( $dir ) ) ) && '.css' === substr( $path, -4 ) && filesize( $path ) <= 512 * KB_IN_BYTES ) {
+					$css .= (string) file_get_contents( $path ) . "\n"; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local theme file.
+				}
+				break;
+			}
+
+			$inline = $styles->get_data( $handle, 'after' );
+			$css   .= is_array( $inline ) ? implode( "\n", $inline ) . "\n" : '';
+		}//end foreach
+
+		return $css;
 	}
 
 	/**
@@ -276,29 +381,135 @@ class Assets extends ScriptsBase {
 	 * @return void
 	 */
 	protected function dequeue_active_theme_styles() {
-		$styles = wp_styles();
-		if ( ! $styles instanceof \WP_Styles ) {
-			return;
+		foreach ( $this->get_active_theme_style_handles() as $handle ) {
+			wp_dequeue_style( $handle );
+		}
+	}
+
+	/**
+	 * Collect, per selector, the last value of each wanted property the theme
+	 * CSS sets on any of the target selectors (bare selectors in a selector
+	 * list, outside at-rule blocks such as @media / @font-face). Values that
+	 * are empty, `inherit`, or could break out of a declaration are skipped.
+	 *
+	 * @param string   $css        Theme CSS.
+	 * @param string[] $targets    Selectors to look for.
+	 * @param string[] $properties Properties to keep; a trailing `*` matches a prefix (e.g. `--*`).
+	 * @return array<string, array<string, string>> selector => property => value.
+	 */
+	protected function collect_theme_declarations( $css, array $targets, array $properties ) {
+		if ( '' === trim( $css ) ) {
+			return array();
 		}
 
-		$theme_uris = array_unique( array_filter( array(
-			get_template_directory_uri(),
-			get_stylesheet_directory_uri(),
-		) ) );
-		if ( empty( $theme_uris ) ) {
-			return;
+		$css = preg_replace( '#/\*.*?\*/#s', '', $css );
+		// Drop at-rule blocks, including one level of nested rules.
+		$css = preg_replace( '/@[^{};]+\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/', '', $css );
+
+		if ( ! preg_match_all( '/([^{}]+)\{([^{}]*)\}/', $css, $rules, PREG_SET_ORDER ) ) {
+			return array();
 		}
 
-		foreach ( $styles->registered as $handle => $style ) {
-			if ( empty( $style->src ) || ! is_string( $style->src ) ) {
+		$found = array();
+		foreach ( $rules as $rule ) {
+			$selectors = array_map( 'trim', explode( ',', strtolower( $rule[1] ) ) );
+			$matched   = array_intersect( $targets, $selectors );
+			if ( empty( $matched ) ) {
 				continue;
 			}
-			foreach ( $theme_uris as $theme_uri ) {
-				if ( false !== strpos( $style->src, $theme_uri ) ) {
-					wp_dequeue_style( $handle );
-					break;
+			foreach ( explode( ';', $rule[2] ) as $declaration ) {
+				$parts = explode( ':', $declaration, 2 );
+				if ( 2 !== count( $parts ) ) {
+					continue;
 				}
+				$property = trim( $parts[0] );
+				$property = 0 === strpos( $property, '--' ) ? $property : strtolower( $property );
+				$value    = trim( str_ireplace( '!important', '', $parts[1] ) );
+				if ( '' === $value || 'inherit' === strtolower( $value ) || preg_match( '/[{}<>]/', $value ) ) {
+					continue;
+				}
+
+				$wanted = false;
+				foreach ( $properties as $pattern ) {
+					if ( '*' === substr( $pattern, -1 ) ? 0 === strpos( $property, substr( $pattern, 0, -1 ) ) : $property === $pattern ) {
+						$wanted = true;
+						break;
+					}
+				}
+				if ( ! $wanted ) {
+					continue;
+				}
+
+				foreach ( $matched as $selector ) {
+					// Later rules win, as they would in the cascade.
+					$found[ $selector ][ $property ] = $value;
+				}
+			}//end foreach
+		}//end foreach
+
+		return $found;
+	}
+
+	/**
+	 * Map the theme's own button style (its rule for bare `button`) onto
+	 * Academy's colour and button tokens: the button background (or, for an
+	 * outline button, its text colour) becomes the primary colour, a light
+	 * tint of it the secondary colour, and its font settings (plus a filled
+	 * button's text colour) feed the `--academy-button-*` tokens. Only
+	 * what the theme sets is overridden, so everything else keeps Academy's
+	 * default. `:root:root` outranks the `:root` palette Academy prints, while
+	 * the learn page's dark palette (set on a descendant) still applies.
+	 *
+	 * @param string $css Theme CSS.
+	 * @return string CSS, or '' when the theme has no button style.
+	 */
+	protected function extract_theme_button_style( $css ) {
+		$found  = $this->collect_theme_declarations(
+			$css,
+			array( 'button' ),
+			array( 'background-color', 'background', 'color', 'font-family', 'font-weight', 'text-transform', 'letter-spacing' )
+		);
+		$button = isset( $found['button'] ) ? $found['button'] : array();
+
+		$declarations = '';
+
+		$background = isset( $button['background-color'] ) ? $button['background-color'] : ( isset( $button['background'] ) ? $button['background'] : '' );
+		$is_colour  = static function ( $value ) {
+			// Only a plain colour can stand in for Academy's primary colour.
+			return '' !== $value
+				&& ! preg_match( '/url\(|gradient|\s(?![^()]*\))/i', $value )
+				&& ! in_array( strtolower( $value ), array( 'transparent', 'none', 'initial', 'unset', 'currentcolor' ), true );
+		};
+
+		$tokens = array(
+			'font-family'    => '--academy-button-font-family',
+			'font-weight'    => '--academy-button-font-weight',
+			'text-transform' => '--academy-button-text-transform',
+			'letter-spacing' => '--academy-button-letter-spacing',
+		);
+
+		if ( $is_colour( $background ) ) {
+			$primary = $background;
+			// A filled button: its text colour goes with that fill.
+			$tokens['color'] = '--academy-button-text-color';
+		} else {
+			// An outline button (e.g. Hello Elementor): its text colour is the
+			// theme's accent. Academy's own buttons stay filled, so their text
+			// keeps Academy's default rather than the accent on the accent.
+			$primary = isset( $button['color'] ) && $is_colour( $button['color'] ) ? $button['color'] : '';
+		}
+
+		if ( '' !== $primary ) {
+			$declarations .= '--academy-primary-color:' . $primary . ';';
+			$declarations .= '--academy-secondary-color:color-mix(in srgb,' . $primary . ' 10%,#fff);';
+		}
+
+		foreach ( $tokens as $property => $token ) {
+			if ( isset( $button[ $property ] ) ) {
+				$declarations .= $token . ':' . $button[ $property ] . ';';
 			}
 		}
+
+		return '' === $declarations ? '' : ':root:root{' . $declarations . '}';
 	}
 }

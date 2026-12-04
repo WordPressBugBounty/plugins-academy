@@ -34,12 +34,12 @@ if ( ! $academy_items ) {
 	return;
 }
 ?>
-<ul <?php echo get_block_wrapper_attributes(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by core. ?>>
+<ul <?php echo wp_kses_data( get_block_wrapper_attributes() ); ?>>
 	<?php foreach ( $academy_items as $academy_key => $academy_text ) : ?>
 		<li class="academy-course-meta__item academy-course-meta__item--<?php echo esc_attr( $academy_key ); ?>">
 			<?php
 			if ( ! empty( $attributes['showIcons'] ) ) {
-				echo \Academy\Blocks\CourseData::icon( $academy_key ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG markup.
+				echo \Academy\Helper::kses_rendered( \Academy\Blocks\CourseData::icon( $academy_key ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered().
 			}
 			?>
 			<span><?php echo esc_html( $academy_text ); ?></span>

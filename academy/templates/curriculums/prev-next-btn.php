@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -25,7 +26,11 @@ $current_id   = isset( $current_id ) ? $current_id : 0;
 	</span>
 	<?php endif; ?>
 
-	<?php if ( is_user_logged_in() && $current_id ) : ?>
+	<?php
+	// Same switch as the React learn page's academy.learn-page.mark-complete.visible.
+	$academy_show_mark_complete = (bool) apply_filters( 'academy/learn_page/mark_complete_visible', true, $current_type, $current_id, $course_id );
+	?>
+	<?php if ( is_user_logged_in() && $current_id && $academy_show_mark_complete ) : ?>
 	<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:contents">
 		<?php wp_nonce_field( 'academy_nonce', 'security' ); ?>
 		<input type="hidden" name="action" value="academy/save_topic_mark_as_complete">

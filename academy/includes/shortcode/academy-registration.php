@@ -23,15 +23,6 @@ class AcademyRegistration extends Registration {
 		'time',
 		'range',
 	];
-	private $allow_fields = [
-		'first-name',
-		'last-name',
-		'email',
-		'confirm-email',
-		'password',
-		'confirm-password',
-		'button',
-	];
 	public function __construct() {
 		add_shortcode('academy_instructor_registration_form', [
 			$this,
@@ -72,15 +63,16 @@ class AcademyRegistration extends Registration {
 			);
 		} else {
 			$instructor_form_fields = $this->get_form_fields( 'instructor' );
-			$is_pro_active = \Academy\Helper::is_active_academy_pro();
 			\Academy\Helper::get_template('shortcode/instructor.php', [
 				'form_fields' => $instructor_form_fields,
 				'common_fields' => $this->common_fields,
-				'allow_fields' => $is_pro_active ? [] : $this->allow_fields,
+				'allow_fields' => [],
 			]);
 		}//end if
 
-		return apply_filters( 'academy/shortcode/instructor', ob_get_clean() );
+		$output = ob_get_clean();
+
+		return apply_filters( 'academy/shortcode/instructor', $output );
 	}
 
 	public function student_registration_form() {
@@ -99,14 +91,15 @@ class AcademyRegistration extends Registration {
 			]);
 		} else {
 			$student_form_fields = $this->get_form_fields( 'student' );
-			$is_pro_active = \Academy\Helper::is_active_academy_pro();
 			\Academy\Helper::get_template('shortcode/student.php', [
 				'form_fields' => $student_form_fields,
 				'common_fields' => $this->common_fields,
-				'allow_fields' => $is_pro_active ? [] : $this->allow_fields,
+				'allow_fields' => [],
 			]);
 		}
 
-		return apply_filters( 'academy/shortcode/student', ob_get_clean() );
+		$output = ob_get_clean();
+
+		return apply_filters( 'academy/shortcode/student', $output );
 	}
 }

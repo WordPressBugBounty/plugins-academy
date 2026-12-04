@@ -6,7 +6,50 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 class Helper {
+	/**
+	 * The student's given answer for an attempt row, with every answer_title
+	 * filtered for output (see kses_answer_titles()).
+	 *
+	 * @param string $question_type Question type.
+	 * @param object $attempt_item  Attempt answer row.
+	 * @return mixed
+	 */
 	public static function prepare_given_answer( $question_type, $attempt_item ) {
+		return self::kses_answer_titles( self::build_given_answer( $question_type, $attempt_item ) );
+	}
+
+	/**
+	 * The correct answer for an attempt row, with every answer_title filtered
+	 * for output (see kses_answer_titles()).
+	 *
+	 * @param string $question_type Question type.
+	 * @param object $attempt_item  Attempt answer row.
+	 * @return mixed
+	 */
+	private static function build_correct_answer( $question_type, $attempt_item ) {
+		return self::kses_answer_titles( self::build_correct_answer( $question_type, $attempt_item ) );
+	}
+
+	/**
+	 * Run kses_title() on every "answer_title" in a nested array/object.
+	 *
+	 * @param mixed $data Answer data.
+	 * @return mixed
+	 */
+	public static function kses_answer_titles( $data ) {
+		if ( is_array( $data ) ) {
+			foreach ( $data as $key => $value ) {
+				$data[ $key ] = ( 'answer_title' === $key && is_scalar( $value ) ) ? self::kses_title( $value ) : self::kses_answer_titles( $value );
+			}
+		} elseif ( is_object( $data ) ) {
+			foreach ( get_object_vars( $data ) as $key => $value ) {
+				$data->{$key} = ( 'answer_title' === $key && is_scalar( $value ) ) ? self::kses_title( $value ) : self::kses_answer_titles( $value );
+			}
+		}
+		return $data;
+	}
+
+	private static function build_given_answer( $question_type, $attempt_item ) {
 		if ( 'imageAnswer' === $question_type ) {
 			$response = array();
 			$answers = json_decode( $attempt_item->given_answer ?? '', true );
@@ -27,7 +70,7 @@ class Helper {
 			$replacement = explode( ',', $attempt_item->given_answer );
 			return array(
 				array(
-					'answer_title' => preg_replace_callback('/\{dash\}/', function ( $match ) use ( $replacement ) {
+					'answer_title' => preg_replace_callback('/\{dash\}/', function () use ( $replacement ) {
 						static $index = 0;
 						$value = '{' . trim( $replacement[ $index ] ) . '}';
 						$index++;
@@ -74,7 +117,7 @@ class Helper {
 		} elseif ( 'fillInTheBlanks' === $question_type ) {
 			$replacement = explode( '|', $attempt_item->answer_content );
 			return array(
-				'answer_title' => preg_replace_callback('/\{dash\}/', function ( $match ) use ( $replacement ) {
+				'answer_title' => preg_replace_callback('/\{dash\}/', function () use ( $replacement ) {
 					static $index = 0;
 					$value = '{' . trim( $replacement[ $index ] ) . '}';
 					$index++;
@@ -105,9 +148,12 @@ class Helper {
 
 		if ( $has_permission ) {
 			$question_order = get_post_meta( $quiz_id, 'academy_quiz_questions_order', true );
+			// A quiz whose Settings step was never saved has no order; the form
+			// defaults to random, so do the same instead of failing to load.
+			$question_order = $question_order ? $question_order : 'rand';
 			$questions = \AcademyQuizzes\Classes\Query::get_questions_by_quid_id( $quiz_id, $question_order );
 			$layout = get_post_meta( $quiz_id, 'academy_quiz_questions_layout', true );
-			$order = get_post_meta( $quiz_id, 'academy_quiz_questions_order', true );
+			$order = $question_order;
 			if ( count( $questions ) && $order ) {
 				do_action( 'academy_quizzes/frontend/before_render_quiz', $course_id, $quiz_id );
 				if ( 'all' === $layout ) {
@@ -135,6 +181,7 @@ class Helper {
 		$quiz_id = \AcademyQuizzes\Classes\Query::get_quiz_attempt( $attempt_id )->quiz_id;
 		$is_enable_skip_question = get_post_meta( $quiz_id, 'academy_quiz_skip_question_showing', true );
 		$is_hide_see_more_button = (bool) get_post_meta( $quiz_id, 'academy_quiz_show_full_answer_content', true );
+		$is_explanation_enabled  = (bool) get_post_meta( $quiz_id, 'academy_quiz_explanation_enabled', true );
 		if ( $is_enable_skip_question ) {
 			$skip_questions = \AcademyQuizzes\Classes\Query::get_quiz_attempt_skip_questions( $attempt_id, $user_id, $quiz_id );
 			$attempt_details = array_merge( $attempt_details, $skip_questions );
@@ -146,6 +193,7 @@ class Helper {
 			$attempt_answer_id = $attempt_item->attempt_answer_id ? $attempt_item->attempt_answer_id : $attempt_item->question_id;
 			$attempt_item->is_skipped_question = (bool) $attempt_item->attempt_answer_id ? false : true;
 			$attempt_item->academy_quiz_show_full_answer_content = $is_hide_see_more_button;
+			$attempt_item->academy_quiz_explanation_enabled      = $is_explanation_enabled;
 			$prepare_attempt_details[ $attempt_answer_id ] = $attempt_item;
 		}
 
@@ -153,12 +201,100 @@ class Helper {
 	}
 
 	public static function process_the_fill_in_the_blanks_question_title( $question, $question_id, $attempt_id ) {
+		// Filter the stored title before the inputs are substituted in.
+		$question   = wp_kses_post( (string) $question );
 		$total_dash = substr_count( $question, '{dash}' );
 		while ( $total_dash-- ) {
-			$replace = '<input type = "text" class="academy-blanks-input" name = "attempt[' . $attempt_id . '][quiz_question][' . $question_id . '][fillInTheBlanks][' . $total_dash . ']" >';
+			$name    = sprintf( 'attempt[%d][quiz_question][%d][fillInTheBlanks][%d]', (int) $attempt_id, (int) $question_id, (int) $total_dash );
+			$replace = '<input type="text" class="academy-blanks-input" name="' . esc_attr( $name ) . '">';
 			$question = preg_replace( '/\{dash\}/', $replace, $question, 1 );
 		}
 		return $question;
+	}
+
+	/**
+	 * Sanitize client-supplied attempt_info: keys through sanitize_key(),
+	 * strings through sanitize_text_field(), numbers and booleans kept.
+	 *
+	 * @param mixed $info  Attempt info.
+	 * @param int   $depth Current depth.
+	 * @return array
+	 */
+	public static function sanitize_attempt_info( $info, $depth = 0 ) {
+		if ( is_object( $info ) ) {
+			$info = (array) $info;
+		}
+		if ( ! is_array( $info ) || $depth > 5 ) {
+			return array();
+		}
+		$clean = array();
+		foreach ( $info as $key => $value ) {
+			$key = is_int( $key ) ? $key : sanitize_key( (string) $key );
+			if ( '' === $key ) {
+				continue;
+			}
+			if ( is_array( $value ) || is_object( $value ) ) {
+				$clean[ $key ] = self::sanitize_attempt_info( $value, $depth + 1 );
+			} elseif ( is_bool( $value ) || is_int( $value ) || is_float( $value ) || null === $value ) {
+				$clean[ $key ] = $value;
+			} else {
+				$clean[ $key ] = sanitize_text_field( (string) $value );
+			}
+		}
+		return $clean;
+	}
+
+	/**
+	 * Clean a quiz question/answer title for storage or output.
+	 *
+	 * Entities are decoded FIRST and the result is then filtered with
+	 * wp_kses_post(), so an entity-encoded tag (e.g. "&lt;img onerror&gt;")
+	 * can never turn back into live markup after filtering.
+	 *
+	 * A rich-text question title is already HTML, so it is only filtered,
+	 * never decoded.
+	 *
+	 * @param string $title Stored or submitted title.
+	 * @param string $type  'plain' (default) or 'rich'.
+	 * @return string
+	 */
+	public static function kses_title( $title, $type = 'plain' ) {
+		$title = (string) $title;
+		if ( 'rich' !== $type ) {
+			$title = html_entity_decode( $title, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		}
+		return wp_kses_post( $title );
+	}
+
+	/**
+	 * Filter the titles of question rows read from the database before they
+	 * are sent to the browser, so rows stored by older versions are safe too.
+	 *
+	 * @param object[] $questions Question rows.
+	 * @return object[]
+	 */
+	public static function kses_question_rows( $questions ) {
+		foreach ( (array) $questions as $question ) {
+			if ( is_object( $question ) && isset( $question->question_title ) ) {
+				$question->question_title = self::kses_title( $question->question_title, $question->question_title_type ?? 'plain' );
+			}
+		}
+		return $questions;
+	}
+
+	/**
+	 * Allowed HTML for a processed fill-in-the-blanks title: post HTML plus the
+	 * generated blank inputs.
+	 */
+	public static function fill_in_the_blanks_allowed_html() {
+		$allowed          = wp_kses_allowed_html( 'post' );
+		$allowed['input'] = array(
+			'type'  => true,
+			'class' => true,
+			'name'  => true,
+			'value' => true,
+		);
+		return $allowed;
 	}
 
 	public static function get_successful_attempts_from_attempts( $attempts, $quiz_id ): array {

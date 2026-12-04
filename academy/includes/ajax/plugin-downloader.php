@@ -13,14 +13,23 @@ class PluginDownloader extends AbstractAjaxHandler {
 		$this->actions = array(
 			'check_installed_plugins' => [
 				'callback' => [ $this, 'check_installed_plugins' ],
+				'payload'  => array(
+					'plugin_slug' => 'string',
+				),
 				'capability' => 'manage_options',
 			],
 			'install_plugins' => [
 				'callback' => [ $this, 'install_plugins' ],
+				'payload'  => array(
+					'plugin_slug' => 'string',
+				),
 				'capability' => 'manage_options',
 			],
 			'install_integration' => [
 				'callback' => [ $this, 'install_integration' ],
+				'payload'  => array(
+					'key' => 'string',
+				),
 				'capability' => 'manage_options',
 			],
 		);
@@ -70,7 +79,6 @@ class PluginDownloader extends AbstractAjaxHandler {
 		}
 
 		$plugin_file = $plugin_slug . '/' . $plugin_slug . '.php';
-		$plugin_path = WP_PLUGIN_DIR . '/' . $plugin_file;
 
 		if ( \Academy\Helper::is_plugin_active( $plugin_file ) ) {
 			wp_send_json_success( [
@@ -80,7 +88,7 @@ class PluginDownloader extends AbstractAjaxHandler {
 			] );
 		}
 
-		if ( file_exists( $plugin_path ) ) {
+		if ( $this->is_plugin_installed( $plugin_file ) ) {
 			wp_send_json_success( [
 				'message'      => __( 'Plugin is already installed.', 'academy' ),
 				'is_installed' => true,
@@ -113,12 +121,10 @@ class PluginDownloader extends AbstractAjaxHandler {
 		}
 
 		$plugin_file = $plugin_slug . '/' . $plugin_slug . '.php';
-		$plugin_path = WP_PLUGIN_DIR . '/' . $plugin_file;
 
-		if ( ! file_exists( $plugin_path ) ) {
+		if ( ! $this->is_plugin_installed( $plugin_file ) ) {
 			include_once ABSPATH . 'wp-admin/includes/plugin-install.php';
 			include_once ABSPATH . 'wp-admin/includes/file.php';
-			include_once ABSPATH . 'wp-admin/includes/misc.php';
 			include_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
 			$api = plugins_api( 'plugin_information', [
 				'slug'   => $plugin_slug,
@@ -134,14 +140,17 @@ class PluginDownloader extends AbstractAjaxHandler {
 			$upgrader = new \Plugin_Upgrader( new \Automatic_Upgrader_Skin() );
 			$install_result = $upgrader->install( $api->download_link );
 
-			if ( ! $install_result || ! file_exists( $plugin_path ) ) {
+			if ( ! $install_result || ! $this->is_plugin_installed( $plugin_file, true ) ) {
 				wp_send_json_error( [
 					'message' => __( 'Plugin installation failed.', 'academy' ),
 				] );
 			}
 		}//end if
 
-		$activation_result = activate_plugin( $plugin_file, '', false, true );
+		// Not silent: the plugin's own activation hook has to run.
+		ob_start();
+		$activation_result = activate_plugin( $plugin_file );
+		ob_end_clean();
 
 		if ( is_wp_error( $activation_result ) ) {
 			wp_send_json_error( [
@@ -154,5 +163,15 @@ class PluginDownloader extends AbstractAjaxHandler {
 			'message'      => __( 'Plugin successfully installed and activated.', 'academy' ),
 			'is_installed' => true,
 		] );
+	}
+
+	private function is_plugin_installed( $plugin_file, $refresh = false ) {
+		if ( ! function_exists( 'get_plugins' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		if ( $refresh ) {
+			wp_clean_plugins_cache( false );
+		}
+		return array_key_exists( $plugin_file, get_plugins() );
 	}
 }

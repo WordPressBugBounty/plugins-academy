@@ -14,6 +14,7 @@ class Settings extends AbstractPostHandler {
 		$this->actions = array(
 			'save_frontend_dashboard_edit_profile_settings' => array(
 				'callback' => array( $this, 'save_frontend_dashboard_edit_profile_settings' ),
+				'payload'  => self::profile_settings_schema(),
 				'capability' => 'read'
 			),
 			'save_frontend_dashboard_reset_password' => array(
@@ -23,8 +24,13 @@ class Settings extends AbstractPostHandler {
 		);
 	}
 
-	public function save_frontend_dashboard_edit_profile_settings( $form_data ) {
-		$payload = Sanitizer::sanitize_payload( [
+	/**
+	 * Fields the dashboard profile form may send, and how each is typed.
+	 *
+	 * @return array
+	 */
+	public static function profile_settings_schema() {
+		return [
 			'first_name'                  => 'string',
 			'last_name'                   => 'string',
 			'academy_profile_designation' => 'string',
@@ -46,7 +52,11 @@ class Settings extends AbstractPostHandler {
 			'academy_time-field'          => 'string',
 			'academy_text-field'          => 'string',
 			'academy_date-field'          => 'string',
-		], $form_data );
+		];
+	}
+
+	public function save_frontend_dashboard_edit_profile_settings( $form_data ) {
+		$payload = Sanitizer::sanitize_payload( self::profile_settings_schema(), $form_data );
 
 		$user_id = get_current_user_id();
 		foreach ( $payload as $key => $value ) {

@@ -1,13 +1,14 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$items = [];
+$academy_items = [];
 
 // Build data array
 if ( $skill ) {
-	$items[] = [
+	$academy_items[] = [
 		'icon'  => 'academy-icon--level',
 		'label' => __( 'Course Level', 'academy' ),
 		'value' => $skill,
@@ -15,7 +16,7 @@ if ( $skill ) {
 }
 
 if ( $total_lessons ) {
-	$items[] = [
+	$academy_items[] = [
 		'icon'  => 'academy-icon--video-lesson',
 		'label' => __( 'Lessons', 'academy' ),
 		'value' => $total_lessons,
@@ -23,7 +24,7 @@ if ( $total_lessons ) {
 }
 
 if ( $duration ) {
-	$items[] = [
+	$academy_items[] = [
 		'icon'  => 'academy-icon--clock',
 		'label' => __( 'Duration', 'academy' ),
 		'value' => $duration,
@@ -31,7 +32,7 @@ if ( $duration ) {
 }
 
 if ( $language ) {
-	$items[] = [
+	$academy_items[] = [
 		'icon'  => 'academy-icon--language',
 		'label' => __( 'Language', 'academy' ),
 		'value' => $language,
@@ -39,7 +40,7 @@ if ( $language ) {
 }
 
 if ( $total_enrolled && $total_enroll_count_status ) {
-	$items[] = [
+	$academy_items[] = [
 		'icon'  => 'academy-icon--group-profile',
 		'label' => __( 'Enrolled', 'academy' ),
 		'value' => $total_enrolled,
@@ -47,24 +48,24 @@ if ( $total_enrolled && $total_enroll_count_status ) {
 }
 
 if ( $max_students ) {
-	$available_seats = max( (int) $max_students - (int) $total_enrolled, 0 );
+	$academy_available_seats = max( (int) $max_students - (int) $total_enrolled, 0 );
 
-	$items[] = [
+	$academy_items[] = [
 		'icon'  => 'academy-icon--user',
 		'label' => __( 'Available Seats', 'academy' ),
-		'value' => $available_seats,
+		'value' => $academy_available_seats,
 	];
 }
 
 // Always show
-$items[] = [
+$academy_items[] = [
 	'icon'  => 'academy-icon--file',
 	'label' => __( 'Additional Resource', 'academy' ),
 	'value' => $total_resource ?? 0,
 ];
 
 if ( $last_update ) {
-	$items[] = [
+	$academy_items[] = [
 		'icon'  => 'academy-icon--calender',
 		'label' => __( 'Last Update', 'academy' ),
 		'value' => $last_update,
@@ -72,7 +73,7 @@ if ( $last_update ) {
 }
 
 if ( $course_expired_date ) {
-	$items[] = [
+	$academy_items[] = [
 		'icon'  => 'academy-icon--clock',
 		'label' => __( 'Expire Duration', 'academy' ),
 		'value' => $course_expired_date,
@@ -81,28 +82,28 @@ if ( $course_expired_date ) {
 
 // See the matching comment in enrolled-courses.php — empty unless the
 // current viewer is enrolled via a WooCommerce Subscription (academy-pro).
-$access_note = get_current_user_id() && ! empty( $course_id )
+$academy_access_note = get_current_user_id() && ! empty( $course_id )
 	? apply_filters( 'academy/templates/frontend-dashboard/course_access_note', '', $course_id, get_current_user_id() )
 	: '';
-if ( $access_note ) {
-	$items[] = [
+if ( $academy_access_note ) {
+	$academy_items[] = [
 		'icon'  => 'academy-icon--clock',
 		'label' => __( 'Access', 'academy' ),
-		'value' => $access_note,
+		'value' => $academy_access_note,
 	];
 }
 ?>
 
 <div class="academy-widget-enroll__content">
 	<ul class="academy-widget-enroll__content-lists">
-		<?php foreach ( $items as $item ) : ?>
+		<?php foreach ( $academy_items as $academy_item ) : ?>
 			<li>
 				<span class="label">
-					<i class="academy-icon <?php echo esc_attr( $item['icon'] ); ?>"></i>
-					<?php echo esc_html( $item['label'] ); ?>
+					<i class="academy-icon <?php echo esc_attr( $academy_item['icon'] ); ?>"></i>
+					<?php echo esc_html( $academy_item['label'] ); ?>
 				</span>
 				<span class="data">
-					<?php echo esc_html( $item['value'] ); ?>
+					<?php echo esc_html( $academy_item['value'] ); ?>
 				</span>
 			</li>
 		<?php endforeach; ?>

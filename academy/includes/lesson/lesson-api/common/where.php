@@ -39,12 +39,12 @@ class Where {
 
 	protected function clause_like( string $key, string $value ): void {
 		$this->clauses[] = "{$key} LIKE %s";
-		$this->values[] = "%{$value}%";
+		$this->values[] = '%' . $GLOBALS['wpdb']->esc_like( $value ) . '%';
 	}
 
 	protected function clause_not_like( string $key, string $value ): void {
 		$this->clauses[] = "{$key} NOT LIKE %s";
-		$this->values[] = "%{$value}%";
+		$this->values[] = '%' . $GLOBALS['wpdb']->esc_like( $value ) . '%';
 	}
 
 	protected function clause_default( string $key, string $value, string $compare ): void {

@@ -13,11 +13,13 @@ class SystemMessage extends Message {
 	];
 	protected string $role = 'system';
 	protected string $content = '
-		You are a helpful and approachable assistant. Your task is to generate a formal {type} for an online course based on the given content. The {type} should be concise, written in {language}, and limited to {character_limit} characters. Ensure the tone is {tone}.
+		You are a helpful assistant that writes content for an online course. Write a {type} based on the user\'s request. Write it in {language}, use a {tone} tone, and keep it within {character_limit} characters. Follow any specific instructions in the request.
 	';
 
 	public function get( array $input ): array {
-		if ( boolval( $input['html'] ?? false ) ) {
+		// The React generator sends `is_html`; older callers send `html`. Both
+		// arrive as strings ("false" must stay false), so boolval() is not enough.
+		if ( wp_validate_boolean( $input['html'] ?? $input['is_html'] ?? false ) ) {
 			$this->content .= '  Please use some html formatting tag if needed.';
 		} else {
 			$this->content .= ' Please respond in plaintext format, without using markdown, quotation marks, or HTML formatting.';

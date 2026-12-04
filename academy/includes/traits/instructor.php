@@ -54,25 +54,32 @@ trait Instructor {
 	}
 	public static function get_all_instructors( $offset = 0, $per_page = 10, $search_keyword = '' ) {
 		global $wpdb;
-		// phpcs:disable WordPressVIPMinimum.Variables.RestrictedVariables.user_meta__wpdb__users -- reporting JOIN on users/usermeta that get_users() cannot express
-		$query = $wpdb->prepare(
-			"SELECT ID, display_name, user_nicename, user_email
-			FROM {$wpdb->users}
-			INNER JOIN {$wpdb->usermeta}
-			ON ({$wpdb->users}.ID = {$wpdb->usermeta}.user_id)
-			WHERE {$wpdb->usermeta}.meta_key = %s",
-		'is_academy_instructor');
-		// phpcs:enable WordPressVIPMinimum.Variables.RestrictedVariables.user_meta__wpdb__users
 
+		// Optional conditions are literal fragments that carry placeholders; all
+		// values are bound by the single prepare() call below.
+		$values    = array( 'is_academy_instructor' );
+		$condition = '';
 		if ( ! empty( $search_keyword ) ) {
-			$wild = '%';
-			$like = $wild . $wpdb->esc_like( $search_keyword ) . $wild;
-			$query .= $wpdb->prepare( 'AND (display_name LIKE %s OR user_nicename LIKE %s OR user_email LIKE %s)', $like, $like, $like );
+			$like      = '%' . $wpdb->esc_like( $search_keyword ) . '%';
+			$condition = ' AND (display_name LIKE %s OR user_nicename LIKE %s OR user_email LIKE %s)';
+			array_push( $values, $like, $like, $like );
 		}
-		$query .= $wpdb->prepare( ' ORDER BY ID DESC LIMIT %d, %d;', $offset, $per_page );
-		// phpcs:ignore
-		$results = $wpdb->get_results( $query );
-		return $results;
+		$values[] = (int) $offset;
+		$values[] = (int) $per_page;
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPressVIPMinimum.Variables.RestrictedVariables.user_meta__wpdb__users, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $condition only holds the literal fragment above with placeholders; reporting JOIN on users/usermeta that get_users() cannot express.
+		return $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT ID, display_name, user_nicename, user_email
+				FROM {$wpdb->users}
+				INNER JOIN {$wpdb->usermeta}
+				ON ({$wpdb->users}.ID = {$wpdb->usermeta}.user_id)
+				WHERE {$wpdb->usermeta}.meta_key = %s{$condition}
+				ORDER BY ID DESC LIMIT %d, %d",
+				$values
+			)
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPressVIPMinimum.Variables.RestrictedVariables.user_meta__wpdb__users
 	}
 	public static function get_instructor( $ID ) {
 		global $wpdb;

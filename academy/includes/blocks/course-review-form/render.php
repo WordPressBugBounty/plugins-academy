@@ -20,8 +20,8 @@ $academy_html = \Academy\Blocks::render_course_section(
 		ob_start();
 		\Academy\Helper::get_template( 'single-course/review-form.php' );
 		// Opened, as after "Add Review".
-		echo str_replace( 'class="academy-review-form"', 'class="academy-review-form academy-review-form--open-form"', (string) ob_get_clean() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the escaped template.
+		echo \Academy\Helper::kses_rendered( str_replace( 'class="academy-review-form"', 'class="academy-review-form academy-review-form--open-form"', (string) ob_get_clean() ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered().
 	}
 );
 
-echo $academy_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the shortcode templates and core.
+echo \Academy\Helper::kses_rendered( $academy_html ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered().

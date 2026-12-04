@@ -61,13 +61,13 @@ class QuizAttempts extends \WP_REST_Controller {
 				array(
 					'methods'             => \WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'get_item' ),
-					'permission_callback' => array( $this, 'permissions_check' ),
+					'permission_callback' => array( $this, 'item_permissions_check' ),
 					'args'                => $get_item_args,
 				),
 				array(
 					'methods'             => \WP_REST_Server::EDITABLE,
 					'callback'            => array( $this, 'update_item' ),
-					'permission_callback' => array( $this, 'permissions_check' ),
+					'permission_callback' => array( $this, 'item_permissions_check' ),
 					'args'                => $this->get_item_schema(),
 				),
 				array(
@@ -122,6 +122,19 @@ class QuizAttempts extends \WP_REST_Controller {
 				'methods'             => \WP_REST_Server::READABLE,
 				'callback'            => array( $this, 'get_quiz_attempts' ),
 				'permission_callback' => array( $this, 'quiz_attempts_permissions_check' ),
+				'args'                => array(
+					'page'     => array(
+						'type'    => 'integer',
+						'default' => 1,
+						'minimum' => 1,
+					),
+					'per_page' => array(
+						'type'    => 'integer',
+						'default' => 10,
+						'minimum' => 1,
+						'maximum' => 100,
+					),
+				),
 			)
 		);
 	}
@@ -150,8 +163,40 @@ class QuizAttempts extends \WP_REST_Controller {
 		);
 	}
 
-	public function delete_permissions_check() {
-		if ( ! current_user_can( 'manage_academy_instructor' ) ) {
+	/**
+	 * Permission callback for a single attempt: the base course check, plus
+	 * ownership of the requested attempt (its owner, the instructor of its
+	 * course, or an administrator). On update the `attempt_id` body param is
+	 * checked too, since update_item() acts on it.
+	 *
+	 * @param \WP_REST_Request $request
+	 * @return true|\WP_Error
+	 */
+	public function item_permissions_check( $request ) {
+		$allowed = $this->permissions_check( $request );
+		if ( true !== $allowed ) {
+			return $allowed;
+		}
+
+		$attempt_ids = array( (int) $request->get_param( 'id' ) );
+		if ( \WP_REST_Server::READABLE !== $request->get_method() ) {
+			$attempt_ids[] = (int) $request->get_param( 'attempt_id' );
+		}
+
+		foreach ( array_unique( $attempt_ids ) as $attempt_id ) {
+			if ( ! $this->can_access_attempt( Query::get_quiz_attempt( $attempt_id ) ) ) {
+				return new \WP_Error(
+					'rest_forbidden_context',
+					esc_html__( 'Sorry, you are not allowed to access this quiz attempt.', 'academy' ),
+					array( 'status' => rest_authorization_required_code() )
+				);
+			}
+		}
+		return true;
+	}
+
+	public function delete_permissions_check( $request ) {
+		if ( ! current_user_can( 'manage_academy_instructor' ) || ! $this->can_access_attempt( Query::get_quiz_attempt( (int) $request->get_param( 'id' ) ) ) ) {
 			return new \WP_Error(
 				'rest_forbidden_context',
 				esc_html__( 'Sorry, you are not allowed to delete quiz attempt.', 'academy' ),
@@ -296,7 +341,30 @@ class QuizAttempts extends \WP_REST_Controller {
 			);
 		}
 
+		// A new attempt is only for a user who can take this quiz: a real quiz
+		// of an accessible course. Nothing about ownership, marks or result is
+		// taken from the request.
+		$course_id = absint( $request['course_id'] );
+		$quiz_id   = absint( $request['quiz_id'] );
+		$user_id   = get_current_user_id();
+		$can_take  = current_user_can( 'manage_options' )
+			|| \Academy\Helper::is_instructor_of_this_course( $user_id, $course_id )
+			|| \Academy\Helper::is_enrolled( $course_id, $user_id )
+			|| \Academy\Helper::is_public_course( $course_id );
+		if ( ! $course_id || ! $quiz_id || ! $can_take || ! \Academy\Helper::is_course_curriculum( $course_id, $quiz_id, 'quiz' ) ) {
+			return new \WP_Error(
+				'rest_forbidden_context',
+				esc_html__( 'Sorry, you are not allowed to start this quiz.', 'academy' ),
+				array( 'status' => rest_authorization_required_code() )
+			);
+		}
+
 		$prepared_attempt = $this->prepare_item_for_database( $request );
+		unset( $prepared_attempt->attempt_id, $prepared_attempt->attempt_ip );
+		$prepared_attempt->user_id        = $user_id;
+		$prepared_attempt->earned_marks   = 0;
+		$prepared_attempt->total_marks    = 0;
+		$prepared_attempt->attempt_status = 'pending';
 		// Resume Mode: seed `resume.submitted = false` right at creation —
 		// not just on the first autosave — so a student who abandons the
 		// quiz before ever answering a question (e.g. hits Back on the very
@@ -334,6 +402,19 @@ class QuizAttempts extends \WP_REST_Controller {
 				esc_html__( 'Sorry, you are not allowed to update this quiz attempt.', 'academy' ),
 				array( 'status' => rest_authorization_required_code() )
 			);
+		}
+
+		// Identity of the attempt comes from the stored row, not the request: the
+		// passing grade below is read from quiz_id, so a client-supplied one could
+		// point it at an easier quiz.
+		$params['quiz_id']   = (int) $existing_attempt->quiz_id;
+		$params['course_id'] = (int) $existing_attempt->course_id;
+		$params['user_id']   = (int) $existing_attempt->user_id;
+		$params['attempt_id'] = (int) $existing_attempt->attempt_id;
+		// Keys cleaned and values filtered before any listener sees them.
+		$params = \Academy\Classes\Sanitizer::sanitize_request_payload( $params );
+		if ( isset( $params['attempt_info'] ) ) {
+			$params['attempt_info'] = \AcademyQuizzes\Helper::sanitize_attempt_info( $params['attempt_info'] );
 		}
 
 		do_action( 'academy_quizzes/api/before_quiz_attempt_finished', $params );
@@ -395,15 +476,32 @@ class QuizAttempts extends \WP_REST_Controller {
 	public static function get_quiz_attempts( $request ) {
 		$quiz_id     = $request['id'];
 		$course_id = $request->get_param( 'course_id' );
-		$results = Query::get_quiz_attempt_details_by_quiz_id([
-			'per_page' => 10,
-			'offset' => 0,
+		$per_page    = (int) $request->get_param( 'per_page' );
+		$scope       = [
 			'quiz_id' => $quiz_id,
 			'course_id' => $course_id,
 			'user_id' => get_current_user_id()
-		]);
-		$results = apply_filters( 'academy_quizzes/api/before_quiz_attempts', $results );
-		return new \WP_REST_Response( $results, 200 );
+		];
+		// One page of the list; the full count rides along in X-WP-Total, and
+		// the learn page uses that (not the page length) for "Total Attempted"
+		// and the max-attempts retake gate.
+		$results = Query::get_quiz_attempt_details_by_quiz_id( $scope + [
+			'per_page' => $per_page,
+			'offset' => ( (int) $request->get_param( 'page' ) - 1 ) * $per_page,
+		] );
+		// This filter decorates the student's latest attempt (the grade book
+		// puts the current grade on the first row), and the latest attempt is
+		// only ever on page 1 — running it on later pages would pin that grade
+		// to whichever older attempt happens to head the page.
+		if ( 1 === (int) $request->get_param( 'page' ) ) {
+			$results = apply_filters( 'academy_quizzes/api/before_quiz_attempts', $results );
+		}
+		// Per-row decoration on every page (e.g. the grade book's per-attempt
+		// grade for the learn page's attempts table).
+		$results = apply_filters( 'academy_quizzes/api/quiz_attempts_rows', $results, $scope );
+		$response = new \WP_REST_Response( $results, 200 );
+		$response->header( 'X-WP-Total', Query::get_total_quiz_attempts_by_quiz_id( $scope ) );
+		return $response;
 	}
 
 	public function get_student_quiz_attempt_details( $request ) {
@@ -428,7 +526,7 @@ class QuizAttempts extends \WP_REST_Controller {
 				$attempt_item->given_answer = \AcademyQuizzes\Helper::prepare_given_answer( $attempt_item->question_type, $attempt_item );
 				$attempt_item->is_correct = (bool) $attempt_item->is_correct;
 				$attempt_item->correct_answer = \AcademyQuizzes\Helper::prepare_correct_answer( $attempt_item->question_type, $attempt_item );
-				$attempt_item->question_title = html_entity_decode( $attempt_item->question_title );
+				$attempt_item->question_title = \AcademyQuizzes\Helper::kses_title( $attempt_item->question_title, $attempt_item->question_title_type ?? 'plain' );
 				$attempt_item->question_image_url = ! empty( $attempt_item->question_image_id ) ? wp_get_attachment_url( $attempt_item->question_image_id ) : '';
 				$attempt_item->question_audio_url = ! empty( $attempt_item->question_audio_id ) ? wp_get_attachment_url( $attempt_item->question_audio_id ) : '';
 				$attempt_answer_id = $attempt_item->attempt_answer_id ? $attempt_item->attempt_answer_id : $attempt_item->question_id;
@@ -513,8 +611,8 @@ class QuizAttempts extends \WP_REST_Controller {
 			$data['attempt_started_at'] = $attempt->attempt_started_at;
 		}
 
-		if ( isset( $schema['properties']['answer_ended_at'] ) ) {
-			$data['answer_ended_at'] = $attempt->answer_ended_at;
+		if ( isset( $schema['properties']['attempt_ended_at'] ) ) {
+			$data['attempt_ended_at'] = $attempt->attempt_ended_at;
 		}
 
 		return apply_filters( 'academy_quizzes/api/quiz_attempt_item', $data );
@@ -584,7 +682,7 @@ class QuizAttempts extends \WP_REST_Controller {
 		// Attempt Info.
 		if ( ! empty( $schema['attempt_info'] ) && isset( $request['attempt_info'] ) ) {
 			if ( is_array( $request['attempt_info'] ) ) {
-				$prepared_attempt->attempt_info = wp_json_encode( wp_unslash( $request['attempt_info'] ) );
+				$prepared_attempt->attempt_info = wp_json_encode( \AcademyQuizzes\Helper::sanitize_attempt_info( wp_unslash( $request['attempt_info'] ) ) );
 			}
 		}
 

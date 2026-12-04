@@ -52,15 +52,44 @@ class AttachmentDownloads extends \WP_REST_Controller {
 		);
 	}
 
+	/**
+	 * Only an administrator, or an instructor of the requested course, may
+	 * read that course's download records.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return true|\WP_Error
+	 */
 	public function get_items_permissions_check( $request ) {
+		$forbidden = new \WP_Error(
+			'rest_forbidden_context',
+			esc_html__( 'Sorry, you are not allowed to view attachment downloads.', 'academy' ),
+			array( 'status' => rest_authorization_required_code() )
+		);
+
 		if ( ! current_user_can( 'manage_academy_instructor' ) ) {
+			return $forbidden;
+		}
+
+		$course_id = absint( $request->get_param( 'course_id' ) );
+		$course    = $course_id ? get_post( $course_id ) : null;
+		if ( ! $course || 'academy_courses' !== $course->post_type ) {
 			return new \WP_Error(
-				'rest_forbidden_context',
-				esc_html__( 'Sorry, you are not allowed to view attachment downloads.', 'academy' ),
-				array( 'status' => rest_authorization_required_code() )
+				'rest_course_invalid_id',
+				esc_html__( 'Invalid course ID.', 'academy' ),
+				array( 'status' => 404 )
 			);
 		}
-		return true;
+
+		$user_id = get_current_user_id();
+		if (
+			current_user_can( 'manage_options' )
+			|| (int) $course->post_author === $user_id
+			|| Helper::is_instructor_of_this_course( $user_id, $course_id )
+		) {
+			return true;
+		}
+
+		return $forbidden;
 	}
 
 	public function get_items( $request ) {

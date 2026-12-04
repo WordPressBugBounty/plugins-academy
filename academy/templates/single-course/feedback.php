@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly
 }
@@ -21,16 +22,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 			<div class="academy-col-md-8">
 				<div class="academy-ratings-list">
 					<?php
-					foreach ( $rating->count_by_value as $key => $value ) {
-						$rating_count_percent = round( ( $value > 0 ) ? ( $value * 100 ) / $rating->rating_count : 0 ); ?>
+					foreach ( $rating->count_by_value as $academy_key => $academy_value ) {
+						$academy_rating_count_percent = round( ( $academy_value > 0 ) ? ( $academy_value * 100 ) / $rating->rating_count : 0 ); ?>
 						<div class="academy-ratings-list-item">
-							<div class="academy-ratings-list-item-col"><?php echo esc_html( $key ); ?></div>
+							<div class="academy-ratings-list-item-col"><?php echo esc_html( $academy_key ); ?></div>
 							<div class="academy-ratings-list-item-col"><i class="academy-icon academy-icon--star"></i></div>
 							<div class="academy-ratings-list-item-fill">
-								<div class="academy-ratings-list-item-fill-bar" style="width: <?php echo esc_html( $rating_count_percent ); ?>%;"></div>
+								<div class="academy-ratings-list-item-fill-bar" style="width: <?php echo esc_html( $academy_rating_count_percent ); ?>%;"></div>
 							</div>
 							<div class="academy-ratings-list-item-label">
-								<?php echo esc_html( $value ) . '<span>(' . esc_html( $rating_count_percent ) . '%)</span>'; ?>
+								<?php echo esc_html( $academy_value ) . '<span>(' . esc_html( $academy_rating_count_percent ) . '%)</span>'; ?>
 							</div>
 						</div>
 						<?php

@@ -35,6 +35,7 @@ class Base {
 			'frontend_student_reg_page' => '',
 			'is_student_can_upload_files' => true,
 			'is_reset_academy_enrolled_course_progress' => false,
+			'is_redirect_to_course_after_enroll' => false,
 			'monetization_engine' => '',
 			// Password Reset
 			'password_reset_page' => '',
@@ -44,6 +45,8 @@ class Base {
 			'lesson_content_width_unit'         => '%',
 			'is_enabled_lessons_php_render'     => false,
 			'lesson_self_hosted_video_autoplay' => true,
+			// CC button on YouTube lessons (off: captions stay unavailable, as before).
+			'is_enabled_youtube_captions' => false,
 			'is_enabled_lessons_theme_header_footer'    => false,
 			'is_disabled_lessons_right_click'   => true,
 			'is_enabled_lessons_content_title'  => false,
@@ -122,8 +125,8 @@ class Base {
 					'enabled' => true
 				),
 			),
-			// Quiz Proctoring — global on/off, applies to every quiz on the site.
-			'quiz_proctoring_browser_lock' => false,
+			// Quiz AI feedback — off until an administrator opts in, because it sends student answers to an AI provider.
+			'quiz_ai_feedback' => false,
 			// Course Archive
 			'course_page' => '',
 			'is_enabled_course_share' => true,
@@ -198,8 +201,9 @@ class Base {
 			'academy_is_hp_lesson_active'     => true,
 			// chatgpt integration
 			'chatgpt_api_key'   => '',
-			'chatgpt_model'     => 'gpt-3.5-turbo',
-			'chatgpt_img_model' => 'dall-e-2',
+			// Keep in sync with \AcademyChatgpt\Classes\ModelRegistry defaults (addon classes may not be loaded yet here).
+			'chatgpt_model'     => 'gpt-6-luna',
+			'chatgpt_img_model' => 'gpt-image-2.6-flare',
 			'allow_instructor_to_use_chatgpt' => false,
 			// after registration course enroll settings
 			'enable_auto_enroll_after_registration' => false,

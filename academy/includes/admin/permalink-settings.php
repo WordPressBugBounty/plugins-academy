@@ -102,7 +102,7 @@ class PermalinkSettings {
 			</tbody>
 		</table>
 		<?php wp_nonce_field( 'academy-permalinks', 'academy-permalinks-nonce' ); ?>
-		<script type="text/javascript">
+		<?php ob_start(); ?>
 			jQuery( function() {
 				jQuery('input.academytog').on( 'change', function() {
 					jQuery('#academy_permalink_structure').val( jQuery( this ).val() );
@@ -123,7 +123,7 @@ class PermalinkSettings {
 					jQuery('#academy_custom_selection').trigger( 'click' );
 				} );
 			} );
-		</script>
+		<?php wp_print_inline_script_tag( ob_get_clean() ); ?>
 		<?php
 	}
 

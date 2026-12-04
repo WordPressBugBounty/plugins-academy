@@ -18,13 +18,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class SeederData {
 
-	/**
-	 * A remote sample video used for the "external URL" lesson and as the source
-	 * for the self-hosted (html5) sideload. Big Buck Bunny — a Creative Commons
-	 * open-movie clip, safe to reference for demos.
-	 */
-	const SAMPLE_VIDEO_URL = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4';
-
 	const SAMPLE_YOUTUBE_URL = 'https://www.youtube.com/watch?v=YE7VzlLtp-4';
 
 	const SAMPLE_VIMEO_URL = 'https://vimeo.com/76979871';
@@ -103,16 +96,8 @@ class SeederData {
 			],
 			[
 				'title'       => __( 'Core Concepts', 'academy' ),
-				'description' => __( 'Hands-on lessons delivered through self-hosted, external and embedded media.', 'academy' ),
+				'description' => __( 'Hands-on lessons delivered through embedded media.', 'academy' ),
 				'lessons'     => [
-					[
-						'title'  => __( 'Walkthrough (Self-hosted Video)', 'academy' ),
-						'source' => 'html5',
-					],
-					[
-						'title'  => __( 'Reference Clip (External URL)', 'academy' ),
-						'source' => 'external',
-					],
 					[
 						'title'  => __( 'Embedded Player', 'academy' ),
 						'source' => 'embedded',
@@ -129,12 +114,11 @@ class SeederData {
 	/**
 	 * Build the `video_source` meta value for a given lesson source type.
 	 *
-	 * @param string $source        One of text|youtube|vimeo|html5|external|embedded|short_code.
-	 * @param int    $attachment_id Attachment id to use for the self-hosted (html5) source.
+	 * @param string $source One of text|youtube|vimeo|embedded|short_code.
 	 *
-	 * @return array{type:string,url?:string,id?:int}|array
+	 * @return array{type:string,url?:string}|array
 	 */
-	public static function video_source_for( $source, $attachment_id = 0 ) {
+	public static function video_source_for( $source ) {
 		switch ( $source ) {
 			case 'youtube':
 				return [
@@ -145,24 +129,6 @@ class SeederData {
 				return [
 					'type' => 'vimeo',
 					'url'  => self::SAMPLE_VIMEO_URL,
-				];
-			case 'html5':
-				// Needs a real attachment; fall back to the external URL when the
-				// sideload failed so the lesson still plays.
-				if ( $attachment_id > 0 ) {
-					return [
-						'type' => 'html5',
-						'id'   => $attachment_id,
-					];
-				}
-				return [
-					'type' => 'external',
-					'url'  => self::SAMPLE_VIDEO_URL,
-				];
-			case 'external':
-				return [
-					'type' => 'external',
-					'url'  => self::SAMPLE_VIDEO_URL,
 				];
 			case 'embedded':
 				return [
@@ -419,46 +385,6 @@ class SeederData {
 		], $upload['file'] );
 
 		if ( is_wp_error( $attachment_id ) || ! $attachment_id ) {
-			return 0;
-		}
-
-		return (int) $attachment_id;
-	}
-
-	/**
-	 * Download a remote video and store it as an attachment (self-hosted lesson).
-	 * Best-effort: returns 0 on any failure (no network, blocked host, etc.).
-	 *
-	 * @param string $url Remote video URL.
-	 *
-	 * @return int Attachment id, or 0.
-	 */
-	public static function sideload_video( $url ) {
-		if ( ! function_exists( 'download_url' ) ) {
-			require_once ABSPATH . 'wp-admin/includes/file.php';
-		}
-
-		$tmp = download_url( $url, 30 );
-		if ( is_wp_error( $tmp ) ) {
-			return 0;
-		}
-
-		$file_array = [
-			'name'     => basename( wp_parse_url( $url, PHP_URL_PATH ) ),
-			'tmp_name' => $tmp,
-		];
-
-		if ( ! function_exists( 'media_handle_sideload' ) ) {
-			require_once ABSPATH . 'wp-admin/includes/media.php';
-			require_once ABSPATH . 'wp-admin/includes/image.php';
-		}
-
-		$attachment_id = media_handle_sideload( $file_array, 0 );
-
-		if ( is_wp_error( $attachment_id ) ) {
-			if ( file_exists( $tmp ) ) {
-				wp_delete_file( $tmp );
-			}
 			return 0;
 		}
 

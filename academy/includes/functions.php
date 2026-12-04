@@ -1,4 +1,6 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- legacy constant kept for backward compatibility
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- legacy function kept for backward compatibility
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -184,23 +186,27 @@ if ( ! function_exists( 'academy_archive_course_header_filter' ) ) {
 		// query's orderby into a compound array (sticky courses first, then
 		// the chosen field) before this renders, and passing that array into
 		// selected() below throws "Array to string conversion" once per
-		// option. The dropdown's own GET param still holds the plain value
-		// the visitor picked.
-		// A visitor who hasn't picked anything is still seeing the site's
-		// configured default order (pre_get_posts applies it either way) — so
-		// without a ?orderby= fall back to that setting for what shows
-		// selected, or the dropdown always read "Default Sorting" even when
-		// the site was actually sorted by name, date, etc.
-		$orderby = ! empty( $_GET['orderby'] ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only archive sort param.
-			? sanitize_text_field( wp_unslash( $_GET['orderby'] ) ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			: Helper::get_settings( 'course_archive_courses_order', 'DESC' ); ?>
+		// option. Template::pre_get_posts() keeps the plain value it sorted
+		// by in 'academy_selected_orderby', so read that first.
+		// Where that hook didn't run, fall back to the dropdown's own GET
+		// param, then to the site's configured default order — a visitor who
+		// hasn't picked anything is still seeing that order, so without it the
+		// dropdown always read "Default Sorting" even when the site was
+		// actually sorted by name, date, etc.
+		$orderby = get_query_var( 'academy_selected_orderby' );
+		if ( ! is_string( $orderby ) || '' === $orderby ) {
+			$orderby = ! empty( $_GET['orderby'] ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only archive sort param.
+				? sanitize_text_field( wp_unslash( $_GET['orderby'] ) ) // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+				: Helper::get_settings( 'course_archive_courses_order', 'DESC' );
+		}
+		$orderby = is_string( $orderby ) ? $orderby : ''; ?>
 		<div class="academy-courses__header-filter">
 			<p class="academy-courses__header-result-count"><?php esc_html_e( 'Showing all', 'academy' ); ?>
 				<span><?php echo esc_html( $wp_query->found_posts ); ?></span> <?php esc_html_e( 'results', 'academy' ); ?>
 			</p>
 			<form class="academy-courses__header-ordering" method="get">
-				<select name="orderby" class="academy-courses__header-orderby" aria-label="Course order"
-					onchange="this.form.submit()">
+				<select name="orderby" class="academy-courses__header-orderby" aria-label="<?php esc_attr_e( 'Course order', 'academy' ); ?>"
+					data-academy-autosubmit="1">
 					<option value="DESC" <?php selected( $orderby, 'DESC' ); ?>>
 						<?php esc_html_e( 'Default Sorting', 'academy' ); ?>
 					</option>
@@ -354,7 +360,7 @@ if ( ! function_exists( 'academy_course_loop_footer_form' ) ) {
 				$product_id = Academy\Helper::get_course_product_id( $course_id );
 				$download_id = get_post_meta( $course_id, 'academy_course_download_id', true );
 			}
-			if ( 'paid-memberships-pro' === $monetization_engine ) {
+			if ( 'paid-memberships-pro' === $monetization_engine && class_exists( '\AcademyProPaidMembershipsPro\Helper' ) ) {
 				$required_levels = AcademyProPaidMembershipsPro\Helper::has_course_access( $course_id );
 				if ( is_array( $required_levels ) && count( $required_levels ) ) {
 					$pmp_levels = $required_levels;
@@ -490,7 +496,10 @@ if ( ! function_exists( 'academy_review_display_comment_text_update_form' ) ) {
 					<?php for ( $i = 1; $i <= 5; $i++ ) : ?>
 							<option value="<?php echo esc_attr( $i ); ?>" 
 								<?php selected( $rating, $i ); ?>>
-								<?php echo esc_html( $i ) . ' ' . esc_html__( 'Star', 'academy' ); ?>
+								<?php
+								/* translators: %s: number of stars */
+								echo sprintf( esc_html__( '%s Star', 'academy' ), esc_html( $i ) );
+								?>
 							</option>
 						<?php endfor; ?>
 					</select>
@@ -510,7 +519,7 @@ if ( ! function_exists( 'academy_review_display_comment_text_update_form' ) ) {
 					</div>
 				</div>
 			<?php endif;
-		echo ob_get_clean(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- buffered markup escaped above.
+		echo \Academy\Helper::kses_rendered( ob_get_clean() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered().
 	}
 }//end if
 
@@ -543,8 +552,8 @@ if ( ! function_exists( 'academy_single_course_enroll' ) ) {
 /**
  * Handles password protection for Academy courses.
  */
-if ( ! function_exists( 'handle_academy_course_password_form' ) ) {
-	function handle_academy_course_password_form( $data ) {
+if ( ! function_exists( 'academy_handle_course_password_form' ) ) {
+	function academy_handle_course_password_form( $data ) {
 		if ( is_singular( 'academy_courses' ) && post_password_required() && ! \Academy\Helper::is_enrolled( get_the_ID(), get_current_user_id() ) ) {
 			remove_all_filters( 'template_include' );
 			return Helper::get_template(
@@ -587,8 +596,8 @@ if ( ! function_exists( 'academy_bypass_password_for_enrolled' ) ) {
 	}
 }//end if
 
-if ( ! function_exists( 'handle_academy_course_password_submit' ) ) {
-	function handle_academy_course_password_submit() {
+if ( ! function_exists( 'academy_handle_course_password_submit' ) ) {
+	function academy_handle_course_password_submit() {
 
 		$user_id = get_current_user_id();
 		$post_id = (int) get_transient( 'academy_course_password_post_id_' . $user_id );
@@ -649,8 +658,8 @@ if ( ! function_exists( 'academy_single_course_enroll_content' ) ) {
 				$course_id
 			)
 		);
-		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		echo apply_filters( 'academy/templates/single_course/enroll_content_args', ob_get_clean(), $course_id );
+		$output = ob_get_clean();
+		echo \Academy\Helper::kses_rendered( apply_filters( 'academy/templates/single_course/enroll_content_args', $output, $course_id ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered().
 	}
 }//end if
 
@@ -706,8 +715,8 @@ if ( ! function_exists( 'academy_course_pricing_type' ) ) {
 				$course_id
 			)
 		);
-		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		echo apply_filters( 'academy/templates/single_course/enroll_content', ob_get_clean(), $course_id );
+		$output = ob_get_clean();
+		echo \Academy\Helper::kses_rendered( apply_filters( 'academy/templates/single_course/enroll_content', $output, $course_id ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered().
 	}
 }//end if
 
@@ -778,8 +787,8 @@ if ( ! function_exists( 'academy_course_enroll_form' ) ) {
 				) );
 			}//end if
 		}//end if
-		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		echo apply_filters( 'academy/templates/single_course/enroll_form', ob_get_clean(), get_the_ID() );
+		$output = ob_get_clean();
+		echo \Academy\Helper::kses_rendered( apply_filters( 'academy/templates/single_course/enroll_form', $output, get_the_ID() ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered().
 		if ( $course_id ) {
 			// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 			$GLOBALS['post'] = $original_post;
@@ -1224,9 +1233,14 @@ if ( ! function_exists( 'academy_curriculum_lesson_content' ) ) {
 
 if ( ! function_exists( 'academy_curriculum_previous_next_template' ) ) {
 	function academy_curriculum_previous_next_template() {
+		$current_type = get_query_var( 'curriculum_type' );
+		// The quiz attempt details view has its own Back link; no topic nav/complete bar under it.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only view switch.
+		if ( 'quiz' === $current_type && ! empty( $_GET['attempt_id'] ) ) {
+			return;
+		}
 		$result       = \Academy\Helper::get_prev_and_next_details_of_curriculum();
 		$course_id    = \Academy\Helper::get_the_current_course_id();
-		$current_type = get_query_var( 'curriculum_type' );
 		$current_slug = get_query_var( 'name' );
 		$current_id   = \Academy\Helper::get_topic_id_by_topic_name_and_topic_type( $current_slug, $current_type );
 		\Academy\Helper::get_template( 'curriculums/prev-next-btn.php',
@@ -1284,6 +1298,18 @@ function academy_frontend_dashboard_home_data() {
 	}
 	$user_id = get_current_user_id();
 	$total_course = \Academy\Helper::get_course_ids_by_instructor_id( $user_id );
+	// The instructor's course list can also hold course bundles (their own post
+	// type); the courses table and the "Total Courses" card are for courses only.
+	if ( is_array( $total_course ) ) {
+		$total_course = array_values(
+			array_filter(
+				$total_course,
+				function ( $course_id ) {
+					return 'academy_courses' === get_post_type( (int) $course_id );
+				}
+			)
+		);
+	}
 	// The landing answers the question the current view is asking. It used to
 	// answer all of them at once — a learner's two cards with an instructor's
 	// six appended, in one undifferentiated grid.
@@ -1388,7 +1414,7 @@ function academy_frontend_dashboard_home_data() {
 		);
 	}
 
-	if ( \Academy\Helper::get_addon_active_status( 'assignments', true ) && $is_teaching ) {
+	if ( \Academy\Helper::get_addon_active_status( 'assignments', true ) && $is_teaching && class_exists( '\AcademyProAssignments\Classes\Query' ) ) {
 		$data['total_assignments'] = array(
 			'label' => esc_html__( 'Total Assignments', 'academy' ),
 			'value' => \AcademyProAssignments\Classes\Query::get_total_number_of_assignments_by_instructor_id( $user_id ),
@@ -1877,6 +1903,100 @@ function academy_frontend_dashboard_withdraw_bank_page() {
 	);
 }
 
+/**
+ * Start allowing <iframe> in 'post' kses. Pair with academy_disable_iframe_kses().
+ *
+ * @param mixed $passthrough Value of the filter this is hooked to, returned as is.
+ * @return mixed
+ */
+function academy_enable_iframe_kses( $passthrough = null ) {
+	add_filter( 'wp_kses_allowed_html', 'academy_allow_iframe_in_cpt_content', 10, 2 );
+	return $passthrough;
+}
+
+function academy_disable_iframe_kses( $passthrough = null ) {
+	remove_filter( 'wp_kses_allowed_html', 'academy_allow_iframe_in_cpt_content', 10 );
+	return $passthrough;
+}
+
+/**
+ * Keep only allowed-host iframes in the content and excerpt of a post Academy
+ * is about to save (hooked after the kses allowance above).
+ *
+ * @param object $prepared_post Post data prepared by the REST controller.
+ * @return object
+ */
+function academy_limit_iframes_in_prepared_post( $prepared_post ) {
+	foreach ( array( 'post_content', 'post_excerpt' ) as $field ) {
+		if ( isset( $prepared_post->$field ) ) {
+			$prepared_post->$field = \Academy\Helper::limit_iframes_to_allowed_hosts( $prepared_post->$field );
+		}
+	}
+	return $prepared_post;
+}
+
+/**
+ * The same limit when the content of an Academy post type is shown, so
+ * content saved before the limit existed, or by another writer, is covered.
+ *
+ * @param string $content Post content.
+ * @return string
+ */
+function academy_limit_iframes_in_rendered_content( $content ) {
+	if ( in_array( get_post_type(), array( 'academy_courses', 'academy_announcement', 'academy_quiz' ), true ) ) {
+		return \Academy\Helper::limit_iframes_to_allowed_hosts( $content );
+	}
+	return $content;
+}
+
+/**
+ * Courses, announcements, quizzes and assignments are saved without scripts or
+ * style blocks by everyone, users with `unfiltered_html` included.
+ *
+ * @param array $data Slashed post data about to be saved.
+ * @return array
+ */
+function academy_remove_scripts_from_post_data( $data ) {
+	$post_types = array( 'academy_courses', 'academy_announcement', 'academy_quiz', 'academy_assignments' );
+	if ( empty( $data['post_type'] ) || ! in_array( $data['post_type'], $post_types, true ) ) {
+		return $data;
+	}
+
+	foreach ( array( 'post_title', 'post_content', 'post_excerpt' ) as $field ) {
+		// Text without a tag is left byte for byte: kses would turn "&" into "&amp;".
+		if ( empty( $data[ $field ] ) || false === strpos( $data[ $field ], '<' ) ) {
+			continue;
+		}
+		// wp_kses() drops a disallowed tag but keeps its text, so remove
+		// <script>/<style> blocks together with their contents first.
+		$value = preg_replace( '@<(script|style)\b[^>]*>.*?</\1\s*>@si', '', wp_unslash( $data[ $field ] ) );
+
+		add_filter( 'safe_style_css', 'academy_lesson_content_safe_style_css' );
+		$value = wp_kses( (string) $value, \Academy\Helper::rendered_allowed_html() );
+		remove_filter( 'safe_style_css', 'academy_lesson_content_safe_style_css' );
+
+		$value = \Academy\Helper::strip_offsite_form_actions( \Academy\Helper::limit_iframes_to_allowed_hosts( $value ) );
+
+		$data[ $field ] = wp_slash( $value );
+	}
+
+	return $data;
+}
+
+/**
+ * Print a small stylesheet at the current position through the style API, for
+ * CSS that depends on settings and on where it lands in the page.
+ *
+ * @param string $handle Unique style handle; the tag gets "{handle}-inline-css".
+ * @param string $css    Sanitized CSS, without <style> tags.
+ * @return void
+ */
+function academy_print_inline_style( $handle, $css ) {
+	wp_register_style( $handle, false, array(), ACADEMY_VERSION );
+	wp_add_inline_style( $handle, $css );
+	wp_print_styles( $handle );
+}
+
 function academy_allow_iframe_in_cpt_content( $tags, $context ) {
 	if ( 'post' === $context ) {
 		$tags['iframe'] = array(
@@ -1952,7 +2072,7 @@ if ( ! function_exists( 'academy_handle_password_reset' ) ) {
 		$user = check_password_reset_key( $key, $login );
 
 		if ( is_wp_error( $user ) ) {
-			wp_die( 'Invalid or expired reset link' );
+			wp_die( esc_html__( 'Invalid or expired reset link', 'academy' ) );
 		}
 
 		// Passwords are never sanitized — that would silently change them. Unslash only, as core does.
@@ -1960,7 +2080,7 @@ if ( ! function_exists( 'academy_handle_password_reset' ) ) {
 		$pass2 = isset( $_POST['confirm_new_password'] ) ? wp_unslash( $_POST['confirm_new_password'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 
 		if ( $pass1 !== $pass2 || empty( $pass1 ) ) {
-			wp_die( 'Passwords do not match' );
+			wp_die( esc_html__( 'Passwords do not match', 'academy' ) );
 		}
 
 		// Reset securely
@@ -2020,7 +2140,8 @@ if ( ! function_exists( 'academy_loco_translate_sync' ) ) {
 			empty( get_current_user_id() ) &&
 			! defined( 'LOCO_TEST' )
 		) {
-			define( 'LOCO_TEST', false );
+			// Loco Translate's own flag: without it, Loco throws "No current user" when the sync runs from cron.
+			define( 'LOCO_TEST', false ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- third-party constant read by Loco Translate.
 		}
 
 		ob_start();
@@ -2032,26 +2153,25 @@ if ( ! function_exists( 'academy_loco_translate_sync' ) ) {
 }
 
 if ( ! function_exists( 'academy_allowed_learnpage_content_tags' ) ) {
-	function academy_allowed_learnpage_content_tags( $content, $author_id = null ) {
-		$content = \Academy\Classes\ColorConverter::rgb_to_hex( $content );
+	/**
+	 * Filter lesson content on save and on load.
+	 *
+	 * Lesson content is always run through wp_kses() - for every user,
+	 * including those with the unfiltered_html capability - so a lesson can
+	 * never carry arbitrary JavaScript or CSS (<script>/<style> blocks, inline
+	 * event handlers, javascript: URLs).
+	 *
+	 * @param string   $content   Lesson content.
+	 * @param int|null $author_id Unused. Kept for backward compatibility with
+	 *                            the `academy/allowed_learnpage_content_tags` filter.
+	 * @return string
+	 */
+	function academy_allowed_learnpage_content_tags( $content, $author_id = null ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed
+		$content = \Academy\Classes\ColorConverter::rgb_to_hex( (string) $content );
 
-		// Matches core's own content_save_pre gate (wp_filter_post_kses only
-		// runs for users who lack 'unfiltered_html' — Administrators have it
-		// by default on a single site). Without this, a lesson author who
-		// pastes a full HTML document — a <style> block, say — loses it here
-		// even when the REST layer above (lesson-schema.php) already decided
-		// to keep it for this same user.
-		//
-		// On save ($author_id null) the current user decides. On load the
-		// lesson author does, so what a viewer sees never depends on the
-		// viewer's own role: an admin opening an instructor's lesson still
-		// gets it filtered, and students see an admin's raw HTML intact.
-		$trusted = null === $author_id
-			? current_user_can( 'unfiltered_html' )
-			: ( $author_id > 0 && user_can( $author_id, 'unfiltered_html' ) );
-		if ( $trusted ) {
-			return $content;
-		}
+		// wp_kses() drops disallowed tags but keeps their text, so remove
+		// <script>/<style> blocks together with their contents first.
+		$content = preg_replace( '@<(script|style)[^>]*?>.*?</\\1>@si', '', $content );
 
 		$allowed_tags = wp_kses_allowed_html( 'post' );
 		$allowed_tags['input'] = array(
@@ -2077,17 +2197,29 @@ if ( ! function_exists( 'academy_allowed_learnpage_content_tags' ) ) {
 			'style'             => true,
 		);
 
-		add_filter( 'safe_style_css', function ( $styles ) {
-			$styles[] = 'display';
-			$styles[] = 'align-items';
-			$styles[] = 'justify-content';
-			return $styles;
-		});
+		add_filter( 'safe_style_css', 'academy_lesson_content_safe_style_css' );
 
 		$sanitize_content = wp_kses( $content, $allowed_tags );
 
-		remove_all_filters( 'safe_style_css' );
+		remove_filter( 'safe_style_css', 'academy_lesson_content_safe_style_css' );
 
-		return $sanitize_content;
+		// An iframe may only load an allowed video host, and a form may only
+		// submit to this site.
+		return \Academy\Helper::strip_offsite_form_actions( \Academy\Helper::limit_iframes_to_allowed_hosts( $sanitize_content ) );
+	}
+}//end if
+
+if ( ! function_exists( 'academy_lesson_content_safe_style_css' ) ) {
+	/**
+	 * Extra inline-style properties allowed in lesson content.
+	 *
+	 * @param string[] $styles Allowed CSS properties.
+	 * @return string[]
+	 */
+	function academy_lesson_content_safe_style_css( $styles ) {
+		$styles[] = 'display';
+		$styles[] = 'align-items';
+		$styles[] = 'justify-content';
+		return $styles;
 	}
 }//end if

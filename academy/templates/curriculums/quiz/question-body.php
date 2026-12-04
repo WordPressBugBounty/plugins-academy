@@ -1,53 +1,54 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 if ( ! defined( 'ABSPATH' ) ) {
 	exit();
 }
 
-$msg = $is_required ? esc_html__( 'required', 'academy' ) : esc_html__( 'optional', 'academy' );
-$question_heading = sprintf(
+$academy_msg = $is_required ? esc_html__( 'required', 'academy' ) : esc_html__( 'optional', 'academy' );
+$academy_question_heading = sprintf(
 	'%d. %s (%s)',
 	$question_count,
 	$question_with_option['question']->question_title,
-	$msg
+	$academy_msg
 );
 ?>
 
 <div class="academy-lesson-quiz__body question-no-<?php echo esc_html(
 	$question_count
 ); ?>">
-	<h3><?php echo wp_kses_post( $question_heading ); ?></h3>
+	<h3><?php echo wp_kses_post( $academy_question_heading ); ?></h3>
 	<?php
-	$question_audio_id = $question_with_option['question']->question_audio_id ?? 0;
-	if ( $question_audio_id && '0' !== (string) $question_audio_id ) :
-		$audio_url = wp_get_attachment_url( $question_audio_id );
-		if ( $audio_url ) :
+	$academy_question_audio_id = $question_with_option['question']->question_audio_id ?? 0;
+	if ( $academy_question_audio_id && '0' !== (string) $academy_question_audio_id ) :
+		$academy_audio_url = wp_get_attachment_url( $academy_question_audio_id );
+		if ( $academy_audio_url ) :
 			?>
-			<div class="academy-quiz-audio" data-audio-src="<?php echo esc_url( $audio_url ); ?>"></div>
+			<div class="academy-quiz-audio" data-audio-src="<?php echo esc_url( $academy_audio_url ); ?>"></div>
 			<?php
 		endif;
 	endif;
-	$question_content = $question_with_option['question']->question_content ?? '';
-	if ( '' !== trim( wp_strip_all_tags( (string) $question_content ) ) ) :
+	$academy_question_content = $question_with_option['question']->question_content ?? '';
+	if ( '' !== trim( wp_strip_all_tags( (string) $academy_question_content ) ) ) :
 		?>
-		<span class="academy-quiz-content"><?php echo wp_kses_post( $question_content ); ?></span>
+		<span class="academy-quiz-content"><?php echo wp_kses_post( $academy_question_content ); ?></span>
 		<?php
 	endif;
-	$question_image_id = $question_with_option['question']->question_image_id ?? 0;
-	if ( $question_image_id && '0' !== (string) $question_image_id ) :
-		$question_image_url = wp_get_attachment_url( $question_image_id );
-		if ( $question_image_url ) :
-			$image_settings = json_decode( $question_with_option['question']->question_settings ?? '' )->image ?? null;
-			$allowed_sizes = array( 'small', 'medium', 'large', 'full' );
-			$allowed_aligns = array( 'none', 'left', 'center', 'right' );
-			$image_size = in_array( $image_settings->size ?? '', $allowed_sizes, true ) ? $image_settings->size : 'full';
-			$image_alignment = in_array( $image_settings->alignment ?? '', $allowed_aligns, true ) ? $image_settings->alignment : 'none';
-			$image_alt = $image_settings->alt ?? '';
-			$image_caption = $image_settings->caption ?? '';
+	$academy_question_image_id = $question_with_option['question']->question_image_id ?? 0;
+	if ( $academy_question_image_id && '0' !== (string) $academy_question_image_id ) :
+		$academy_question_image_url = wp_get_attachment_url( $academy_question_image_id );
+		if ( $academy_question_image_url ) :
+			$academy_image_settings = json_decode( $question_with_option['question']->question_settings ?? '' )->image ?? null;
+			$academy_allowed_sizes = array( 'small', 'medium', 'large', 'full' );
+			$academy_allowed_aligns = array( 'none', 'left', 'center', 'right' );
+			$academy_image_size = in_array( $academy_image_settings->size ?? '', $academy_allowed_sizes, true ) ? $academy_image_settings->size : 'full';
+			$academy_image_alignment = in_array( $academy_image_settings->alignment ?? '', $academy_allowed_aligns, true ) ? $academy_image_settings->alignment : 'none';
+			$academy_image_alt = $academy_image_settings->alt ?? '';
+			$academy_image_caption = $academy_image_settings->caption ?? '';
 			?>
-			<div class="academy-quiz-question-image-wrap academy-quiz-question-image--size-<?php echo esc_attr( $image_size ); ?> academy-quiz-question-image--align-<?php echo esc_attr( $image_alignment ); ?>">
-				<img class="academy-quiz-question-image" src="<?php echo esc_url( $question_image_url ); ?>" alt="<?php echo esc_attr( $image_alt ); ?>" />
-				<?php if ( '' !== trim( (string) $image_caption ) ) : ?>
-					<div class="academy-quiz-question-image-caption"><?php echo esc_html( $image_caption ); ?></div>
+			<div class="academy-quiz-question-image-wrap academy-quiz-question-image--size-<?php echo esc_attr( $academy_image_size ); ?> academy-quiz-question-image--align-<?php echo esc_attr( $academy_image_alignment ); ?>">
+				<img class="academy-quiz-question-image" src="<?php echo esc_url( $academy_question_image_url ); ?>" alt="<?php echo esc_attr( $academy_image_alt ); ?>" />
+				<?php if ( '' !== trim( (string) $academy_image_caption ) ) : ?>
+					<div class="academy-quiz-question-image-caption"><?php echo esc_html( $academy_image_caption ); ?></div>
 				<?php endif; ?>
 			</div>
 			<?php
@@ -65,74 +66,86 @@ $question_heading = sprintf(
 	} ?>
 	<div class="academy-lesson-quiz-answer">
 
-	<?php foreach ( $question_with_option['options'] as $option ) {
-		$question_type = $question_with_option['question']->question_type;
-		$question_id = $question_with_option['question']->question_id;
-		$attempt_id = $last_attempt->attempt_id;
-		$ans_title = $option->answer_title;
-		$ans_id = $option->answer_id;
-		$view_format = $option->view_format;
+	<?php
+	if ( 'dropDown' === $question_with_option['question']->question_type ) {
+		// One <select> holding every option, not a row per option.
+		\Academy\Helper::get_template(
+			'curriculums/quiz/questions/dropdown.php',
+			[
+				'attempt_id'  => $last_attempt->attempt_id,
+				'question_id' => $question_with_option['question']->question_id,
+				'options'     => $question_with_option['options'],
+			]
+		);
+	} else {
+		foreach ( $question_with_option['options'] as $academy_option ) {
+			$academy_question_type = $question_with_option['question']->question_type;
+			$academy_question_id = $question_with_option['question']->question_id;
+			$academy_attempt_id = $last_attempt->attempt_id;
+			$academy_ans_title = $academy_option->answer_title;
+			$academy_ans_id = $academy_option->answer_id;
+			$academy_view_format = $academy_option->view_format;
 
 		// handle others type of questions
-		$default_template_args = [
-			'attempt_id' => $attempt_id,
-			'question_id' => $question_id,
-			'ans_id' => $ans_id,
-			'ans_title' => $ans_title,
-			'question_type' => $question_type,
+		$academy_default_template_args = [
+			'attempt_id' => $academy_attempt_id,
+			'question_id' => $academy_question_id,
+			'ans_id' => $academy_ans_id,
+			'ans_title' => $academy_ans_title,
+			'question_type' => $academy_question_type,
 		];
-		$default_template_path = '';
+		$academy_default_template_path = '';
 
-		switch ( $view_format ) {
+		switch ( $academy_view_format ) {
 			case 'text':
-				$default_template_path = 'curriculums/quiz/questions/text-only.php';
+				$academy_default_template_path = 'curriculums/quiz/questions/text-only.php';
 				break;
 
 			case 'textAndImage':
-				$url = wp_get_attachment_image_url( $option->image_id );
-				$default_template_args = wp_parse_args(
-					[ 'url' => $url ],
-					$default_template_args
+				$academy_url = wp_get_attachment_image_url( $academy_option->image_id );
+				$academy_default_template_args = wp_parse_args(
+					[ 'url' => $academy_url ],
+					$academy_default_template_args
 				);
-				$default_template_path = 'curriculums/quiz/questions/text-and-image.php';
+				$academy_default_template_path = 'curriculums/quiz/questions/text-and-image.php';
 				break;
 
 			case 'image':
-				$url = wp_get_attachment_image_url( $option->image_id );
-				$default_template_args = wp_parse_args(
-					[ 'url' => $url ],
-					$default_template_args
+				$academy_url = wp_get_attachment_image_url( $academy_option->image_id );
+				$academy_default_template_args = wp_parse_args(
+					[ 'url' => $academy_url ],
+					$academy_default_template_args
 				);
-				$default_template_path = 'curriculums/quiz/questions/image-only.php';
+				$academy_default_template_path = 'curriculums/quiz/questions/image-only.php';
 				break;
 
 			default:
 		}//end switch
 
-		if ( 'fillInTheBlanks' === $question_type ) {
-			$process_question = \AcademyQuizzes\Helper::process_the_fill_in_the_blanks_question_title(
-				$ans_title,
-				$question_id,
-				$attempt_id
+		if ( 'fillInTheBlanks' === $academy_question_type ) {
+			$academy_process_question = \AcademyQuizzes\Helper::process_the_fill_in_the_blanks_question_title(
+				$academy_ans_title,
+				$academy_question_id,
+				$academy_attempt_id
 			);
-			$default_template_path =
+			$academy_default_template_path =
 				'curriculums/quiz/questions/fill-in-the-blanks.php';
-			$default_template_args = [ 'processQuestion' => $process_question ];
-		} elseif ( 'imageAnswer' === $question_type ) {
-			$url = wp_get_attachment_url( $option->image_id );
-			$default_template_args = wp_parse_args(
-				[ 'url' => $url ],
-				$default_template_args
+			$academy_default_template_args = [ 'processQuestion' => $academy_process_question ];
+		} elseif ( 'imageAnswer' === $academy_question_type ) {
+			$academy_url = wp_get_attachment_url( $academy_option->image_id );
+			$academy_default_template_args = wp_parse_args(
+				[ 'url' => $academy_url ],
+				$academy_default_template_args
 			);
-			$default_template_path = 'curriculums/quiz/questions/image-ans.php';
+			$academy_default_template_path = 'curriculums/quiz/questions/image-ans.php';
 		}
 
 		\Academy\Helper::get_template(
-			$default_template_path,
-			$default_template_args
+			$academy_default_template_path,
+			$academy_default_template_args
 		);
 	}//end foreach
-	// end foreach
+	}//end if dropDown
 	?>
 
 	</div>

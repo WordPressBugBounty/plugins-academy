@@ -71,9 +71,14 @@ if ( ! function_exists( 'academy_quizzes_start_quiz' ) ) {
 			wp_die( esc_html__( 'Nonce verification failed.', 'academy' ) );
 		}
 
-		$course_id = isset( $_POST['course_id'] ) ? sanitize_text_field( wp_unslash( $_POST['course_id'] ) ) : '';
-		$quiz_id = isset( $_POST['quiz_id'] ) ? sanitize_text_field( wp_unslash( $_POST['quiz_id'] ) ) : '';
+		$course_id = isset( $_POST['course_id'] ) ? absint( $_POST['course_id'] ) : 0;
+		$quiz_id = isset( $_POST['quiz_id'] ) ? absint( $_POST['quiz_id'] ) : 0;
 		$referer_url = \Academy\Helper::sanitize_referer_url( wp_get_referer() );
+
+		// Only someone with access to this quiz in this course may start it.
+		if ( ! is_user_logged_in() || ! \Academy\Helper::has_permission_to_access_curriculum( $course_id, get_current_user_id(), $quiz_id, 'quiz' ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to take this quiz.', 'academy' ) );
+		}
 
 		$quiz_attempt = array(
 			'course_id' => $course_id,
@@ -93,13 +98,66 @@ if ( ! function_exists( 'academy_quizzes_submit_quiz' ) ) {
 			wp_die( esc_html__( 'Nonce verification failed.', 'academy' ) );
 		}
 
-		$course_id = isset( $_POST['course_id'] ) ? sanitize_text_field( wp_unslash( $_POST['course_id'] ) ) : '';
+		$course_id = isset( $_POST['course_id'] ) ? absint( $_POST['course_id'] ) : 0;
+		if ( ! is_user_logged_in() || ! \Academy\Helper::has_permission_to_access_curriculum( $course_id, get_current_user_id(), isset( $_POST['quiz_id'] ) ? absint( $_POST['quiz_id'] ) : 0, 'quiz' ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to take this quiz.', 'academy' ) );
+		}
 		$attempt_id = isset( $_POST['attempt'] ) && is_array( $_POST['attempt'] ) ? absint( array_key_first( wp_unslash( $_POST['attempt'] ) ) ) : 0; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only the first key is read, cast by absint().
+		// With every question skipped the browser posts no attempt[...] inputs,
+		// so fall back to the hidden attempt_id (owner's own attempt only) —
+		// otherwise a second, "failed" attempt row gets created.
+		if ( ! $attempt_id && ! empty( $_POST['attempt_id'] ) ) {
+			$posted_attempt = Query::get_quiz_attempt( absint( $_POST['attempt_id'] ) );
+			if ( $posted_attempt && get_current_user_id() === (int) $posted_attempt->user_id ) {
+				$attempt_id = (int) $posted_attempt->attempt_id;
+			}
+		}
+		// The attempt must belong to the current user and to this course and
+		// quiz; nobody can write answers into someone else's attempt.
+		if ( $attempt_id ) {
+			$owned_attempt = Query::get_quiz_attempt( $attempt_id );
+			if (
+				! $owned_attempt
+				|| get_current_user_id() !== (int) $owned_attempt->user_id
+				|| (int) $owned_attempt->course_id !== $course_id
+				|| ( isset( $_POST['quiz_id'] ) && (int) $owned_attempt->quiz_id !== absint( $_POST['quiz_id'] ) )
+			) {
+				wp_die( esc_html__( 'Sorry, you are not allowed to submit this quiz attempt.', 'academy' ) );
+			}
+		}
 		$referer_url = \Academy\Helper::sanitize_referer_url( wp_get_referer() );
 		$answers = $attempt_id && isset( $_POST['attempt'][ $attempt_id ]['quiz_question'] ) && is_array( $_POST['attempt'][ $attempt_id ]['quiz_question'] )
 			? map_deep( wp_unslash( $_POST['attempt'][ $attempt_id ]['quiz_question'] ), 'sanitize_text_field' )
 			: array();
-		$quiz_id = isset( $_POST['quiz_id'] ) ? sanitize_text_field( wp_unslash( $_POST['quiz_id'] ) ) : '';
+		$quiz_id = isset( $_POST['quiz_id'] ) ? absint( $_POST['quiz_id'] ) : 0;
+		if ( $attempt_id && isset( $owned_attempt ) ) {
+			// The attempt decides the quiz, never a posted question.
+			$quiz_id = (int) $owned_attempt->quiz_id;
+		}
+
+		// Text fields, blanks and the dropdown are sent whether or not they were
+		// filled in. Only the questions actually answered are saved and counted:
+		// an empty one is skipped, as when no radio button is chosen.
+		$is_blank = static function ( $value ) use ( &$is_blank ) {
+			if ( is_array( $value ) ) {
+				foreach ( $value as $item ) {
+					if ( ! $is_blank( $item ) ) {
+						return false;
+					}
+				}
+
+				return true;
+			}
+
+			return '' === trim( (string) $value );
+		};
+		$answers = array_filter(
+			$answers,
+			static function ( $answer ) use ( $is_blank ) {
+				return ! $is_blank( $answer );
+			}
+		);
+
 		if ( ! $attempt_id ) {
 			$args = array(
 				'course_id' => $course_id,
@@ -117,10 +175,11 @@ if ( ! function_exists( 'academy_quizzes_submit_quiz' ) ) {
 		}
 
 		if ( ! \AcademyQuizzes\Helper::check_if_quiz_time_is_expired_by_quiz_id_and_attempt_id( $course_id, $quiz_id, $attempt_id ) ) {
+			// Only this quiz's own questions can be answered; anything else posted is dropped.
+			$answers = array_intersect_key( $answers, \AcademyQuizzes\Classes\Query::get_quiz_questions_for_scoring( $quiz_id ) );
 			foreach ( $answers as $question_id => $answer_id ) {
 				$question_details = Query::get_question_details_by_question_id( $question_id );
 				$question_details = ( ! empty( $question_details ) ) ? current( $question_details ) : '';
-				$quiz_id = $question_details->quiz_id;
 				$question_type = $question_details->question_type;
 				$is_correct = Query::is_quiz_correct_answer( $answer_id, $question_id );
 

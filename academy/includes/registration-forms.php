@@ -379,17 +379,6 @@ class RegistrationForms {
 		}
 		self::$current = $forms[ $form_id ];
 		$rows          = $forms[ $form_id ]['fields'];
-		if ( ! Helper::is_active_academy_pro() ) {
-			$rows = array_values(
-				array_filter(
-					$rows,
-					static function ( $row ) {
-						return in_array( $row['fields'][0]['name'] ?? '', self::BASIC_FIELDS, true );
-					}
-				)
-			);
-		}
-
 		return $rows;
 	}
 

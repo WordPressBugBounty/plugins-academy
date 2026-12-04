@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -102,29 +103,29 @@ if ( ! defined( 'ABSPATH' ) ) {
 				if ( is_array( $withdraw_history ) && count( $withdraw_history ) ) :
 					?>
 					<?php
-					foreach ( $withdraw_history as $withdraw_item ) :
-						$method = is_array( $withdraw_item->method_data ) ? $withdraw_item->method_data : json_decode( $withdraw_item->method_data, true );
+					foreach ( $withdraw_history as $academy_withdraw_item ) :
+						$academy_method = is_array( $academy_withdraw_item->method_data ) ? $academy_withdraw_item->method_data : json_decode( $academy_withdraw_item->method_data, true );
 						?>
 						<div class="academy-table__body-row">
 							<div class="academy-table__row-cell">
 								<?php
-									echo esc_html( isset( $method['withdraw_method_type'] ) ? $method['withdraw_method_type'] : '' );
+									echo esc_html( isset( $academy_method['withdraw_method_type'] ) ? $academy_method['withdraw_method_type'] : '' );
 								?>
 							</div>
 							<div class="academy-table__row-cell">
 								<?php
-									echo esc_html( $withdraw_item->updated_at );
+									echo esc_html( $academy_withdraw_item->updated_at );
 								?>
 							</div>
 							<div class="academy-table__row-cell">
 								<?php
-									echo esc_html( $withdraw_item->amount );
+									echo esc_html( $academy_withdraw_item->amount );
 								?>
 							</div>
 							<div class="academy-table__row-cell">
-								<div class="academy-<?php echo esc_html( $withdraw_item->status ); ?>">
+								<div class="academy-<?php echo esc_html( $academy_withdraw_item->status ); ?>">
 									<?php
-										echo esc_html( $withdraw_item->status );
+										echo esc_html( $academy_withdraw_item->status );
 									?>
 								</div>
 							</div>

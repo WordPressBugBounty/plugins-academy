@@ -16,20 +16,31 @@ class Membership extends AbstractAjaxHandler {
 		$this->actions = array(
 			'get_membership'  => array(
 				'callback'   => array( $this, 'get_membership' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+				),
 				'capability' => 'manage_academy_instructor',
 			),
 			'save_membership' => array(
 				'callback'   => array( $this, 'save_membership' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+					'access_group' => 'json_string',
+				),
 				'capability' => 'manage_academy_instructor',
 			),
 		);
 	}
 
 	public function get_membership( array $args ) {
+		$args['course_id'] = absint( $args['course_id'] ?? 0 );
 		if ( ! $args['course_id'] ) {
 			wp_send_json_error( array(
 				'message' => esc_html__( 'Course ID is required.', 'academy' ),
 			) );
+		}
+		if ( ! \Academy\Helper::current_user_can_manage_course( $args['course_id'] ) ) {
+			wp_send_json_error( array( 'message' => esc_html__( 'Sorry, you are not allowed to manage this course.', 'academy' ) ), 403 );
 		}
 
 		$membership_id = get_post_meta( $args['course_id'], 'academy_store_membership', true );
@@ -58,6 +69,7 @@ class Membership extends AbstractAjaxHandler {
 	}
 
 	public function save_membership( array $args ) {
+		$args['course_id'] = absint( $args['course_id'] ?? 0 );
 		if ( ! $args['course_id'] ) {
 			wp_send_json_error( [
 				'message' => esc_html__( 'Course is required.', 'academy' ),
@@ -68,6 +80,10 @@ class Membership extends AbstractAjaxHandler {
 			wp_send_json_error( [
 				'message' => esc_html__( 'Course does not exist.', 'academy' ),
 			] );
+		}
+
+		if ( ! \Academy\Helper::current_user_can_manage_course( $args['course_id'] ) ) {
+			wp_send_json_error( [ 'message' => esc_html__( 'Sorry, you are not allowed to manage this course.', 'academy' ) ], 403 );
 		}
 
 		if ( $args['course_id'] && empty( $args['access_group'] ) ) {
@@ -86,9 +102,20 @@ class Membership extends AbstractAjaxHandler {
 			] );
 		}
 
-		$access_group = json_decode( $args['access_group'] );
+		$access_group = json_decode( (string) $args['access_group'] );
+		$group_id     = is_object( $access_group ) && isset( $access_group->value ) ? absint( $access_group->value ) : 0;
+		if ( ! $group_id || ! get_post( $group_id ) ) {
+			wp_send_json_error( [
+				'message' => esc_html__( 'Access group is not found.', 'academy' ),
+			] );
+		}
+		// Only these sanitized fields are stored or echoed back.
+		$access_group = (object) array(
+			'value' => $group_id,
+			'label' => isset( $access_group->label ) ? sanitize_text_field( (string) $access_group->label ) : get_the_title( $group_id ),
+		);
 
-		$integration = Helper::get_integration_repository_by_id( 'storeengine/membership-addon', $access_group->value );
+		$integration = Helper::get_integration_repository_by_id( 'storeengine/membership-addon', $group_id );
 
 		if ( empty( $integration ) ) {
 			wp_send_json_error( [
@@ -96,7 +123,7 @@ class Membership extends AbstractAjaxHandler {
 			] );
 		}
 
-		$group_content = get_post_meta( $access_group->value, '_storeengine_membership_content_protect_types', true );
+		$group_content = get_post_meta( $group_id, '_storeengine_membership_content_protect_types', true );
 
 		if ( ! $group_content ) {
 			wp_send_json_error( [
@@ -104,7 +131,8 @@ class Membership extends AbstractAjaxHandler {
 			] );
 		}
 
-		$group_content = maybe_unserialize( $group_content );
+		$group_content          = (array) maybe_unserialize( $group_content );
+		$group_content['rules'] = isset( $group_content['rules'] ) ? (array) $group_content['rules'] : array();
 
 		if ( ! in_array( 'specifics', $group_content['rules'], true ) ) {
 			$group_content['rules'][] = 'specifics';
@@ -126,9 +154,9 @@ class Membership extends AbstractAjaxHandler {
 			'label' => get_the_title( $args['course_id'] ) . ' - ' . str_replace( '_', ' ', get_post_type( $args['course_id'] ) ),
 		];
 
-		update_post_meta( $access_group->value, '_storeengine_membership_content_protect_types', $group_content );
+		update_post_meta( $group_id, '_storeengine_membership_content_protect_types', $group_content );
 
-		update_post_meta( $args['course_id'], 'academy_store_membership', $access_group->value );
+		update_post_meta( $args['course_id'], 'academy_store_membership', $group_id );
 
 		$access_group->type = 'membership';
 

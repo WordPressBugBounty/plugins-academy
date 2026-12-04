@@ -34,34 +34,36 @@ class AcademyCourseCurriculum {
 		]);
 	}
 
-	public function course_topbar( $attributes, $content = '' ) {
-		// phpcs:ignore WordPress.PHP.DontExtract.extract_extract
-		extract( shortcode_atts([
+	public function course_topbar( $attributes ) {
+		$attributes = shortcode_atts([
 			'progress_ber_text' => __( 'Your Progress', 'academy' ),
-		], $attributes ) );
+		], $attributes );
 
 		ob_start();
 
 		\Academy\Helper::get_template('curriculums/topbar.php', [
 			'course_id' => \Academy\Helper::get_the_current_course_id(),
-			'progress_ber_text' => $progress_ber_text,
+			'progress_ber_text' => $attributes['progress_ber_text'],
 		]);
 
-		return apply_filters( 'academy/templates/shortcode/course_topbar', ob_get_clean() );
+		$output = ob_get_clean();
+
+		return apply_filters( 'academy/templates/shortcode/course_topbar', $output );
 	}
 
-	public function course_curriculums( $attributes, $content = '' ) {
+	public function course_curriculums() {
 		$course_id = \Academy\Helper::get_the_current_course_id();
 		$curriculums = \Academy\Helper::get_course_curriculum( $course_id, true );
 		ob_start();
 		\Academy\Helper::get_template('curriculums/course-curriculums.php', [
 			'curriculums' => $curriculums,
 		]);
-		return apply_filters( 'academy/templates/shortcode/course_curriculums', ob_get_clean() );
+		$output = ob_get_clean();
+		return apply_filters( 'academy/templates/shortcode/course_curriculums', $output );
 	}
 
 
-	public function curriculum_content( $attributes, $content = '' ) {
+	public function curriculum_content() {
 		$slug = get_query_var( 'name' );
 		$type = get_query_var( 'curriculum_type' );
 		$id = \Academy\Helper::get_topic_id_by_topic_name_and_topic_type(
@@ -78,10 +80,12 @@ class AcademyCourseCurriculum {
 			'is_previewable' => $is_previewable,
 		]);
 
-		return apply_filters( 'academy/templates/shortcode/course_curriculum_content', ob_get_clean() );
+		$output = ob_get_clean();
+
+		return apply_filters( 'academy/templates/shortcode/course_curriculum_content', $output );
 	}
 
-	public function course_announcements( $attributes, $content = '' ) {
+	public function course_announcements() {
 		$course_id = \Academy\Helper::get_the_current_course_id();
 		$announcements = \Academy\Helper::get_course_announcements_by_course_id( $course_id );
 
@@ -91,10 +95,12 @@ class AcademyCourseCurriculum {
 			'announcements' => $announcements,
 		]);
 
-		return apply_filters( 'academy/templates/shortcode/course_announcements', ob_get_clean() );
+		$output = ob_get_clean();
+
+		return apply_filters( 'academy/templates/shortcode/course_announcements', $output );
 	}
 
-	public static function course_questions_answers( $attributes, $content = '' ) {
+	public static function course_questions_answers() {
 		$course_id = \Academy\Helper::get_the_current_course_id();
 		$qas = \Academy\Helper::get_course_qas( $course_id );
 
@@ -104,10 +110,12 @@ class AcademyCourseCurriculum {
 			'qas' => $qas,
 		]);
 
-		return apply_filters( 'academy/templates/shortcode/course_questions_answers', ob_get_clean() );
+		$output = ob_get_clean();
+
+		return apply_filters( 'academy/templates/shortcode/course_questions_answers', $output );
 	}
 
-	public static function course_lesson_comments( $attributes, $content = '' ) {
+	public static function course_lesson_comments() {
 		$course_id = \Academy\Helper::get_the_current_course_id();
 		$topic_slug = get_query_var( 'name' );
 		$lesson_post = \Academy\Helper::get_lesson_by_slug( $topic_slug );
@@ -119,6 +127,8 @@ class AcademyCourseCurriculum {
 			'course_id' => $course_id,
 		]);
 
-		return apply_filters( 'academy/templates/shortcode/course_lesson_comments', ob_get_clean() );
+		$output = ob_get_clean();
+
+		return apply_filters( 'academy/templates/shortcode/course_lesson_comments', $output );
 	}
 }

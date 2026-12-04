@@ -10,6 +10,7 @@ class API {
 		$self = new self();
 		API\Course::init();
 		API\Settings::init();
+		API\SettingsLog::init();
 		API\CourseDesign::init();
 		API\GettingStarted::init();
 		API\Lessons::init();
@@ -19,12 +20,14 @@ class API {
 		API\AttachmentDownloads::init();
 		add_action( 'rest_after_insert_academy_courses', array( $self, 'course_instructor_meta_data_save' ), 10, 2 );
 		add_action( 'rest_prepare_academy_courses', [ $self, 'add_custom_meta_in_courses' ], 11, 2 );
+		// Course bundles share the same multi-instructor assignment.
+		add_action( 'rest_after_insert_alms_course_bundle', array( $self, 'course_instructor_meta_data_save' ), 10, 2 );
 	}
 	public function course_instructor_meta_data_save( $post, $request ) {
 		$params = $request->get_params();
 		// make author as instructor
-		$author = (int) isset( $params['author'] ) ? $params['author'] : 0;
-		if ( ! \Academy\Helper::has_user_meta_exists( $author, 'academy_instructor_course_id', $post->ID ) ) {
+		$author = absint( $params['author'] ?? 0 );
+		if ( $author && ! \Academy\Helper::has_user_meta_exists( $author, 'academy_instructor_course_id', $post->ID ) ) {
 			add_user_meta( $author, 'academy_instructor_course_id', $post->ID );
 		}
 		// mark as sub instructor

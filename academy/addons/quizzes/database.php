@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter -- only $wpdb-prefixed internal table names are interpolated; values use $wpdb->prepare()
 namespace AcademyQuizzes;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -20,7 +21,42 @@ class Database {
 		add_action( 'init', [ $self, 'create_academy_quiz_post_type' ], 5 );
 		add_action( 'rest_api_init', [ $self, 'register_academy_quiz_meta' ] );
 		add_filter( 'rest_pre_dispatch', [ $self, 'normalize_empty_integer_meta' ], 10, 3 );
+		add_filter( 'update_post_metadata', [ $self, 'guard_quiz_questions_meta' ], 10, 4 );
+		add_filter( 'add_post_metadata', [ $self, 'guard_quiz_questions_meta' ], 10, 4 );
 		add_action( 'init', [ __CLASS__, 'maybe_sync_schema' ], 1 );
+	}
+
+	/**
+	 * A non-admin may only list questions in a quiz that they could already edit
+	 * (their own, or ones the quiz already holds). Without this, naming another
+	 * instructor's question in your own quiz would grant access to it and to its
+	 * answer keys.
+	 *
+	 * @param null|bool $check      Short-circuit value.
+	 * @param int       $object_id  Quiz post ID.
+	 * @param string    $meta_key   Meta key.
+	 * @param mixed     $meta_value Meta value.
+	 * @return null|bool False blocks the write; null lets it continue.
+	 */
+	public function guard_quiz_questions_meta( $check, $object_id, $meta_key, $meta_value ) {
+		if ( 'academy_quiz_questions' !== $meta_key || current_user_can( 'manage_options' ) || ! is_user_logged_in() || ! is_array( $meta_value ) ) {
+			return $check;
+		}
+		$ids = static function ( $items ) {
+			return array_filter( array_map( static function ( $item ) {
+				return is_array( $item ) && isset( $item['id'] ) ? (int) $item['id'] : 0;
+			}, (array) $items ) );
+		};
+		$existing = $ids( get_post_meta( $object_id, 'academy_quiz_questions', true ) );
+		foreach ( array_unique( $ids( $meta_value ) ) as $question_id ) {
+			if ( in_array( $question_id, $existing, true ) ) {
+				continue;
+			}
+			if ( ! \AcademyQuizzes\Classes\Query::user_can_access_question( $question_id ) ) {
+				return false;
+			}
+		}
+		return $check;
 	}
 
 	/**
@@ -69,14 +105,11 @@ class Database {
 	/**
 	 * Bring the quiz tables in line with their definitions.
 	 *
-	 * WordPress's dbDelta() can't do this on its own: the definitions use
-	 * `CREATE TABLE IF NOT EXISTS`, which dbDelta reads as a table named "IF",
-	 * so it only ever creates missing tables and never alters existing ones.
-	 * Columns (and the attempt/question unique key) are therefore added here,
-	 * idempotently, from the same definitions.
+	 * Columns and the attempt/question unique key are added from the same
+	 * definitions with explicit, idempotent ALTER statements, so existing
+	 * installs get them as well as fresh ones.
 	 */
 	public static function sync_schema() {
-		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		global $wpdb;
 		$prefix          = $wpdb->prefix;
 		$charset_collate = $wpdb->get_charset_collate();
@@ -134,8 +167,8 @@ class Database {
 	 */
 	private static function add_missing_columns( $table_name, $create_sql ) {
 		global $wpdb;
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- versioned schema sync; only the $wpdb-prefixed table name and column definitions from our own CREATE TABLE are interpolated.
-		$existing = $wpdb->get_col( "SHOW COLUMNS FROM `{$table_name}`" );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- versioned schema sync; only the $wpdb-prefixed table name and column definitions from our own CREATE TABLE are interpolated.
+		$existing = $wpdb->get_col( $wpdb->prepare( 'SHOW COLUMNS FROM %i', $table_name ) );
 		if ( empty( $existing ) ) {
 			return false;
 		}
@@ -144,8 +177,10 @@ class Database {
 		$previous = null;
 		foreach ( self::parse_columns( $create_sql ) as $name => $definition ) {
 			if ( ! in_array( $name, $existing, true ) ) {
-				$after  = $previous ? " AFTER `{$previous}`" : ' FIRST';
-				$result = $wpdb->query( "ALTER TABLE `{$table_name}` ADD COLUMN {$definition}{$after}" );
+				// $definition is a column line from our own CREATE TABLE statement (see parse_columns()).
+				$result = $previous
+					? $wpdb->query( $wpdb->prepare( "ALTER TABLE %i ADD COLUMN {$definition} AFTER %i", $table_name, $previous ) )
+					: $wpdb->query( $wpdb->prepare( "ALTER TABLE %i ADD COLUMN {$definition} FIRST", $table_name ) );
 				if ( false === $result ) {
 					$ok = false;
 					continue;
@@ -154,7 +189,7 @@ class Database {
 			}
 			$previous = $name;
 		}
-		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		return $ok;
 	}
 
@@ -170,7 +205,7 @@ class Database {
 	private static function add_attempt_question_unique_key( $table_name ) {
 		global $wpdb;
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- versioned schema sync; only the $wpdb-prefixed table name is interpolated.
-		$has_key = $wpdb->get_var( "SHOW INDEX FROM `{$table_name}` WHERE Key_name = 'attempt_question'" );
+		$has_key = $wpdb->get_var( $wpdb->prepare( 'SHOW INDEX FROM %i WHERE Key_name = %s', $table_name, 'attempt_question' ) );
 		if ( $has_key ) {
 			return true;
 		}
@@ -178,14 +213,19 @@ class Database {
 		// attempt + question is the newest one, so any later hit is a duplicate to delete. No
 		// self-join, so it stays linear without needing an index on attempt_id / question_id.
 		$chunk_size = 2000;
-		$cursor     = (int) $wpdb->get_var( "SELECT MAX(attempt_answer_id) + 1 FROM `{$table_name}`" );
+		$cursor     = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT MAX(attempt_answer_id) + 1 FROM %i', $table_name ) );
 		$seen       = [];
 		while ( $cursor > 0 ) {
 			$rows = $wpdb->get_results(
-				"SELECT attempt_answer_id, attempt_id, question_id FROM `{$table_name}`
-				WHERE attempt_answer_id < {$cursor}
-				ORDER BY attempt_answer_id DESC
-				LIMIT {$chunk_size}"
+				$wpdb->prepare(
+					'SELECT attempt_answer_id, attempt_id, question_id FROM %i
+					WHERE attempt_answer_id < %d
+					ORDER BY attempt_answer_id DESC
+					LIMIT %d',
+					$table_name,
+					$cursor,
+					$chunk_size
+				)
 			);
 			if ( empty( $rows ) ) {
 				break;
@@ -206,11 +246,12 @@ class Database {
 			}
 
 			if ( $delete_ids ) {
-				$wpdb->query( "DELETE FROM `{$table_name}` WHERE attempt_answer_id IN (" . implode( ',', $delete_ids ) . ')' );
+				$placeholders = implode( ', ', array_fill( 0, count( $delete_ids ), '%d' ) );
+				$wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE attempt_answer_id IN ( {$placeholders} )", array_merge( array( $table_name ), $delete_ids ) ) );
 			}
 		}//end while
 		unset( $seen );
-		$result = $wpdb->query( "ALTER TABLE `{$table_name}` ADD UNIQUE KEY attempt_question (attempt_id, question_id)" );
+		$result = $wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD UNIQUE KEY attempt_question (attempt_id, question_id)', $table_name ) );
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
 		return false !== $result;
 	}
@@ -227,9 +268,13 @@ class Database {
 
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- versioned schema sync; only the $wpdb-prefixed table name is interpolated.
 		$rows = $wpdb->get_results(
-			"SELECT question_id, question_content FROM `{$table_name}`
-			WHERE question_content LIKE '%<audio%'
-			AND ( question_audio_id IS NULL OR question_audio_id = 0 )"
+			$wpdb->prepare(
+				'SELECT question_id, question_content FROM %i
+				WHERE question_content LIKE %s
+				AND ( question_audio_id IS NULL OR question_audio_id = 0 )',
+				$table_name,
+				'%' . $wpdb->esc_like( '<audio' ) . '%'
+			)
 		);
 
 		foreach ( (array) $rows as $row ) {
@@ -316,6 +361,10 @@ class Database {
 			'academy_quiz_explanation_enabled'          => 'boolean',
 			'academy_quiz_skip_question_showing'        => 'boolean',
 			'academy_quiz_show_full_answer_content'         => 'boolean',
+			'academy_quiz_browser_lock'                 => 'boolean',
+			'academy_quiz_question_navigation'          => 'string',
+			'academy_quiz_auto_next'                    => 'boolean',
+			'academy_quiz_focus_mode'                   => 'boolean',
 		];
 
 		foreach ( $course_meta as $meta_key => $meta_value_type ) {
@@ -393,7 +442,6 @@ class Database {
 	}
 
 	public static function create_initial_custom_table() {
-		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		global $wpdb;
 		$prefix          = $wpdb->prefix;
 		$charset_collate = $wpdb->get_charset_collate();
@@ -403,7 +451,7 @@ class Database {
 		Database\CreateQuizAttemptAnswersTable::up( $prefix, $charset_collate );
 	}
 
-	public function permissions_check( $request ) {
+	public function permissions_check( $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST permission_callback signature.
 		if ( ! is_user_logged_in() ) {
 			return new \WP_Error(
 				'rest_forbidden_context',

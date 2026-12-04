@@ -50,6 +50,7 @@ final class Certificates implements AddonInterface {
 		if ( is_admin() ) {
 			Admin::init();
 		}
+		add_filter( 'user_has_cap', array( Authorization\CertificateController::class, 'require_ownership' ), 10, 4 );
 		Database::init();
 		Assets::init();
 		Frontend::init();

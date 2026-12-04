@@ -64,7 +64,7 @@ if ( 'enroll' === $attributes['action'] && 'course' === $academy_course['type'] 
 	}
 
 	if ( '' !== trim( $academy_form ) ) {
-		printf( '<div %1$s>%2$s</div>', get_block_wrapper_attributes( array( 'class' => 'is-enroll-form' ) ), $academy_form ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by core and the template.
+		printf( '<div %1$s>%2$s</div>', wp_kses_data( get_block_wrapper_attributes( array( 'class' => 'is-enroll-form' ) ) ), \Academy\Helper::kses_rendered( $academy_form ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- both values are escaped: wp_kses_data() and wp_kses() in kses_rendered().
 	}
 	return;
 }//end if
@@ -107,4 +107,4 @@ $academy_wrapper = get_block_wrapper_attributes(
 	)
 );
 ?>
-<a <?php echo $academy_wrapper; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by core. ?>><?php echo esc_html( wp_strip_all_tags( $academy_text ) ); ?></a>
+<a <?php echo wp_kses_data( $academy_wrapper ); ?>><?php echo esc_html( wp_strip_all_tags( $academy_text ) ); ?></a>

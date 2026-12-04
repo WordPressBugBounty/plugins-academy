@@ -23,6 +23,7 @@ class CourseExport extends ExportBase {
 			'post_parent'      => '',
 			'post_type'        => '',
 			'comment_count'    => '',
+			'course_thumbnail_url' => '',
 		);
 
 		$empty_meta = array(
@@ -135,6 +136,7 @@ class CourseExport extends ExportBase {
 			'comment_status' => $course->comment_status,
 			'post_parent' => $course->post_parent,
 			'comment_count' => $course->comment_count,
+			'course_thumbnail_url' => MediaImporter::get_attachment_url( get_post_thumbnail_id( $course->ID ) ),
 		];
 	}
 
@@ -204,6 +206,7 @@ class CourseExport extends ExportBase {
 				'video_duration'            => wp_json_encode( $lesson['meta']['video_duration'] ),
 				'video_source_type'         => $lesson['meta']['video_source']['type'],
 				'video_source_url'          => $lesson['meta']['video_source']['url'],
+				'lesson_featured_media_url' => MediaImporter::get_attachment_url( $lesson['meta']['featured_media'] ?? 0 ),
 			];
 			return $csv_data;
 		} catch ( Throwable $e ) {
@@ -217,13 +220,13 @@ class CourseExport extends ExportBase {
 	 *
 	 * Overwrite export base class method
 	 *
-	 * @param array          $array
+	 * @param array          $rows
 	 * @param resource|false $fp
 	 * @return void
 	 */
-	public function write_nested_csv( $array, $fp ) {
+	public function write_nested_csv( $rows, $fp ) {
 		$previousItem = array();
-		foreach ( $array as $row ) {
+		foreach ( $rows as $row ) {
 			$flattenRow = $this->flatten_array( $row );
 			if ( isset( $flattenRow['post_title'] )
 			|| isset( $flattenRow['course_expire_enrollment'] )
@@ -235,7 +238,7 @@ class CourseExport extends ExportBase {
 				$row_header = array_keys( $flattenRow );
 				fputcsv( $fp, $row_header, ',', '"', '\\' ); // phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_fputcsv -- writes to php://output (download stream), not the filesystem
 			}
-			fputcsv( $fp, $flattenRow, ',', '"', '\\' ); // phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_fputcsv -- writes to php://output (download stream), not the filesystem
+			fputcsv( $fp, array_map( array( ExportBase::class, 'csv_safe_cell' ), $flattenRow ), ',', '"', '\\' ); // phpcs:ignore WordPressVIPMinimum.Functions.RestrictedFunctions.file_ops_fputcsv -- writes to php://output (download stream), not the filesystem
 			$previousItem = $row;
 		}
 	}

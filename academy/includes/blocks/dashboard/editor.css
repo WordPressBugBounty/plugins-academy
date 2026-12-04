@@ -60,6 +60,10 @@
 	margin-block: 0;
 }
 
+.academy-dash-editor-part.has-text-color .academy-dash-editor-note {
+	color: inherit;
+}
+
 .academy-dash-editor-note {
 	margin: 0;
 	padding: 10px 12px;
@@ -77,4 +81,36 @@
 
 .academy-dash-editor[data-sidebar="right"] .academy-dash-editor-content {
 	grid-column: 1;
+}
+
+/* A text colour set on a part has to reach what it prints; the theme's heading colours and the dashboard's own (set on the title) came out on top in the canvas. */
+.editor-styles-wrapper .academy-dash-editor-part.has-text-color :is(.academy-dashboard-welcome__title, .academy-dash-welcome__text, .academy-dash-welcome__date, .academy-dash-topbar__title, .academy-dash-theme-toggle, .academy-dash-stat__value, .academy-dash-stat__label, .academy-dash-teaching__title) {
+	color: inherit !important;
+}
+
+/* The dark mode switch: the page styles it under the dashboard's body class, which the canvas lacks. */
+.academy-dash-editor-part .academy-dash-theme-toggle {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 36px;
+	height: 36px;
+	margin: 0;
+	padding: 0;
+	border: 1px solid var(--academy-border-color, #e4e7ec);
+	border-radius: 8px;
+	background: transparent;
+	color: var(--academy-description-color, #475467);
+	box-shadow: none;
+}
+
+.academy-dash-editor-part .academy-dash-theme-toggle svg {
+	flex: none;
+	width: 18px;
+	height: 18px;
+}
+
+.academy-dash-editor-part .academy-dash-theme-toggle .academy-dash-theme-toggle__sun {
+	display: none;
 }

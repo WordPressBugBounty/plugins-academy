@@ -447,7 +447,8 @@ class Helper {
 						'padding'   => array( 12, 0, 16, 0 ),
 					) ),
 					$node( 'text', array(
-						'text'       => __( 'for completing', 'academy' ) . ' {{course_title}}',
+						/* translators: %s: course title placeholder, replaced when the certificate is issued. */
+						'text'       => sprintf( __( 'for completing %s', 'academy' ), '{{course_title}}' ),
 						'alignment'  => 'center',
 						'typography' => $type( 14, '400', '#6B7280' ),
 					) ),

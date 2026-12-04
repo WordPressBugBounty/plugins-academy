@@ -79,7 +79,7 @@ class CourseController extends WP_REST_Posts_Controller {
 		// owner/admin-only: co-instructor status isn't consent to remove
 		// the course.
 		$course_ids = \Academy\Helper::get_assigned_courses_ids_by_instructor_id( $user_id );
-		if ( 'DELETE' !== $request->get_method() && in_array( (int) $post->ID, array_map( 'intval', (array) $course_ids ), true ) ) {
+		if ( in_array( $request->get_method(), [ 'GET', 'HEAD' ], true ) && in_array( (int) $post->ID, array_map( 'intval', (array) $course_ids ), true ) ) {
 			return true;
 		}
 

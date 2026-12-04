@@ -26,29 +26,28 @@ class Token {
 	 *
 	 * @param string $asset_id  The Gumlet video asset ID.
 	 * @param int    $user_id   Current user ID (used for watermark).
+	 * @param int    $course_id Course ID (passed to the embed URL filter).
+	 * @param int    $lesson_id Lesson ID (passed to the embed URL filter).
 	 * @return array { signed_url: string, expiry: int|null, asset_id: string }
 	 * @throws RuntimeException When Gumlet is not fully configured.
 	 */
-	public static function generate( string $asset_id, int $user_id = 0 ): array {
+	public static function generate( string $asset_id, int $user_id = 0, int $course_id = 0, int $lesson_id = 0 ): array {
 
-		$collection_id     = Helper::get_settings( 'gumlet_collection_id', '' );
 		$signed_enabled    = (bool) Helper::get_settings( 'gumlet_signed_url_enabled', false );
-		$drm_enabled       = (bool) Helper::get_settings( 'gumlet_drm_enabled', false );
 		$watermark_enabled = (bool) Helper::get_settings( 'gumlet_watermark_enabled', false );
 		$watermark_text    = sanitize_text_field( Helper::get_settings( 'gumlet_watermark_text', '' ) );
 
-		// Build embed path
-		if ( ! empty( $collection_id ) ) {
-			$embed_path = rawurlencode( $collection_id ) . '/' . rawurlencode( $asset_id );
-		} else {
-			$embed_path = rawurlencode( $asset_id );
-		}
+		// Build embed path. The Gumlet collection ID is not part of the
+		// embed URL (play.gumlet.io/embed/{collection}/{asset} returns 404).
+		$embed_path = rawurlencode( $asset_id );
 
+		// Only parameters Gumlet's embed player understands may go in here: every
+		// one of them is also part of the signed string. There is deliberately no
+		// "drm" parameter: Gumlet's embed URL has none, and the iframe player does
+		// the DRM licensing itself for videos that were encrypted in Gumlet. An
+		// unknown parameter makes the signed token fail with "The signed token is
+		// invalid".
 		$optional_params = [];
-
-		if ( $drm_enabled ) {
-			$optional_params['drm'] = 'true';
-		}
 
 		if ( $watermark_enabled ) {
 			if ( ! empty( $watermark_text ) ) {
@@ -81,8 +80,14 @@ class Token {
 
 			// ✅ STEP 2: Build relative URL with optional params only
 			$embed_relative = '/embed/' . $embed_path;
+			// Sign the RAW (decoded) values. Gumlet verifies against the decoded
+			// query, so e.g. "a@b.de" must not be signed as "a%40b.de".
 			if ( ! empty( $optional_params ) ) {
-				$embed_relative .= '?' . http_build_query( $optional_params );
+				$raw_pairs = [];
+				foreach ( $optional_params as $key => $value ) {
+					$raw_pairs[] = $key . '=' . $value;
+				}
+				$embed_relative .= '?' . implode( '&', $raw_pairs );
 			}
 
 			// ✅ STEP 3: Append signed_expires to get the exact string to sign
@@ -90,7 +95,7 @@ class Token {
 			$string_to_sign = $embed_relative . $separator . 'signed_expires=' . $expiry;
 
 			// ✅ STEP 4: Decode base64 secret
-			$decoded_secret = base64_decode( $secret, true );
+			$decoded_secret = base64_decode( $secret, true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Gumlet issues the signing secret base64-encoded.
 			if ( false === $decoded_secret || empty( $decoded_secret ) ) {
 				$decoded_secret = $secret; // fallback: use raw
 			}
@@ -100,15 +105,31 @@ class Token {
 
 			// ✅ STEP 6: Build final URL manually in EXACT order
 			// Order must be: optional_params → signed_expires → signed_token
-			$final_params = $optional_params; // drm, watermark first
+			$final_params = $optional_params; // watermark etc. first
 			$final_params['signed_expires'] = $expiry;
 			$final_params['signed_token']   = $signed_token;
 
-			$signed_url .= '?' . http_build_query( $final_params );
+			// Values are URL-encoded only here, in the final URL.
+			$signed_url .= '?' . http_build_query( $final_params, '', '&', PHP_QUERY_RFC3986 );
 
 		} elseif ( ! empty( $optional_params ) ) {
-				$signed_url .= '?' . http_build_query( $optional_params );
+			$signed_url .= '?' . http_build_query( $optional_params, '', '&', PHP_QUERY_RFC3986 );
 		}//end if
+
+		/**
+		 * Filter the Gumlet embed URL.
+		 *
+		 * Extra params (e.g. gm_user_id, gm_user_name, gm_user_email) are not part
+		 * of the signature and can be appended after signed_token. Return an empty
+		 * string to prevent the video from loading.
+		 *
+		 * @param string $signed_url Final embed URL.
+		 * @param string $asset_id   Gumlet asset ID.
+		 * @param int    $user_id    Current user ID.
+		 * @param int    $course_id  Course ID (0 if unknown).
+		 * @param int    $lesson_id  Lesson ID (0 if unknown).
+		 */
+		$signed_url = (string) apply_filters( 'academy/gumlet/embed_url', $signed_url, $asset_id, $user_id, $course_id, $lesson_id );
 
 		return [
 			'signed_url' => $signed_url,

@@ -35,7 +35,7 @@ class Integration {
 		}
 	}
 
-	public function edd_update_payment_status( int $payment_id, string $new_status, $old_status ) {
+	public function edd_update_payment_status( int $payment_id, string $new_status ) {
 
 		if ( 'complete' !== $new_status ) {
 			return;
@@ -56,7 +56,7 @@ class Integration {
 		}
 	}
 
-	public function save_earning_data( $order_id, $payment, $customer ) {
+	public function save_earning_data( $order_id, $payment ) {
 		$is_enabled_earning = (bool) \Academy\Helper::get_settings( 'is_enabled_earning' );
 		if ( ! \Academy\Helper::get_addon_active_status( 'multi_instructor' ) || ! $is_enabled_earning ) {
 			return;

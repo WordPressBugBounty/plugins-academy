@@ -117,10 +117,23 @@ class Lessons extends \WP_REST_Controller {
 		);
 	}
 
+	/**
+	 * Gate for the single-lesson read endpoint.
+	 *
+	 * The *per-lesson* enrollment / preview check is enforced inside
+	 * {@see get_item()} using the request's `course_id` and
+	 * {@see Helper::has_permission_to_access_lesson_curriculum()} — a student
+	 * who passes this role gate but is not enrolled in (and has no preview
+	 * access to) the lesson's course receives a 403 from the callback.
+	 *
+	 * @param \WP_REST_Request $request
+	 * @return bool
+	 */
 	public function student_permission_check( $request ) {
 		$user = wp_get_current_user();
 
 		return is_user_logged_in() && (
+			current_user_can( 'read_academy_course' ) ||
 			in_array( 'academy_student', (array) $user->roles, true ) ||
 			current_user_can( 'manage_options' ) ||
 			current_user_can( 'manage_academy_instructor' )
@@ -195,12 +208,67 @@ class Lessons extends \WP_REST_Controller {
 	 * @return int|null Author id to restrict the lesson lookup to, or null
 	 *                   for no restriction (admin, or an assigned instructor).
 	 */
-	protected function resolve_lesson_author_restriction( $lesson_id ) {
+	/**
+	 * Whether the current user may read a lesson through /lessons/{id}/topic.
+	 *
+	 * - Administrators: always.
+	 * - Anyone with access to that lesson in the given course (enrolled,
+	 *   instructor of the course, public course, or a previewable lesson of a
+	 *   published course that contains it).
+	 * - Other instructors: only their own lessons, or lessons of a course they
+	 *   are assigned to. Holding manage_academy_instructor alone is not enough.
+	 *
+	 * @param int $lesson_id Lesson ID.
+	 * @param int $course_id Course ID from the request (0 when missing).
+	 * @return bool
+	 */
+	protected function can_read_lesson_topic( $lesson_id, $course_id ) {
+		if ( current_user_can( 'manage_options' ) ) {
+			return true;
+		}
+
+		if ( $course_id && \Academy\Helper::has_permission_to_access_lesson_curriculum( $course_id, $lesson_id ) ) {
+			return true;
+		}
+
+		if ( ! current_user_can( 'manage_academy_instructor' ) ) {
+			return false;
+		}
+
+		$author_id = $this->resolve_lesson_author_restriction( $lesson_id );
+		if ( null === $author_id ) {
+			return true;
+		}
+		try {
+			LessonApi::get_by_id( $lesson_id, true, $author_id );
+			return true;
+		} catch ( Throwable $e ) {
+			return false;
+		}
+	}
+
+	/**
+	 * The lesson ID from the route URL. Body/query parameters are never used,
+	 * since WP_REST_Request::get_param() lets a JSON body "id" win over the URL.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return int
+	 */
+	protected static function url_id( $request ) {
+		$params = $request->get_url_params();
+		return isset( $params['id'] ) ? absint( $params['id'] ) : 0;
+	}
+
+	protected function resolve_lesson_author_restriction( $lesson_id, $is_write = false ) {
 		if ( current_user_can( 'manage_options' ) ) {
 			return null;
 		}
 
 		$user_id = get_current_user_id();
+		if ( $is_write ) {
+			// Assigned instructors may view but not modify; only the author can.
+			return $user_id;
+		}
 		$assigned_course_ids = \Academy\Helper::get_assigned_courses_ids_by_instructor_id( $user_id );
 		foreach ( (array) $assigned_course_ids as $assigned_course_id ) {
 			if ( \Academy\Helper::is_course_curriculum( (int) $assigned_course_id, $lesson_id, 'lesson' ) ) {
@@ -212,7 +280,7 @@ class Lessons extends \WP_REST_Controller {
 	}
 
 	public function get_item( $request ) {
-		$ID = (int) $request->get_param( 'id' );
+		$ID = self::url_id( $request );
 
 		if ( current_user_can( 'manage_academy_instructor' ) ) {
 			// Instructors (including those merely assigned to the course) are
@@ -246,20 +314,14 @@ class Lessons extends \WP_REST_Controller {
 	}
 
 	public function render_lesson( $request ) {
-		$ID = absint( $request->get_param( 'id' ) );
+		$ID = self::url_id( $request );
 
-		if ( ! current_user_can( 'manage_academy_instructor' ) ) {
-			// 'read_academy_course' alone is held by every academy_student account,
-			// not just those enrolled in THIS lesson's course — without this check,
-			// any student could read any published lesson's content by ID.
-			$course_id = absint( $request->get_param( 'course_id' ) );
-			if ( ! $course_id || ! \Academy\Helper::has_permission_to_access_lesson_curriculum( $course_id, $ID ) ) {
-				return new \WP_Error(
-					'academy_lesson_forbidden',
-					esc_html__( 'Sorry, you are not allowed to view this lesson.', 'academy' ),
-					[ 'status' => rest_authorization_required_code() ]
-				);
-			}
+		if ( ! $this->can_read_lesson_topic( $ID, absint( $request->get_param( 'course_id' ) ) ) ) {
+			return new \WP_Error(
+				'academy_lesson_forbidden',
+				esc_html__( 'Sorry, you are not allowed to view this lesson.', 'academy' ),
+				[ 'status' => rest_authorization_required_code() ]
+			);
 		}
 
 		try {
@@ -286,6 +348,13 @@ class Lessons extends \WP_REST_Controller {
 	public function create_item( $request ) {
 		$prepared_lesson = (array) $this->prepare_item_for_database( $request );
 		$lesson_meta     = (array) $this->prepare_item_meta_for_database( $request );
+
+		// Create never overwrites: an existing lesson must go through update_item(),
+		// which enforces ownership. Non-admins can only author their own lessons.
+		unset( $prepared_lesson['ID'], $prepared_lesson['id'] );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			$prepared_lesson['lesson_author'] = get_current_user_id();
+		}
 
 		// Guarantee a unique slug so create never fails on a duplicate (mirrors
 		// WP core's -2/-3 suffixing for posts). The slug field is collapsed in
@@ -316,15 +385,27 @@ class Lessons extends \WP_REST_Controller {
 	}
 
 	public function update_item( $request ) {
-		$prepared_lesson = $this->prepare_item_for_database( $request );
+		$prepared_lesson = (array) $this->prepare_item_for_database( $request );
 		$lesson_meta     = (array) $this->prepare_item_meta_for_database( $request );
-		$ID = (int) $request->get_param( 'id' );
-		$author_id = $this->resolve_lesson_author_restriction( $ID );
+		$ID = self::url_id( $request );
+		// Assigned (co-)instructors are read-only: writes stay author/admin-only.
+		$author_id = $this->resolve_lesson_author_restriction( $ID, true );
+
+		// The lesson being written is always the one in the URL, whose ownership
+		// was checked above: an ID in the body is ignored. Only administrators
+		// may reassign a lesson's author.
+		unset( $prepared_lesson['ID'], $prepared_lesson['id'] );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			unset( $prepared_lesson['lesson_author'] );
+		}
 
 		try {
 			$lesson = LessonApi::get_by_id( $ID, false, $author_id );
 			$lesson->ignore_slug_check = true;
-			$lesson->set_data( (array) $prepared_lesson );
+			$lesson->set_data( $prepared_lesson );
+			if ( (int) $lesson->id() !== $ID ) {
+				throw new \Exception( esc_html__( 'Lesson ID mismatch.', 'academy' ) );
+			}
 			$lesson->set_meta_data( (array) $lesson_meta );
 			$response = $this->rest_prepare_item( $lesson->save()->get_data(), $request );
 			do_action( 'academy_new_lesson_published', $response );
@@ -338,8 +419,8 @@ class Lessons extends \WP_REST_Controller {
 		}
 	}
 	public function delete_item( $request ) {
-		$ID = (int) $request->get_param( 'id' );
-		$author_id = $this->resolve_lesson_author_restriction( $ID );
+		$ID = self::url_id( $request );
+		$author_id = $this->resolve_lesson_author_restriction( $ID, true );
 
 		try {
 			$lesson = LessonApi::get_by_id( $ID, false, $author_id );
@@ -384,7 +465,7 @@ class Lessons extends \WP_REST_Controller {
 		if ( isset( $schema['properties']['lesson_content'] ) ) {
 			$data['lesson_content'] = [
 				'raw' => stripslashes( $lesson['lesson_content'] ),
-				'rendered' => \Academy\Helper::get_content_html( stripslashes( $lesson['lesson_content'] ) ),
+				'rendered' => \Academy\Helper::kses_rendered( \Academy\Helper::get_content_html( stripslashes( $lesson['lesson_content'] ) ) ),
 			];
 		}
 

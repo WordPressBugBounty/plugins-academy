@@ -1,4 +1,6 @@
 <?php
+// phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter -- only $wpdb-prefixed internal table names are interpolated; values use $wpdb->prepare()
+// phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- indexed meta_key lookup against plugin-owned data
 namespace Academy\Lesson\LessonApi\Models;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -221,15 +223,18 @@ class HpLesson extends Base\Lesson {
 	}
 
 	public function save_meta_data(): void {
+		global $wpdb;
 		$meta = apply_filters( 'academy/lesson/set_meta_data', [] );
 		if ( $this->is_insert && ! empty( $meta ) ) {
 			$this->set_meta_data( $meta );
 		}
 		if ( ! empty( $this->id ) && is_array( $this->meta ) && count( $this->meta ) > 0 ) {
-			$meta_keys = $this->wpdb->get_col(
-				$this->wpdb->prepare(// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-					"SELECT meta_key FROM {$this->meta_table} WHERE lesson_id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-					$this->id// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom lesson table / one-off lesson migration query; no WP API equivalent.
+			$meta_keys = $wpdb->get_col(
+				$wpdb->prepare(// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+					'SELECT meta_key FROM %i WHERE lesson_id = %d',
+					$this->meta_table,
+					$this->id
 				)
 			);
 			foreach ( $this->meta as $key => $value ) {
@@ -239,23 +244,27 @@ class HpLesson extends Base\Lesson {
 
 				if ( in_array( (string) $key, (array) $meta_keys, true ) ) {
 					// phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- meta/tax lookup the feature depends on; no cheaper equivalent
-					$this->wpdb->update(
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom lesson table / one-off lesson migration query; no WP API equivalent.
+					$wpdb->update(
 						$this->meta_table,
 						[
 							'meta_value'    => $value,
 						],
 						[
 							'lesson_id' => $this->id,
+							// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- keyed lookup on the indexed lesson meta table.
 							'meta_key'  => $key,
 						]
 					);
 					// phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 				} else {
 					// phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- meta/tax lookup the feature depends on; no cheaper equivalent
-					$this->wpdb->insert(
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- custom lesson table / one-off lesson migration query; no WP API equivalent.
+					$wpdb->insert(
 						$this->meta_table,
 						[
 							'lesson_id'     => $this->id,
+							// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- keyed lookup on the indexed lesson meta table.
 							'meta_key'      => $key,
 							'meta_value'    => $value,
 						]

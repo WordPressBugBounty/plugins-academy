@@ -52,6 +52,25 @@ trait Lessons {
 		return LessonApi::get_lesson_meta( $ID, $meta_key );
 	}
 
+	/**
+	 * Every file attached to a lesson, in display order.
+	 *
+	 * Core only knows the single `attachment` meta; the Multimedia Attachment
+	 * add-on (Pro) filters this to return the lesson's full `attachments`
+	 * list. Download checks and the learn page both go through here.
+	 *
+	 * @param int        $lesson_id Lesson ID.
+	 * @param array|null $meta      Already-loaded lesson meta, to skip a lookup.
+	 * @return int[]
+	 */
+	public static function get_lesson_attachment_ids( int $lesson_id, ?array $meta = null ): array {
+		$single = is_array( $meta ) ? ( $meta['attachment'] ?? 0 ) : self::get_lesson_meta( $lesson_id, 'attachment' );
+		$ids    = $single ? [ absint( $single ) ] : [];
+		$ids    = (array) apply_filters( 'academy/lesson/attachment_ids', $ids, $lesson_id, $meta );
+
+		return array_values( array_unique( array_filter( array_map( 'absint', $ids ) ) ) );
+	}
+
 	public static function get_lesson_video_duration( $lesson_id ) {
 		if ( $lesson_id ) {
 			$video_duration = self::get_lesson_meta( $lesson_id, 'video_duration' );
@@ -69,6 +88,73 @@ trait Lessons {
 			return '';
 		}
 		return '';
+	}
+
+	/**
+	 * Whether lesson videos from YouTube get a CC button that turns YouTube's
+	 * own captions on and off. Off by default; captions start off even when on.
+	 * A lesson with an uploaded subtitle file keeps using that file instead.
+	 *
+	 * @param int $course_id Course the lesson is played in.
+	 * @return bool
+	 */
+	public static function is_youtube_captions_enabled( $course_id = 0 ): bool {
+		/**
+		 * Filters whether YouTube lessons offer the CC button.
+		 *
+		 * @param bool $enabled   The "YouTube Captions" learn page setting.
+		 * @param int  $course_id Course the lesson is played in (0 when unknown).
+		 */
+		return (bool) apply_filters(
+			'academy/lesson/youtube_captions_enabled',
+			(bool) self::get_settings( 'is_enabled_youtube_captions', false ),
+			(int) $course_id
+		);
+	}
+
+	/**
+	 * A student's saved watch progress for one lesson video, normalised.
+	 *
+	 * Storage keys map to the feature's vocabulary as: `furthest` is the
+	 * max-watched-time (only ever grows), `position` is the last position
+	 * (the resume point) and `is_completed` flips once, when the video has
+	 * been watched through to its end. Records saved before `is_completed`
+	 * existed count as completed when they had reached 100%.
+	 *
+	 * @param int $user_id   Student.
+	 * @param int $course_id Course the lesson is played in.
+	 * @param int $lesson_id Lesson.
+	 * @return array{position: float, furthest: float, duration: float, percent: int, dwell_seconds: float, is_completed: bool}
+	 */
+	public static function get_lesson_video_progress( $user_id, $course_id, $lesson_id ): array {
+		$progress = [
+			'position'      => 0.0,
+			'furthest'      => 0.0,
+			'duration'      => 0.0,
+			'percent'       => 0,
+			'dwell_seconds' => 0.0,
+			'is_completed'  => false,
+		];
+
+		if ( ! $user_id ) {
+			return $progress;
+		}
+
+		$saved = get_user_meta( $user_id, "academy_{$course_id}lesson_video_{$lesson_id}_progress", true );
+		if ( ! is_array( $saved ) ) {
+			return $progress;
+		}
+
+		$progress['position']      = isset( $saved['position'] ) ? max( 0, (float) $saved['position'] ) : 0.0;
+		$progress['furthest']      = isset( $saved['furthest'] ) ? max( 0, (float) $saved['furthest'] ) : 0.0;
+		$progress['duration']      = isset( $saved['duration'] ) ? max( 0, (float) $saved['duration'] ) : 0.0;
+		$progress['percent']       = isset( $saved['percent'] ) ? (int) $saved['percent'] : 0;
+		$progress['dwell_seconds'] = isset( $saved['dwell_seconds'] ) ? (float) $saved['dwell_seconds'] : 0.0;
+		$progress['is_completed']  = isset( $saved['is_completed'] )
+			? (bool) $saved['is_completed']
+			: $progress['percent'] >= 100;
+
+		return $progress;
 	}
 
 	public static function get_total_number_of_lessons_by_instructor( int $instructor_id ): int {

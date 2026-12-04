@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 /**
  * The template to display the reviewers star rating in reviews
  *
@@ -13,9 +14,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 global $comment;
-$rating = intval( get_comment_meta( $comment->comment_ID, 'academy_rating', true ) );
+$academy_rating = intval( get_comment_meta( $comment->comment_ID, 'academy_rating', true ) );
 ?>
 <div class="academy-review__rating">
-	<?php echo esc_html( $rating ); ?> <span class="academy-review__rating-count"></span>
-	<?php echo wp_kses_post( \Academy\Helper::single_star_rating_generator( $rating ) ); ?>
+	<?php echo esc_html( $academy_rating ); ?> <span class="academy-review__rating-count"></span>
+	<?php echo wp_kses_post( \Academy\Helper::single_star_rating_generator( $academy_rating ) ); ?>
 </div>

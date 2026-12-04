@@ -80,7 +80,6 @@ class Guardian {
 	}
 
 	private static function install() {
-		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		global $wpdb;
 		Database\CreateGuardianMapTable::up( $wpdb->prefix, $wpdb->get_charset_collate() );
 		Classes\Role::add_guardian_role();

@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 		data-topic-id="<?php echo esc_attr( $lesson_id ); ?>"
 	>
 		<iframe
-			src="<?php echo esc_url( $src ); ?>"
+			src="<?php echo esc_url( \Academy\Helper::allowed_video_embed_url( $src ) ); ?>"
 			class="academy-embed-responsive-item"
 			width="100%"
 			height="100%"

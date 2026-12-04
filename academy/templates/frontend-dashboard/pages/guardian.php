@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 /**
  * Guardian ("My Family") dashboard page.
  *
@@ -15,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$summary = isset( $summary ) ? $summary : array(
+$academy_summary = isset( $summary ) ? $summary : array(
 	'children' => count( $children ),
 	'enrolled' => 0,
 	'completed' => 0,
@@ -27,19 +28,19 @@ $academy_guardian_has_controls = has_action( 'academy/guardian/table_controls' )
 $academy_guardian_stats        = array(
 	array(
 		'label' => __( 'Children', 'academy' ),
-		'value' => $summary['children']
+		'value' => $academy_summary['children']
 	),
 	array(
 		'label' => __( 'Enrolled', 'academy' ),
-		'value' => $summary['enrolled']
+		'value' => $academy_summary['enrolled']
 	),
 	array(
 		'label' => __( 'Completed', 'academy' ),
-		'value' => $summary['completed']
+		'value' => $academy_summary['completed']
 	),
 	array(
 		'label' => __( 'Certificates', 'academy' ),
-		'value' => $summary['certs']
+		'value' => $academy_summary['certs']
 	),
 );
 ?>
@@ -61,10 +62,10 @@ $academy_guardian_stats        = array(
 
 	<?php if ( ! empty( $children ) ) : ?>
 		<div class="academy-guardian-summary">
-			<?php foreach ( $academy_guardian_stats as $stat ) : ?>
+			<?php foreach ( $academy_guardian_stats as $academy_stat ) : ?>
 				<div class="academy-guardian-summary__item">
-					<span class="academy-guardian-summary__value"><?php echo (int) $stat['value']; ?></span>
-					<span class="academy-guardian-summary__label"><?php echo esc_html( $stat['label'] ); ?></span>
+					<span class="academy-guardian-summary__value"><?php echo (int) $academy_stat['value']; ?></span>
+					<span class="academy-guardian-summary__label"><?php echo esc_html( $academy_stat['label'] ); ?></span>
 				</div>
 			<?php endforeach; ?>
 		</div>
@@ -101,12 +102,12 @@ $academy_guardian_stats        = array(
 						</tr>
 					</thead>
 					<tbody>
-						<?php foreach ( $children as $child ) : ?>
+						<?php foreach ( $children as $academy_child ) : ?>
 							<?php
 							\Academy\Helper::get_template(
 								'frontend-dashboard/pages/partials/guardian-child-row.php',
 								array(
-									'child'          => $child,
+									'child'          => $academy_child,
 									'course_options' => $course_options,
 									'has_controls'   => $academy_guardian_has_controls,
 								)
@@ -125,7 +126,17 @@ $academy_guardian_stats        = array(
 	?>
 </div>
 
-<script>
+<?php
+// Printed in the footer through the script API (never inline in the page
+// content, which is escaped and would show a raw <script> as text).
+wp_register_script( 'academy-guardian-dashboard', false, array(), ACADEMY_VERSION, true );
+wp_enqueue_script( 'academy-guardian-dashboard' );
+wp_add_inline_script(
+	'academy-guardian-dashboard',
+	str_replace(
+		'%%ACADEMY_FAMILY_PATH%%',
+		wp_json_encode( ACADEMY_PLUGIN_SLUG . '/v1/family/', JSON_HEX_TAG | JSON_UNESCAPED_SLASHES ),
+		<<<'ACADEMY_GUARDIAN_JS'
 ( function () {
 	var wrap = document.querySelector( '.academy-guardian-dashboard' );
 	if ( ! wrap ) { return; }
@@ -137,7 +148,7 @@ $academy_guardian_stats        = array(
 			Block comment, not `//` — an HTML minifier collapses this script onto
 			one line and a line comment would swallow the rest of it. */
 		var G = window.AcademyGlobal || {};
-		return fetch( G.rest_url + <?php echo wp_json_encode( ACADEMY_PLUGIN_SLUG . '/v1/family/' ); ?> + path, {
+		return fetch( G.rest_url + %%ACADEMY_FAMILY_PATH%% + path, {
 			method: method,
 			headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': G.nonce },
 			body: body ? JSON.stringify( body ) : undefined
@@ -179,4 +190,7 @@ $academy_guardian_stats        = array(
 		} ).catch( function () { btn.disabled = false; msg.textContent = 'Network error.'; } );
 	} );
 } )();
-</script>
+ACADEMY_GUARDIAN_JS
+	)
+);
+

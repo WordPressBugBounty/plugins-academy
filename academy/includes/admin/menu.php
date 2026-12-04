@@ -28,7 +28,7 @@ class Menu {
 	public function admin_menu() {
 		$icon_url = $this->get_toplevel_menu_icon_url();
 		$page_title = $this->get_toplevel_menu_title();
-		add_menu_page( $page_title, $page_title, 'manage_options', ACADEMY_PLUGIN_SLUG, [ $this, 'load_main_template' ], $icon_url, 2 );
+		add_menu_page( $page_title, $page_title, 'manage_options', ACADEMY_PLUGIN_SLUG, [ $this, 'load_main_template' ], $icon_url, 58 );
 		foreach ( Helper::get_admin_menu_list() as $item_key => $item ) {
 			add_submenu_page( $item['parent_slug'], $item['title'], $this->menu_title( $item ), $item['capability'], $item_key, [ $this, 'load_main_template' ] );
 		}
@@ -212,7 +212,7 @@ class Menu {
 			return;
 		}
 		?>
-		<script>
+		<?php ob_start(); ?>
 		( function () {
 			if ( document.getElementById( 'academywrap' ) ) {
 				return;
@@ -241,7 +241,7 @@ class Menu {
 				link.parentNode.appendChild( ul );
 			} );
 		} )();
-		</script>
+		<?php wp_print_inline_script_tag( ob_get_clean() ); ?>
 		<?php
 	}
 
@@ -266,7 +266,8 @@ class Menu {
 	}
 
 	function add_admin_menu_css() {
-		echo '<style>
+		// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- static stylesheet; the only dynamic parts are selectors built from the fixed Academy menu keys, each passed through esc_attr() in nested_pages_css() and separators_css().
+		academy_print_inline_style( 'academy-admin-menu', '
 			/* "About" stays registered (accessible via ?page=) but hidden
 			   from the menu — it is shown once per update, not permanently. */
 			#adminmenu li.toplevel_page_academy ul.wp-submenu li:has(a[href*="page=academy-about"]) {
@@ -340,6 +341,7 @@ class Menu {
 				color: #55F05B;
 			}
 			/* Section dividers (Helper::order_admin_menu() marks them). */' . $this->separators_css() . '
-		</style>';
+		' );
+		// phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
 	}	
 }

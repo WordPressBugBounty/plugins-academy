@@ -12,16 +12,36 @@ class Registration extends AbstractAjaxHandler {
 	public function __construct() {
 		$this->actions = array(
 			'register_student' => array(
-				'callback' => array( $this, 'register_student' )
+				'callback' => array( $this, 'register_student' ),
+				'payload'  => array(
+					'first_name' => 'string',
+					'last_name' => 'string',
+					'username' => 'string',
+					'email' => 'string',
+					'password' => 'string',
+				),
 			),
 			'register_instructor' => array(
-				'callback' => array( $this, 'register_instructor' )
+				'callback' => array( $this, 'register_instructor' ),
+				'payload'  => array(
+					'first_name' => 'string',
+					'last_name' => 'string',
+					'username' => 'string',
+					'email' => 'string',
+					'password' => 'string',
+				),
 			),
 			'save_instructor_form_settings' => array(
-				'callback' => array( $this, 'save_instructor_form_settings' )
+				'callback' => array( $this, 'save_instructor_form_settings' ),
+				'payload'  => array(
+					'form_fields' => 'json_string',
+				),
 			),
 			'save_student_form_settings' => array(
-				'callback' => array( $this, 'save_student_form_settings' )
+				'callback' => array( $this, 'save_student_form_settings' ),
+				'payload'  => array(
+					'form_fields' => 'json_string',
+				),
 			),
 		);
 		add_filter( 'academy/api/auth/after_register_instructor_redirect', [ $this, 'set_redirect_url_after_register' ] );
@@ -103,99 +123,70 @@ class Registration extends AbstractAjaxHandler {
 
 
 	public function save_instructor_form_settings( $payload_data ) {
-		// Retrieve the JSON data sent via AJAX
-		$json_data = isset( $payload_data['form_fields'] ) ? $payload_data['form_fields'] : '';
-		$form_settings = get_option( 'academy_form_builder_settings' );
-		$form_settings = json_decode( $form_settings, true );
-
-		// Check if JSON data was received
-		if ( ! empty( $json_data ) ) {
-			// Decode the JSON string into a PHP array
-			$json_data = json_decode( $json_data, true );
-			if ( is_array( $json_data ) ) {
-				$settings = [];
-				foreach ( $json_data as $json_data_item ) {
-					if ( is_array( $json_data_item ) ) {
-						$fields = [];
-						foreach ( $json_data_item as $key => $field_item ) {
-							$fields[] = Sanitizer::sanitize_payload(array(
-								'is_required' => 'boolean',
-								'label' => 'string',
-								'name' => 'string',
-								'placeholder' => 'string',
-								'type' => 'string',
-								'add_link' => 'boolean',
-								'link_label' => 'string',
-								'link_url' => 'string',
-							), $field_item);
-							if ( isset( $field_item['options'] ) && is_array( $field_item['options'] ) ) {
-								$options = [];
-								foreach ( $field_item['options'] as $option ) {
-									$sanitize_option = Sanitizer::sanitize_payload(array(
-										'label' => 'string',
-										'value' => 'string',
-									), $option);
-									$options[] = $sanitize_option;
-								}
-								$fields[ $key ]['options'] = $options;
-							}
-						}//end foreach
-						$settings[]['fields'] = $fields;
-					}//end if
-				}//end foreach
-			}//end if
-			$form_settings['instructor'] = $settings;
-			update_option( 'academy_form_builder_settings', wp_json_encode( $form_settings ) );
-		}//end if
-		wp_send_json_success( isset( $form_settings['instructor'] ) ? $form_settings['instructor'] : [] );
+		$this->save_form_settings( 'instructor', $payload_data );
 	}
 
 	public function save_student_form_settings( $payload_data ) {
-		// Retrieve the JSON data sent via AJAX
-		$json_data = isset( $payload_data['form_fields'] ) ? $payload_data['form_fields'] : '';
-		$form_settings = get_option( 'academy_form_builder_settings' );
-		$form_settings = json_decode( $form_settings, true );
+		$this->save_form_settings( 'student', $payload_data );
+	}
 
-		// Check if JSON data was received
-		if ( ! empty( $json_data ) ) {
-			// Decode the JSON string into a PHP array
-			$json_data = json_decode( $json_data, true );
-			if ( is_array( $json_data ) ) {
-				$settings = [];
-				foreach ( $json_data as $json_data_item ) {
-					if ( is_array( $json_data_item ) ) {
-						$fields = [];
-						foreach ( $json_data_item as $key => $field_item ) {
-							$fields[] = Sanitizer::sanitize_payload(array(
-								'is_required' => 'boolean',
-								'label' => 'string',
-								'name' => 'string',
-								'placeholder' => 'string',
-								'type' => 'string',
-								'add_link' => 'boolean',
-								'link_label' => 'string',
-								'link_url' => 'string',
-							), $field_item);
-							if ( $field_item['options'] ) {
-								$options = [];
-								foreach ( $field_item['options'] as $option ) {
-									$sanitize_option = Sanitizer::sanitize_payload(array(
-										'label' => 'string',
-										'value' => 'string',
-									), $option);
-									$options[] = $sanitize_option;
-								}
-								$fields[ $key ]['options'] = $options;
+	/**
+	 * Save one role's registration form builder settings.
+	 *
+	 * Every field is rebuilt from a fixed schema, so nothing but known keys and
+	 * sanitized values is stored - field options included.
+	 *
+	 * @param string $role         'instructor' or 'student'.
+	 * @param array  $payload_data Request payload.
+	 */
+	private function save_form_settings( $role, $payload_data ) {
+		// Decoded only; each field below is rebuilt through a typed schema.
+		$json_data     = json_decode( (string) ( $payload_data['form_fields'] ?? '' ), true );
+		$form_settings = json_decode( (string) get_option( 'academy_form_builder_settings' ), true );
+		$form_settings = is_array( $form_settings ) ? $form_settings : array();
+
+		if ( is_array( $json_data ) ) {
+			$settings = array();
+			foreach ( $json_data as $json_data_item ) {
+				if ( ! is_array( $json_data_item ) ) {
+					continue;
+				}
+				$fields = array();
+				foreach ( $json_data_item as $field_item ) {
+					if ( ! is_array( $field_item ) ) {
+						continue;
+					}
+					$field = Sanitizer::sanitize_payload( array(
+						'is_required' => 'boolean',
+						'label'       => 'string',
+						'name'        => 'key',
+						'placeholder' => 'string',
+						'type'        => 'key',
+						'add_link'    => 'boolean',
+						'link_label'  => 'string',
+						'link_url'    => 'url',
+					), $field_item );
+					if ( ! empty( $field_item['options'] ) && is_array( $field_item['options'] ) ) {
+						$options = array();
+						foreach ( $field_item['options'] as $option ) {
+							if ( is_array( $option ) ) {
+								$options[] = Sanitizer::sanitize_payload( array(
+									'label' => 'string',
+									'value' => 'string',
+								), $option );
 							}
-						}//end foreach
-						$settings[]['fields'] = $fields;
-					}//end if
+						}
+						$field['options'] = $options;
+					}
+					$fields[] = $field;
 				}//end foreach
-			}//end if
-			$form_settings['student'] = $settings;
+				$settings[] = array( 'fields' => $fields );
+			}//end foreach
+			$form_settings[ $role ] = $settings;
 			update_option( 'academy_form_builder_settings', wp_json_encode( $form_settings ) );
 		}//end if
-		wp_send_json_success( isset( $form_settings['student'] ) ? $form_settings['student'] : [] );
+
+		wp_send_json_success( isset( $form_settings[ $role ] ) ? $form_settings[ $role ] : array() );
 	}
 
 	public function set_redirect_url_after_register( $redirect_url ) {

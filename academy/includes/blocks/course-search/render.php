@@ -29,7 +29,7 @@ $academy_wrapper = get_block_wrapper_attributes(
 	]
 );
 ?>
-<form <?php echo $academy_wrapper; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by core. ?> role="search" method="get" action="<?php echo esc_url( $academy_archive ); ?>">
+<form <?php echo wp_kses_data( $academy_wrapper ); ?> role="search" method="get" action="<?php echo esc_url( $academy_archive ); ?>">
 	<label class="screen-reader-text" for="<?php echo esc_attr( $academy_input_id ); ?>"><?php esc_html_e( 'Search courses', 'academy' ); ?></label>
 	<input class="academy-course-search__input" type="search" id="<?php echo esc_attr( $academy_input_id ); ?>" name="academy_search" value="<?php echo esc_attr( $academy_value ); ?>" placeholder="<?php echo esc_attr( ! empty( $attributes['placeholder'] ) ? $attributes['placeholder'] : __( 'Search courses…', 'academy' ) ); ?>" required />
 	<?php if ( ! empty( $attributes['showButton'] ) ) : ?>

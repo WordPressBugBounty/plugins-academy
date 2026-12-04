@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 /**
  * A single child row inside the "My Family" table.
  *
@@ -14,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$has_controls = ! empty( $has_controls );
+$academy_has_controls = ! empty( $has_controls );
 ?>
 <tr class="academy-guardian-row">
 	<td class="academy-guardian-table__col-child" data-label="<?php esc_attr_e( 'Child', 'academy' ); ?>">
@@ -36,18 +37,18 @@ $has_controls = ! empty( $has_controls );
 			<span class="academy-guardian-row__none"><?php esc_html_e( 'Not enrolled yet', 'academy' ); ?></span>
 		<?php else : ?>
 			<div class="academy-guardian-courses">
-				<?php foreach ( $child['courses'] as $course ) : ?>
+				<?php foreach ( $child['courses'] as $academy_course ) : ?>
 					<div class="academy-guardian-course">
-						<a class="academy-guardian-course__title" href="<?php echo esc_url( $course['permalink'] ); ?>">
-							<?php echo esc_html( $course['title'] ); ?>
-							<?php if ( ! empty( $course['has_certificate'] ) ) : ?>
+						<a class="academy-guardian-course__title" href="<?php echo esc_url( $academy_course['permalink'] ); ?>">
+							<?php echo esc_html( $academy_course['title'] ); ?>
+							<?php if ( ! empty( $academy_course['has_certificate'] ) ) : ?>
 								<span class="academy-guardian-course__cert" title="<?php esc_attr_e( 'Certificate earned', 'academy' ); ?>">🎓</span>
 							<?php endif; ?>
 						</a>
 						<span class="academy-guardian-progress">
-							<span class="academy-guardian-progress__bar" style="width:<?php echo (int) $course['progress']; ?>%;"></span>
+							<span class="academy-guardian-progress__bar" style="width:<?php echo (int) $academy_course['progress']; ?>%;"></span>
 						</span>
-						<span class="academy-guardian-course__percent"><?php echo (int) $course['progress']; ?>%</span>
+						<span class="academy-guardian-course__percent"><?php echo (int) $academy_course['progress']; ?>%</span>
 					</div>
 				<?php endforeach; ?>
 			</div>
@@ -59,8 +60,8 @@ $has_controls = ! empty( $has_controls );
 			<div class="academy-guardian-assign">
 				<select class="academy-guardian-select academy-guardian-assign-select">
 					<option value=""><?php esc_html_e( 'Assign a course…', 'academy' ); ?></option>
-					<?php foreach ( $course_options as $co ) : ?>
-						<option value="<?php echo esc_attr( $co['id'] ); ?>"><?php echo esc_html( $co['title'] ); ?></option>
+					<?php foreach ( $course_options as $academy_co ) : ?>
+						<option value="<?php echo esc_attr( $academy_co['id'] ); ?>"><?php echo esc_html( $academy_co['title'] ); ?></option>
 					<?php endforeach; ?>
 				</select>
 				<button type="button" class="academy-guardian-btn academy-guardian-btn--primary academy-guardian-assign-btn" data-student="<?php echo esc_attr( $child['id'] ); ?>">
@@ -72,7 +73,7 @@ $has_controls = ! empty( $has_controls );
 		<?php endif; ?>
 	</td>
 
-	<?php if ( $has_controls ) : ?>
+	<?php if ( $academy_has_controls ) : ?>
 		<td class="academy-guardian-table__col-controls" data-label="<?php esc_attr_e( 'Parental controls', 'academy' ); ?>">
 			<?php
 			/** Pro per-child controls (require-approval, spending limit). */

@@ -42,8 +42,14 @@ class State {
 		$user_id  = get_current_user_id();
 		$reviewed = $user_id && $learn['courseId'] ? (bool) Helper::get_review_by_user( $user_id, $learn['courseId'] ) : false;
 		$left     = max( $learn['total'] - $learn['completed'], 0 );
-		$minimum  = (int) Helper::get_settings( 'minimum_course_completion_on_review', 0 );
-		$can      = $learn['loggedIn'] && ! $reviewed && (bool) Helper::get_settings( 'is_enabled_course_review', true );
+		// Mirrors Helper::can_user_review_course(): reviews on for this course, an
+		// enrolled learner (or admin), and the minimum progress — which a learner
+		// who already completed the course has met. Progress is rechecked live.
+		$minimum  = $user_id && $learn['courseId'] && Helper::is_completed_course( $learn['courseId'], $user_id ) ? 0 : (int) Helper::get_settings( 'minimum_course_completion_on_review', 0 );
+		$can      = $learn['loggedIn'] && ! $reviewed
+			&& (bool) Helper::get_settings( 'is_enabled_course_review', true )
+			&& ! get_post_meta( $learn['courseId'], 'academy_is_disabled_course_review', true )
+			&& ( $learn['enrolled'] || current_user_can( 'manage_options' ) );
 		$widths   = [
 			'standard' => __( 'Standard', 'academy' ),
 			'wide'     => __( 'Wide', 'academy' ),

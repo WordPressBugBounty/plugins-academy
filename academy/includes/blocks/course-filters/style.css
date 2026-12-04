@@ -79,6 +79,62 @@
 	accent-color: var(--academy-primary-color, currentColor);
 }
 
+/* Category dropdown (Settings → Course → Category Filter Dropdown). */
+.academy-course-filters__dropdown {
+	position: relative;
+}
+
+.academy-course-filters__dropdown-control {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.6em;
+	box-sizing: border-box;
+	padding: 0.6em 0.8em;
+	border: 1px solid var(--academy-border-color, #e4e7ec);
+	border-radius: 6px;
+	background: var(--academy-surface-color, #fff);
+	cursor: pointer;
+	list-style: none;
+}
+
+.academy-course-filters__dropdown-control::-webkit-details-marker {
+	display: none;
+}
+
+.academy-course-filters__dropdown-control::after {
+	flex: none;
+	width: 0.45em;
+	height: 0.45em;
+	border-right: 2px solid currentColor;
+	border-bottom: 2px solid currentColor;
+	content: "";
+	transform: translateY(-20%) rotate(45deg);
+}
+
+.academy-course-filters__dropdown[open] > .academy-course-filters__dropdown-control::after {
+	transform: translateY(20%) rotate(-135deg);
+}
+
+.academy-course-filters__dropdown-control:focus-visible {
+	outline: 2px solid var(--academy-primary-color, currentColor);
+	outline-offset: 2px;
+}
+
+.academy-course-filters__dropdown-panel {
+	position: absolute;
+	z-index: 10;
+	inset-inline: 0;
+	max-height: 18em;
+	margin-block-start: 0.25em;
+	padding: 0.75em 0.8em;
+	overflow-y: auto;
+	border: 1px solid var(--academy-border-color, #e4e7ec);
+	border-radius: 6px;
+	background: var(--academy-surface-color, #fff);
+	box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+}
+
 .academy-course-filters__actions {
 	display: flex;
 	flex-wrap: wrap;

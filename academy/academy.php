@@ -1,9 +1,11 @@
 <?php
 /*
- * Plugin Name:     Academy LMS
+ * Plugin Name:     Academy LMS – AI Course Builder, Quizzes, Certificates & eLearning
  * Plugin URI:      http://academylms.net
  * Description:     Share your knowledge by launching an online course.
- * Version:         4.0.4
+ * Version:         4.1.5
+ * Requires at least: 6.8
+ * Requires PHP:      7.4
  * Author:          Academy LMS
  * Author URI:      http://academylms.net
  * License:         GPL-3.0+
@@ -26,6 +28,9 @@ final class Academy {
 		register_deactivation_hook( __FILE__, [ $this, 'deactivate' ] );
 		add_action( 'activated_plugin', array( $this, 'activated_redirect' ), 10, 2 );
 		add_action( 'admin_init', array( $this, 'maybe_open_setup_wizard' ) );
+		add_action( 'admin_init', array( 'Academy\\Installer', 'maybe_repair_tables' ) );
+		add_action( 'admin_notices', array( 'Academy\\Installer', 'missing_tables_notice' ) );
+		add_action( 'init', array( $this, 'maybe_install_site' ), 99 );
 		add_action( 'plugins_loaded', [ $this, 'load_action_scheduler' ], -10 );
 		add_action( 'plugins_loaded', [ $this, 'on_plugins_loaded' ] );
 		add_action( 'academy_loaded', [ $this, 'init_plugin' ] );
@@ -45,7 +50,7 @@ final class Academy {
 		/**
 		 * Defines CONSTANTS for Whole plugins.
 		 */
-		define( 'ACADEMY_VERSION', '4.0.4' );
+		define( 'ACADEMY_VERSION', '4.1.5' );
 		define( 'ACADEMY_DB_VERSION', '1.1' );
 		define( 'ACADEMY_SETTINGS_NAME', 'academy_settings' );
 		define( 'ACADEMY_ADDONS_SETTINGS_NAME', 'academy_addons' );
@@ -92,6 +97,7 @@ final class Academy {
 	public function dispatch_hooks() {
 		Academy\Database::init();
 		Academy\PermalinkRewrite::init();
+		Academy\Classes\PrivatePostTypes::init();
 		Academy\API::init();
 		Academy\Ajax::init();
 		Academy\Post::init();
@@ -109,6 +115,8 @@ final class Academy {
 		Academy\Customizer::init();
 		Academy\Miscellaneous::init();
 		Academy\Guardian::init();
+		// Outside is_admin(): the weekly usage event also runs from cron.
+		Academy\StoreLicense::init();
 		if ( is_admin() ) {
 			Academy\Admin::init();
 		}
@@ -124,8 +132,12 @@ final class Academy {
 	}
 
 	public function set_global_settings() {
-		$GLOBALS['academy_settings'] = json_decode( get_option( ACADEMY_SETTINGS_NAME, '{}' ) );
-		$GLOBALS['academy_addons'] = json_decode( get_option( ACADEMY_ADDONS_SETTINGS_NAME, '{}' ) );
+		// An empty or invalid option decodes to null; keep an object so reading or
+		// assigning a setting never raises an error.
+		$settings = json_decode( (string) get_option( ACADEMY_SETTINGS_NAME, '{}' ) );
+		$addons   = json_decode( (string) get_option( ACADEMY_ADDONS_SETTINGS_NAME, '{}' ) );
+		$GLOBALS['academy_settings'] = is_object( $settings ) ? $settings : new stdClass();
+		$GLOBALS['academy_addons']   = is_object( $addons ) ? $addons : new stdClass();
 	}
 
 	/**
@@ -182,7 +194,22 @@ final class Academy {
 		Academy\Installer::init();
 	}
 
+	/**
+	 * Network activation runs activate() on the main site only, so every other
+	 * (and every newly created) subsite would have no tables, roles or pages.
+	 * Install once, the first time such a site loads the plugin.
+	 */
+	public function maybe_install_site() {
+		if ( is_multisite() && ! get_option( 'academy_version' ) ) {
+			Academy\Installer::init();
+		}
+	}
+
 	public function deactivate() {
+		// Action Scheduler's per-minute cron schedule goes away with the plugin; a
+		// leftover event for it makes the next cron run log an invalid_schedule
+		// error. Whoever still ships Action Scheduler schedules it again on init.
+		wp_clear_scheduled_hook( 'action_scheduler_run_queue' );
 	}
 
 	public function activated_redirect( $plugin, $network_wide = null ) {

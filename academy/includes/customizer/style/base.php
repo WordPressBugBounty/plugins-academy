@@ -12,6 +12,9 @@ class Base {
 	}
 
 	public static function add_unit_to_value( $valueArray, $unit = 'px' ) {
+		// Re-validated on output, so a unit stored by an older version can't
+		// inject CSS either.
+		$unit   = \Academy\Customizer\Sanitize::css_unit( $unit );
 		$output = '';
 		if ( is_array( $valueArray ) ) {
 			foreach ( $valueArray as $valueItem ) {

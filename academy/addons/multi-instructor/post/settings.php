@@ -15,10 +15,24 @@ class Settings extends AbstractPostHandler {
 		$this->actions = array(
 			'save_frontend_dashboard_withdraw_settings' => array(
 				'callback' => array( $this, 'save_frontend_dashboard_withdraw_settings' ),
+				'payload'  => array(
+					'withdrawMethodType' => 'string',
+					'paypalEmailAddress' => 'string',
+					'echeckAddress' => 'string',
+					'bankAccountName' => 'string',
+					'bankAccountNumber' => 'string',
+					'bankName' => 'string',
+					'bankIBAN' => 'string',
+					'bankSWIFTCode' => 'string',
+				),
 				'capability' => 'manage_academy_instructor'
 			),
 			'instructor_earning_withdrawal' => array(
 				'callback' => array( $this, 'instructor_earning_withdrawal' ),
+				'payload'  => array(
+					'withdrawal_type' => 'string',
+					'withdrawal_amount' => 'integer',
+				),
 				'capability' => 'manage_academy_instructor'
 			),
 		);

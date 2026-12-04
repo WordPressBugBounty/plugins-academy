@@ -1,11 +1,11 @@
-=== Academy LMS – AI Course Builder, Quizzes, Certificates & eLearning ===
+=== Academy LMS ===
 Contributors: kodezen, academylms, tusharimran
 Donate link: https://www.buymeacoffee.com/academylms
 Tags: lms, learning-management-system, online-courses, elearning, course-builder
 Requires at least: 6.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.0.4
+Stable tag: 4.1.5
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -68,8 +68,6 @@ https://www.youtube.com/watch?v=zT_pkT3Sr8E
 * **Content drip**, to release lessons on a schedule *(Pro)*
 * **SCORM support** *(Pro)*
 
-https://www.youtube.com/watch?v=PJQx9JcaONU
-
 = 📝 Quizzes, assignments, gradebook and certificates =
 
 * **Built-in quiz builder** with true/false, single choice, multiple choice, short answer, image answer, fill-in-the-blank, dropdown and audio questions
@@ -81,11 +79,7 @@ https://www.youtube.com/watch?v=PJQx9JcaONU
 * **Assignments** attached to course topics *(Pro)*
 * **Gradebook** to grade and evaluate students *(Pro)*
 * **Auto-complete** lessons and courses *(Pro)*
-* Want to reward learners? Add **[GameEngine](https://wordpress.org/plugins/gameengine/)** for points, badges, levels and leaderboards.
-
-https://www.youtube.com/watch?v=bc-aLcrHE5I
-
-https://www.youtube.com/watch?v=m9HT4HAcT8M
+* Want to reward learners? Add **GameEngine** for points, badges, levels and leaderboards.
 
 = 💰 Sell online courses and share revenue with instructors =
 
@@ -95,10 +89,6 @@ https://www.youtube.com/watch?v=m9HT4HAcT8M
 * **Earnings management and frontend instructor withdrawals**
 * **Recurring course access** with WooCommerce Subscriptions *(Pro)*
 * **Membership-based course access** with MemberPress, Paid Memberships Pro, Restrict Content Pro, SureMembers and WishList Member *(Pro)*
-
-https://www.youtube.com/watch?v=kxgeckaWQHU
-
-https://www.youtube.com/watch?v=NIYNvtS-K_E
 
 = 📊 Student and instructor dashboards, analytics and reports =
 
@@ -163,17 +153,17 @@ The built-in **migration tool** moves your courses, lessons, quizzes and student
 
 = 🔌 Integrations =
 
-**Page builders:** Native Gutenberg blocks for the course page, catalog, learn page and dashboard, fully editable in the Site Editor, plus deeper page design with [aBlocks](https://wordpress.org/plugins/ablocks/), [Elementor](https://wordpress.org/plugins/elementor/) and Divi (with [Academy Divi Modules](https://wordpress.org/plugins/academy-divi-modules/))
+**Page builders:** Native Gutenberg blocks for the course page, catalog, learn page and dashboard, fully editable in the Site Editor, plus deeper page design with aBlocks, Elementor and Divi (via Academy Divi Modules)
 
-**eCommerce and payments:** [StoreEngine](https://wordpress.org/plugins/storeengine/), [WooCommerce](https://wordpress.org/plugins/woocommerce/) and [Easy Digital Downloads](https://wordpress.org/plugins/easy-digital-downloads/), plus [SureCart](https://wordpress.org/plugins/surecart/) *(Pro)*
+**eCommerce and payments:** StoreEngine, WooCommerce and Easy Digital Downloads, plus SureCart *(Pro)*
 
-**Membership:** MemberPress, [Paid Memberships Pro](https://wordpress.org/plugins/paid-memberships-pro/), [Restrict Content Pro](https://wordpress.org/plugins/restrict-content/), SureMembers, WishList Member and Group Plus *(Pro)*
+**Membership:** MemberPress, Paid Memberships Pro, Restrict Content Pro, SureMembers, WishList Member and Group Plus *(Pro)*
 
-**Community:** [ZenCommunity](https://wordpress.org/plugins/zencommunity/), plus BuddyBoss, [BuddyPress](https://wordpress.org/plugins/buddypress/) and [FluentCommunity](https://wordpress.org/plugins/fluent-community/) *(Pro)*
+**Community:** ZenCommunity, plus BuddyBoss, BuddyPress and FluentCommunity *(Pro)*
 
-**Email, CRM and marketing:** [GemCRM](https://wordpress.org/plugins/gemcrm/) (native), [FluentCRM](https://wordpress.org/plugins/fluent-crm/), Mailchimp and SendFox *(Pro)*
+**Email, CRM and marketing:** GemCRM (native), FluentCRM, Mailchimp and SendFox *(Pro)*
 
-**Gamification:** [GameEngine](https://wordpress.org/plugins/gameengine/) and [GamiPress](https://wordpress.org/plugins/gamipress/) *(Pro)*
+**Gamification:** GameEngine and GamiPress *(Pro)*
 
 **Live classes:** Zoom and Google Meet *(Pro)*
 
@@ -181,28 +171,28 @@ The built-in **migration tool** moves your courses, lessons, quizzes and student
 
 = 🧩 Build a complete eLearning business with the Kodezen ecosystem =
 
-* **[StoreEngine](https://wordpress.org/plugins/storeengine/)** – eCommerce for courses and digital products
-* **[aBlocks](https://wordpress.org/plugins/ablocks/)** – Gutenberg page builder blocks
-* **[QuizPress](https://wordpress.org/plugins/quizpress/)** – advanced quizzes with 20+ question types and certificates
-* **[GameEngine](https://wordpress.org/plugins/gameengine/)** – gamification with points, badges and levels
-* **[GemCRM](https://wordpress.org/plugins/gemcrm/)** – WordPress CRM and email marketing
-* **[ZenCommunity](https://wordpress.org/plugins/zencommunity/)** – learner community, support tickets and live chat
-* **[ZenAppBuilder](https://academylms.net/zenappbuilder/)** – publish your LMS as an Android and iOS app
-* **[GemBooking](https://wordpress.org/plugins/gembooking/)** – appointments and coaching schedules
-* **[Zaplane](https://zaplane.app)** – no-code workflow automation
-
-**Watch the ZenCommunity walkthrough:**
-
-https://www.youtube.com/watch?v=CXvOteOKg4o
+* **StoreEngine** – eCommerce for courses and digital products
+* **aBlocks** – Gutenberg page builder blocks
+* **QuizPress** – advanced quizzes with 20+ question types and certificates
+* **GameEngine** – gamification with points, badges and levels
+* **GemCRM** – WordPress CRM and email marketing
+* **ZenCommunity** – learner community, support tickets and live chat
+* **ZenAppBuilder** – publish your LMS as an Android and iOS app
+* **GemBooking** – appointments and coaching schedules
+* **Zaplane** – no-code workflow automation
 
 = 🤝 Join the Academy LMS community =
 
-* [Facebook Group](https://www.facebook.com/groups/190191189974852)
-* [Facebook Page](https://www.facebook.com/academylmsteam)
-* [X (Twitter)](https://twitter.com/academylmsteam)
-* [LinkedIn](https://www.linkedin.com/company/academylmsteam/)
-* [YouTube tutorials](https://www.youtube.com/@academylms)
-* [Support](https://academylms.net/support/)
+Find us on [Facebook](https://www.facebook.com/academylmsteam), [YouTube](https://www.youtube.com/@academylms) and [LinkedIn](https://www.linkedin.com/company/academylmsteam/), or reach the team through [Support](https://academylms.net/support/).
+
+= Source code and development =
+
+The JavaScript and CSS in `assets/build/` are compiled from the human-readable source code. The full source code, including the uncompressed React sources (`dev_academy/`), SCSS, and build configuration, is publicly available on GitHub: [https://github.com/kodezen/academy](https://github.com/kodezen/academy).
+
+To build the plugin from source:
+
+1. Clone the repository and run `composer install` and `npm install`.
+2. Run `npm run build` to compile the JavaScript and CSS into `assets/build/`.
 
 == Installation ==
 
@@ -273,6 +263,56 @@ Yes, in Academy LMS Pro.
 = Where can I get help or request a feature? =
 Use the WordPress.org support forum, read the [documentation](https://academylms.net/docs/), watch the [video tutorials](https://www.youtube.com/@academylms), or contact [Academy LMS support](https://academylms.net/support/). Feature ideas are welcome on the [public roadmap](https://trello.com/b/8bFLtVq7/academy-lms-public-roadmap).
 
+== External services ==
+
+Academy LMS works without any external service. The services below are contacted only when you enable or use the feature that needs them.
+
+= Kodezen licensing and usage tracking (opt-in) =
+Academy LMS bundles the Kodezen licensing and insights library. Usage data is shared only if an admin agrees: the first screen of the setup wizard asks, with "Allow & Continue" and "Skip and Continue", and nothing is sent when you skip. If you allow it, the plugin tells store.kodezen.com that you opted in and then sends, straight away and once a week, the site URL, name and ID, the administrator's name and email address and the site's admin email, the server IP address and name, Academy LMS, WordPress, PHP, database, operating system and server versions, the time zone, locale, active and inactive plugins, active theme and basic server settings. You can stop at any time with "Stop sharing usage data" on the Plugins screen. When you deactivate the plugin you can choose to send a reason: "Submit & Deactivate" sends the reason together with the same details, and "Skip & Deactivate" sends nothing. Add-ons that use the library (for example Academy Digital Campus or Academy LMS Pro) ask for their own permission. To find the server's public IP address the library also requests icanhazip.com (run by Cloudflare), which receives only your server's IP address.
+[Kodezen terms](https://kodezen.com/terms-and-conditions/) · [Kodezen privacy policy](https://store.kodezen.com/privacy-policy/) · [Cloudflare terms](https://www.cloudflare.com/website-terms/) · [Cloudflare privacy policy](https://www.cloudflare.com/privacypolicy/)
+
+= Kodezen download server (companion plugins) =
+On the Integrations screen, when an admin clicks to install a companion plugin (such as StoreEngine), the plugin is installed from WordPress.org through the standard WordPress plugin installer; Academy LMS never installs packages from any other server. For companion plugins that are not on WordPress.org (such as GemSecurity, GemCRM or GemBooking) the screen only shows a link to download the plugin manually from store.kodezen.com; nothing is downloaded unless the admin clicks that link themselves.
+[Terms](https://kodezen.com/terms-and-conditions/) · [Privacy policy](https://store.kodezen.com/privacy-policy/)
+
+= Kodezen certificate font pack =
+When an admin clicks to download fonts in the certificate builder, a font archive is downloaded once from kodezen.com and saved to the uploads folder. No site data is sent.
+[Terms](https://kodezen.com/terms-and-conditions/) · [Privacy policy](https://kodezen.com/privacy-policy/)
+
+= OpenAI =
+The AI features (ChatGPT course, lesson and quiz generation, AI image generation and AI quiz feedback) send the prompt you write, and the course or quiz content needed for the request, to the OpenAI API (api.openai.com). They need your own OpenAI API key and run only when you use them. AI quiz feedback is off by default: an administrator must turn on "Explain quiz answers with AI" in Settings. It then sends each question, the student's answer and the correct answer to OpenAI (or to the provider configured in WordPress AI) when a student finishes a quiz.
+[Terms of use](https://openai.com/policies/terms-of-use/) · [Privacy policy](https://openai.com/policies/privacy-policy/)
+
+= Google reCAPTCHA =
+When Academy LMS Pro is active and reCAPTCHA is enabled in its settings, the login and registration forms load the reCAPTCHA script from google.com. Google receives the visitor's IP address, browser data and interaction with the page. The resulting token is sent to Google with your own reCAPTCHA keys to check the submission.
+[Terms](https://policies.google.com/terms) · [Privacy policy](https://policies.google.com/privacy)
+
+= YouTube and the YouTube Data API =
+Lessons with a YouTube video embed the YouTube player (youtube.com), and YouTube receives the visitor's IP address and browser data when the lesson loads. Video blocks in the email and certificate editors show the thumbnail from img.youtube.com. Importing a YouTube playlist sends the playlist ID and your own YouTube Data API key to googleapis.com.
+[YouTube terms](https://www.youtube.com/t/terms) · [YouTube API Services terms](https://developers.google.com/youtube/terms/api-services-terms-of-service) · [Google privacy policy](https://policies.google.com/privacy)
+
+= Vimeo =
+Lessons with a Vimeo video embed the Vimeo player (player.vimeo.com), and Vimeo receives the visitor's IP address and browser data when the lesson loads.
+[Terms](https://vimeo.com/terms) · [Privacy policy](https://vimeo.com/privacy)
+
+= Gumlet =
+Lessons with a Gumlet video embed the Gumlet player (play.gumlet.io). Gumlet receives the visitor's IP address and browser data when the lesson loads. Signed playback URLs are generated on your server from the signing secret in your Gumlet account. The secret itself is never sent.
+[Terms](https://www.gumlet.com/terms/) · [Privacy policy](https://www.gumlet.com/privacy/)
+
+= ScreenPal =
+Lessons with a ScreenPal video embed the ScreenPal player (go.screenpal.com), and ScreenPal receives the visitor's IP address and browser data when the lesson loads.
+[Terms](https://screenpal.com/tos) · [Privacy policy](https://screenpal.com/privacy)
+
+= Other video and document hosts you embed =
+A lesson or course intro video, or an embed code you paste, can also point at one of these hosts: Wistia, Vidyard, Loom, Dailymotion, Twitch, SoundCloud, Mixcloud, Facebook, Kaltura, Bunny Stream, Mux, Cloudflare Stream, JW Player, Brightcove, Streamable, TED, VideoPress, SproutVideo, Panopto, Spotify, Canva and Google Drive or Google Docs. Academy LMS shows an embed only from these hosts (and from your own site); anything else is removed when it is saved and when it is shown. A developer can extend the list with the `academy/video_embed_allowed_hosts` filter. The host you chose receives the visitor's IP address and browser data when the lesson loads. Each host's own terms and privacy policy apply.
+
+= Microsoft Office Online viewer =
+The `[academy_ppt]` shortcode shows a PowerPoint file through Microsoft's online viewer (view.officeapps.live.com). When a page with the shortcode is viewed, the address of the file is sent to Microsoft, which downloads the file to display it, and receives the visitor's IP address and browser data. Nothing is sent unless you add the shortcode. A developer can use another viewer with the `academy/shortcode/ppt/viewer_url` filter.
+[Terms](https://www.microsoft.com/en-us/servicesagreement) · [Privacy policy](https://privacy.microsoft.com/en-us/privacystatement)
+
+= Webhooks add-on (destinations you choose) =
+If you enable the Webhooks add-on and add a webhook, Academy LMS sends the event data you selected (for example enrollment, course completion or student details) to the URL you entered whenever that event happens. You choose the destination, so that service's own terms and privacy policy apply.
+
 == Screenshots ==
 
 1. Academy Analytics/Report
@@ -284,6 +324,99 @@ Use the WordPress.org support forum, read the [documentation](https://academylms
 7. Instructor Public Profile Page
 
 == Changelog ==
+
+= 4.1.5 - 29/11/2026 =
+* Privacy - The setup wizard asks before any usage data is shared ("Allow & Continue" or "Skip and Continue"). Sharing can be stopped from the Plugins screen.
+* Security - The course importer only writes content the current user is allowed to edit.
+* Security - Instructors can only open and change their own certificates.
+* Security - Course search lists published courses only, and quiz screens no longer receive the expected short answer.
+* Security - Scripts are removed when courses, announcements, quizzes and assignments are saved. Inline CSS and JavaScript are printed through WordPress APIs.
+* Fix - A parse error in the lesson template.
+* Fix - WooCommerce order auto-complete and guest account sign-in.
+* Update - FPDI 2.6.10.
+* Docs - The Microsoft Office viewer is listed under External services.
+
+= 4.1.4 - 20/11/2026 =
+* Security - WordPress.org review resubmission. Re-applies and re-verifies the 4.1.3 hardening: embedded course videos and iframes are limited to a filterable allowlist of known video and document hosts (academy/video_embed_allowed_hosts); the course-title placeholder in generated certificates is a reorderable translation argument; WordPress admin files are loaded immediately before the dbDelta() call that needs them; AJAX and admin-post callbacks receive only the fields their action declares, typed, with no arbitrary-markup fallback.
+
+= 4.1.3 - 20/11/2026 =
+* Security - Videos and embeds: lesson and course video sources, pasted embed codes, lesson, course and announcement content and the [academy_pdf] shortcode can only show iframes from known video and document hosts (extend the list with the academy/video_embed_allowed_hosts filter). javascript: and other script URLs are rejected, and a lesson form can no longer post to another site.
+* Security - AJAX and admin-post callbacks, including those added by other plugins, receive only the fields their action declares, typed; the whole request is no longer passed on. Enrollment, post and instructor status values are validated.
+* Security - Access checks added or tightened for settings (administrators only; instructors get a limited list), notes, quiz questions, certificate drafts, attachment downloads, wishlists, ratings and quiz ownership. Lesson notes and favorites need a real course.
+* Security - Course text and intro videos are sanitized on every save, not only through REST; stored XSS in curriculum titles fixed; output escaped late across blocks, templates and pagination; client IP read from REMOTE_ADDR only.
+* Privacy - AI quiz feedback is now opt-in.
+* Fix - Frontend dashboard pages (Courses, Lessons, Question & Answer, Students) rendered empty; course filter fatal on nested arrays; database tables are created under strict SQL mode; PHP 8 errors in student search and quiz feedback; fatal errors when a Pro add-on is switched on but Academy Pro is not loaded; block attributes lost when creating a lesson through REST; the seeder ignored its options.
+* Fix - GemSecurity is installed from WordPress.org; Action Scheduler's cron event is cleared when Academy is deactivated.
+* Improvement - Database queries use %i identifiers and a single prepare() call; translatable strings keep their numbers and titles as placeholders; WordPress admin files are loaded right before use.
+
+= 4.1.2 - 16/11/2026 =
+* Security - Lesson content, quiz question and answer titles, and embedded lesson videos are always filtered; encoded HTML can no longer turn back into markup.
+* Security - Lesson updates write only to the lesson in the URL; previewable lessons are readable only through a published course that contains them.
+* Security - Instructors no longer receive API keys or other credentials from the settings endpoint; webhooks are limited to administrators.
+* Security - Ownership checks added for quiz answers, question import, quiz attempts, quiz submission, attachment downloads and StoreEngine course pricing and access.
+* Security - Shortcode, block and template output is escaped; request data, CSV imports and Customizer values are sanitized before use.
+* Fix - The Academy Certificate notice no longer deactivates any plugin; error_reporting() calls removed.
+* Fix - Fatal error in the ChatGPT image generator, a PHP 8 error on lessons requested with an invalid course, and several PHP warnings.
+* Fix - Fill-in-the-blank answers containing % or _ are no longer graded as correct.
+* Update - Action Scheduler 4.2.0 and StoreEngine SDK 1.6.3; minimum WordPress 6.8 and PHP 7.4 declared in the plugin header.
+
+= 4.1.1 - 08/11/2026 =
+* Security - REST routes for notes, lessons, course topics and quiz questions now check that the user can edit the related course.
+* Security - Lesson video shortcodes now accept registered shortcodes only, and their output is filtered.
+* Security - Quiz attempt view and dashboard view switching are protected with a nonce and access checks.
+* Security - Database queries with ID lists now use placeholders.
+* Security - Settings payload is sanitized before the save hooks run; output across templates and blocks is escaped late.
+* Fixed - Course search filter hook name had a leading space, so filters on academy/course_search_query_args never ran.
+* Fixed - Course search now returns published courses only.
+* Fixed - Bulk enrollment status update and quiz attempt queries returned wrong results for multiple IDs.
+* Improved - Global CSS variables now load only on Academy and block-editor admin screens.
+* Improved - Database table creation follows WordPress dbDelta formatting.
+* Improved - QR code constants and course password functions now use the Academy prefix.
+
+= 4.1.0 - 28/10/2026 =
+* New - Course builder: open several curriculums at the same time and drag items between modules and sub-curriculums in both directions; move an item out of a sub-curriculum from the row menu.
+* New - Sub-curriculum items in the course builder now show a Preview (eye) button that opens the item in a new tab.
+* New - PHP-rendered Learn page: drawer-based learn UI with parity to the React Learn page, including a docked curriculum that anchors to the top bar on desktop and overlays on mobile. The learner's open/closed sidebar choice is shared with the React Learn page.
+* New - Course Filters block: Tags filter, Category Filter Dropdown setting, Course archive filters setting now honoured, and pagination on the course archive and category templates.
+* New - Course archive order "Most Reviews" now works and also covers tag archives.
+* New - Instructor course form: Save & Continue, price setting and reviews setting now available to instructors.
+* New - Form builder settings preview now shows a field's link next to its label.
+* New - Dashboard: add-on content can be rendered under the user email (GamiPress "Below Username" placement).
+* Fixed - PHP-rendered Learn page: YouTube and Vimeo videos (including unlisted videos with privacy hash) now play through the shared Academy player with resume + watch-gate.
+* Fixed - Course Filters block: Free / Paid now follows the type a course card shows (StoreEngine membership); membership-gated courses count as paid, not free.
+* Fixed - Quiz: questions now load when a quiz has no saved question order; quiz attempt total marks now ignore question rows that are no longer listed on the quiz.
+* Fixed - Form builder: "Reset Form" restores the real default value for each role instead of a blank value.
+* Fixed - Add-ons screen: add-ons whose required plugin is gone are now switched off when the screen loads.
+* Fixed - Customizer: featured badge, desktop columns and card image previews.
+
+= 4.0.7 - 17/10/2026 =
+* Fixed - WordPress.org review: companion-plugin installer now only fetches from WordPress.org (removed the Kodezen store fallback); shows a manual-download prompt for plugins not listed on .org.
+* Fixed - Security: quiz attempt detail page denies the lookup unless the current user owns the attempt or is an instructor/admin on the course.
+* Fixed - Security: course lesson REST endpoint reaffirms the per-lesson enrollment check for students, with a clearer 403 when the request has no course context.
+* Fixed - Output escaping across the plugin: course preview video, dashboard pending-enrollment notice, learn page previous/next arrows, webhook delivery errors, admin colour-palette CSS and the Server-Sent Events stream now escape or sanitize at the point of output.
+* Fixed - Admin colour palette values are validated against hex colours before being written into the Academy stylesheet; invalid values fall back to the defaults.
+* Fixed - Translator comments on the dashboard "pending enrollment" notices, so WordPress can translate the course-link list correctly.
+* Fixed - Several developer-tooling warnings (hidden file artifacts, build helper annotations) that the WordPress.org Plugin Check tool reports on the development tree.
+
+= 4.0.6 - 13/10/2026 =
+* Fixed - Security issues in lesson comments, family (guardian) accounts, quiz attempts, quiz questions and answers, course reviews and Q&A
+* Fixed - "Instructor can publish course" setting not giving instructors permission to publish after it was switched on
+* Fixed - A quiz being added to the course curriculum again every time it was saved in the course builder
+* Fixed - Course title showing "&lt;" instead of "<" in the course editor for instructors
+* Fixed - Published and Private options shown to instructors who cannot publish, and no message when a status change was refused
+* Improved - Students no longer have the edit posts capability
+* Improved - Course content permissions for lessons, curriculum and announcements
+
+= 4.0.5 - 11/10/2026 =
+* New - Dropdown, Short Answer, Image Answer and Fill in the Blanks quiz question types are now available in the free version
+* New - Custom registration form fields are now available in the free version
+* New - Choose a different certificate per course in the free version
+* New - Auto-load next lesson, auto-complete topic and reset progress on re-enrollment settings are now available in the free version
+* Improved - REST API permission checks for family assignment, quiz attempts and quiz answers
+* Improved - Plugin and asset locations resolved with WordPress functions instead of hardcoded paths
+* Improved - Readme now documents all external services and links the source code
+* Fixed - Output buffers left open by some shortcodes
+* Fixed - Academy admin menu position
 
 = 4.0.4 - 08/10/2026 =
 * Fixed - Security issue
@@ -369,263 +502,15 @@ Use the WordPress.org support forum, read the [documentation](https://academylms
 * Fixed - Sample certificate templates used localhost image URLs.
 * Fixed - Pro gating on certificates, course type and quiz-attempt export; documentation links; shortcode and third-party render issues.
 
-= 3.7.4 - 13/05/2026 =
-* Added - StoreEngine product purchase button click support before force-login restriction.
-* Fixed - Previewable videos not working on the course learning page.
-* Fixed - Translation and localization issues.
-* Fixed - Radio button UI/UX inconsistencies.
-* Fixed - SCORM file upload logic issues in the course builder.
-
-= 3.7.3 - 22/04/2026 =
-* Added - StoreEngine SDK integration (License Management).
-
-= 3.7.2 - 03/04/2026 =
-* Added - Quiz setting to display skipped questions
-* Fixed - Registration API response issue
-* Fixed - String translation issues
-
-= 3.7.1 - 03/04/2026 =
-* Added - New quiz setting to control question layout display.
-* Improved - Plugin Activation process for better performance and reliability.
-* Fixed - UI/UX design issue.
-* Fixed - String translation issues.
-
-= 3.7.0 - 20/03/2026 =
-* Added - What's New page.
-* Added - Compatibility with the BerqWP cache plugin.
-* Improved - Addons page redesign.
-* Fixed - Unnecessary data was not fully removed after canceling course enrollment.
-* Improved - Review modal UI/UX on the learn page after completing topics.
-
-= 3.6.0 - 05/03/2026 =
-* Added - Quizzes question explanation feature.
-* Improved - Learn page topics title opacity.
-* Fixed - Multiple Administrator role users not getting full access to Academy.
-* Fixed - When submitting a question and going back, the previously submitted option was not selected.
-* Fixed - User profile and cover photo saving issue.
-* Fixed - Lesson SCORM upload time loading props issue (loading props were not included before, now added).
-
-= 3.5.5 - 19/02/2026 =
-* Improved - ScreenPal video embedded links are now supported in PHP rendering.
-* Fixed - WooCommerce suffix content was not displaying in the correct position.
-
-= 3.5.4 - 10/02/2026 =
-* Improved - Quiz attempt table UI on the Academy quiz learning page.
-* Fixed - PHP version compatibility issues.
-* Fixed - Error occurring when WooCommerce is deactivated.
-* Fixed - Password reset form vulnerability and added request limits.
-* Fixed - Academy Courses shortcode category filter issue.
-
-= 3.5.3 - 02/02/2026 =
-* Fixed - WordPress default login not working with Google reCAPTCHA.
-* Fixed - PHPCS compliance issues.
-* Fixed - Empty quiz question images showing incorrect border size in older quizzes.
-
-= 3.5.2 - 20/01/2026 =
-* Fixed - Tutor Booking UI Broken issue
-
-= 3.5.1 - 15/01/2026 =
-* Added - "Coming Soon" courses now support setting a release date and time when enrollment is enabled.
-* Fixed - Unnecessary comments appearing on the frontend single course page.
-* Fixed - Translation strings not working after changes.
-* Fixed - Course excerpt not displaying issue.
-* Fixed - Translation issues reported on WordPress ORG.
-* Fixed - Quiz question settings not saving after updates.
-* Fixed - Password reset security vulnerability.
-* Fixed - YouTube videos skipping issue on the Learn page.
-
-= 3.5.0 - 12/01/2026 =
-* Added - Auto-enroll users into selected courses after registration based on their assigned roles.
-* Added - Built-in password reset feature.
-* Improved - Payment settings UI/UX.
-* Fixed - Password reset from dashboard not sending email.
-* Fixed - String translation issues reported on WordPress ORG.
-* Fixed - Public course content not visible without login.
-
-= 3.4.1 - 15/12/2025 =
-* Fixed - Issue where quiz questions could be created without an image.
-* Fixed - Some color settings not working on the Tutor Booking page.
-* Fixed - Shortcode security vulnerability.
-* Fixed - Issue where long content was not displaying properly on the Learn page.
-
-= 3.4.0 - 11/12/2025 =
-* Added - New "Attendance" addon Compatibility
-* Added - New MemberPress integration Compatibility
-* Improved - Quiz question image upload system.
-* Improved - Learnpage "Mark as Complete" and "Add Review" UI/UX design improve.
-
-= 3.3.11 - 04/12/2025 =
-* Added - “Mark as Complete” button in the learn page.
-* Improved - Download Certificate table message in the frontend dashboard.
-* Improved - Lesson featured image now displays on the learn page.
-* Improved - MathJax–LaTeX integration support for quiz questions.
-* Fixed - Migration issue from LearnDash to Academy LMS.
-* Fixed - Category-included Courses pagination filter issue.
-
-= 3.3.10 - 24/11/2025 =
-* Added - Option to regenerate default certificates from the Tools page.
-* Added - New certificate variables: total topics, "What You Will Learn," "Course Requirements," and "Course Materials Included."
-* Fixed - "Next Topic" button alignment issue on the course learning page (mobile view).
-* Fixed - Incorrect total topic count in the Enrolled Courses section of the frontend dashboard.
-* Fixed - Various translation issues.
-* Fixed - Enrolled course status display issue in the Students table.
-* Fixed - Setup page "Skip" button not functioning.
-* Fixed - User profile and cover photo were not updating on the frontend dashboard.
-* Fixed - Course archive page "courses per row" settings not working on tablet and mobile.
-
-= 3.3.9 - 04/11/2025 =
-* Fixed - Import data security vulnerability.
-* Fixed - PHP deprecation warnings.
-* Fixed - Unclear message displayed when visiting public courses without login.
-* Fixed - Incorrect course completion date shown on certificates (PDF).
-
-= 3.3.8 - 06/10/2025 =
-* Added - Academy Player – “Prevent Video Skipping” setting.
-* Improved - Form builder registration info now correctly displays on user profiles and can be edited.
-
-= 3.3.7 - 24/09/2025 =
-* Added - Student and Instructor data export feature.
-* Added - Single course featured image shortcode ['academy_course_featured_image'].
-* Improved - Quiz generation with ChatGPT on an individual basis.
-* Fixed - StoreEngine dashboard settings tab issue.
-* Fixed - LearnPage topbar shortcode attribute not working.
-* Fixed - Various UI/UX design issues.
-
-= 3.3.6 - 15/09/2025 =
-* Added - Lesson HTML5 video AutoPlay settings.
-* Fixed - Lesson Gutenberg editor not working issue.
-* Fixed - Quiz negative marks not working in export/import files.
-* Fixed - Enroll shortcode popup login not functioning.
-* Fixed - Co-instructors unable to edit their assigned courses.
-* Fixed - Quiz attempt results displaying incorrectly.
-* Fixed - Quiz multiple-choice questions with "answer required" enabled causing the submit button to stay disabled.
-* Fixed - All lesson content showing on the learn page regardless of status.
-* Fixed - Single course type translation issues.
-* Fixed - Quiz question fields not resetting when updated.
-* Fixed - Gumlet host embedded video not working issue.
-* Fixed - Color customize issue.
-
-= 3.3.5 - 02/09/2025 =
-* Fixed - API vulnerability issue.
-* Fixed - Instant Course creation with YouTube playlist issue.
-
-= 3.3.4 - 28/08/2025 =
-* Added - [academy_course_enroll_widget_content] shortcode for single course enroll widget content.
-* Fixed - Student enrollment not removed when a WooCommerce order is deleted.
-* Fixed - Lesson post embedded URL not saving issue.
-* Fixed - Oxygen Builder theme compatibility issue.
-* Fixed - Lesson content list indentation issue.
-* Fixed - StoreEngine purchase history not displaying in the frontend dashboard.
-* Fixed - Academy YouTube player always showing the timeline in fullscreen mode.
-* Fixed - Frontend dashboard border color issue.
-* Fixed - WooCommerce order auto-complete issue.
-* Fixed - WooCommerce product "Add to Cart" button not working without a linked Academy course and active Group Plus addon.
-* Fixed - Various UI issues.
-
-= 3.3.3 - 14/08/2025 =
-* Improved - Quiz question maximum attempts allowed in Quiz settings.
-* Fixed - Issues with the new editor.
-* Fixed - YouTube video rendering issue.
-* Fixed - StoreEngine predefined product price can't set in course editor.
-* Fixed - Custom Rest Endpoint conflicts with hostinger server
-
-= 3.3.2 - 07/08/2025 =
-* Added - New released Content in the Help Docs section for better clarity and guidance.
-* Improved - Mobile responsiveness for quiz into question answer layouts.
-* Fixed - An issue where categories were not displaying when editing a course.
-* Fixed - Error message not displaying when an instructor attempts to create a course without admin permission.
-* Fixed - Addressed missing error message when deleting a student from the student table.
-* Fixed - Corrected error message display issues after student or instructor registration.
-
-= 3.3.1 - 31/07/2025 =
-* Added - New editor wysiwyg.
-* Added - Student table in the instructor's frontend dashboard.
-* Improved - Enroll widget UI and information on the course single page.
-* Improved - Redesigned the student table in the admin dashboard for better usability and understanding.
-* Fixed - Quiz question responsiveness issue on mobile devices.
-* Fixed - No message was displayed when accessing the course learning page without logging in.
-* Fixed - Withdraw page was not displaying the correct dynamic currency.
-* Fixed - Student table in the admin dashboard was not showing all enrolled courses.
-* Fixed - PHPCS (PHP CodeSniffer) compliance issues.
-
-= 3.3.0 - 24/07/2025 =
-* Added - Negative marking feature for quiz questions.
-* Fixed - Course intro video not displaying when a featured image is set.
-* Fixed - Lesson duration for sub-curriculum not showing on the single course page.
-* Fixed - Empty answer values were being saved when a quiz was submitted without selecting any answers.
-* Fixed - Comment form was displaying even when both Course Announcement, Q&A sections, Comment form were disabled.
-
-= 3.2.3 - 14/07/2025 =
-* Added - Lesson Comments feature for student-instructor interaction within lessons.
-* Improved - Gutenberg Editor support for lessons, enabling rich content editing.
-* Improved - [academy_enroll_form layout='new' course_id=''] shortcode now offers better layout and compatibility for course enrollment pricing display.
-
-= 3.2.2 - 01/07/2025 =
-* Fixed - Lesson migration issue from Tutor LMS to Academy LMS.
-* Fixed - Instructor feedback not saving for quiz attempts and incorrect attempt details shown on the learn page.
-* Fixed - "Next topic" arrow button not scrolling to the start of the new topic.
-
-= 3.2.1 - 24/06/2025 =
-* Added - Instructor earning commission integration for StoreEngine courses.
-* Improved - Dashboard login settings with option to set a custom URL.
-* Fixed - All categories not displaying in the Course Editor.
-* Fixed - Purchase button not working in course layout.
-* Fixed - Lesson status not updating when Course Preview addon is active.
-* Fixed - UI issues in the Instructor Dashboard.
-
-= 3.2.0 - 19/06/2025 =
-* Update - Revamped StoreEngine Integration
-* Fixed - Learn Page PHP Rendering UI issue
-
-= 3.1.2 - 16/06/2025 =
-* Fixed - Astra theme conflict issues.
-* Fixed - WooCommerce integration “Add to Cart” button issue for courses.
-* Fixed - Wrong message shown when announcement table has no data.
-* Fixed - After setting the engine, deactivating the addon caused paid option not working.
-* Fixed - Learn page sub-curriculum topic toggle issue.
-* Fixed - When selecting a parent category in the category table, removing it and the parent column to not display.
-* Fixed - Quiz attempt details mobile responsiveness issue on the Learn page.
-* Fixed - 'LaTeX' backslashes were being removed when saving lesson text.
-* Fixed - Lesson title conflict issue with the 'Rank Math' plugin in learn page when php rendering is enabled.
-
-= 3.1.1 - 05/06/2025 =
-* Improved - Course generation with AI support for Instructor.
-* Fixed - WooCommerce product 'Add to cart' ui issue.
-
-= 3.1.0 - 04/06/2025 =
-* Improved - Resolved ChatGPT image generation issue.
-* Improved - Added ability to set instructor earnings individually.
-* Fixed - Redirect issue on setup screen.
-
-= 3.0.2 - 01/06/2025 =
-* Fixed - Theme compatibility issue.
-* Fixed - Multi-Instructor addon Admin and Instructor course show issue.
-* Fixed - Remove multi Category with archive courses.
-
-= 3.0.1 - 28/05/2025 =
-* Fixed - Lesson content embedded links not saving properly.
-* Fixed - Responsive issue with the "Note" feature on smaller screens
-* Fixed - Default course name filter on course archive page not working with (FSE) themes.
-* Fixed - Course content show issue.
-
-= 3.0.0 - 26/05/2025 =
-* Added - Lesson data custom CPT compatibility
-* Added - Native Payments Integration (Membership, Subscriptions, Multi-Pricing, Affiliate Tools, Coupon Management)
-* Added - AI-Powered Course Creation (ChatGPT)
-* Added - Group Access & Team Training Academy Pro integration
-* Added - Full Customization with aBlocks
-* Added - Note-Taking (Admin, Student Both)
-* Added - WPML Integration Academy Pro integration
-* Improved - Enhanced setup screen UI/UX.
-* Fixed - List Table data status not updating correctly.
-* Fixed - Compatibility issues with certain themes.
-* Fixed - Default settings filter not working on course archive pages.
-* Fixed - Admin unable to view courses in the frontend dashboard after changing the primary instructor.
-* Fixed - Sorting issue in the "Note" feature list.
-
-Looking for older releases? See the [full changelog](https://academylms.net/changelog/).
+Looking for older releases? See `changelog.txt` in the plugin folder or the [full changelog](https://academylms.net/changelog/).
 
 == Upgrade Notice ==
+
+= 4.1.4 =
+WordPress.org review resubmission of the 4.1.3 security and stability work. Updating is recommended.
+
+= 4.1.3 =
+Security and stability release: embedded videos and iframes are limited to known hosts, AJAX handlers receive only the fields they declare, and several access and validation checks were added. Updating is recommended.
 
 = 4.0.2 =
 Maintenance release with a security fix and fixes for 4.0.1. If you are updating from 3.x, back up your site first: 4.0 migrates existing data.

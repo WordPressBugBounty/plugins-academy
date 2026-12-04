@@ -13,7 +13,28 @@ class AcademyTabs {
 		]);
 	}
 
-	public function academy_tabs( $attributes, $content = '' ) {
+	/**
+	 * A tab may only render one of Academy's own registered shortcodes (tag
+	 * starting with "academy_", never academy_tabs itself), so the attribute
+	 * can't be used to run an arbitrary shortcode.
+	 *
+	 * @param string $tag Requested shortcode tag.
+	 * @return string The tag, or '' when it is not allowed.
+	 */
+	public static function allowed_tab_shortcode( $tag ) {
+		$tag = sanitize_key( trim( (string) $tag ) );
+		$ok  = '' !== $tag && 0 === strpos( $tag, 'academy_' ) && 'academy_tabs' !== $tag && shortcode_exists( $tag );
+
+		/**
+		 * Filters whether a shortcode may be rendered inside an academy_tabs tab.
+		 *
+		 * @param bool   $ok  Whether it is allowed.
+		 * @param string $tag Shortcode tag.
+		 */
+		return apply_filters( 'academy/shortcode/tabs/allow_shortcode', $ok, $tag ) ? $tag : '';
+	}
+
+	public function academy_tabs( $attributes ) {
 		$attributes = shortcode_atts(
 			[
 				'render_title' => '',
@@ -50,7 +71,7 @@ class AcademyTabs {
 			$display_titles[] = $display_title;
 			$shortcode_lists_with_title[] = [
 				'title' => $title,
-				'shortcode' => isset( $shortcode_lists[ $key ] ) ? sanitize_key( $shortcode_lists[ $key ] ) : '',
+				'shortcode' => isset( $shortcode_lists[ $key ] ) ? self::allowed_tab_shortcode( $shortcode_lists[ $key ] ) : '',
 			];
 		}//end foreach
 
@@ -60,6 +81,8 @@ class AcademyTabs {
 			'shortcode_lists_with_title' => $shortcode_lists_with_title,
 		]);
 
-		return apply_filters( 'academy/templates/shortcode/tabs', ob_get_clean() );
+		$output = ob_get_clean();
+
+		return apply_filters( 'academy/templates/shortcode/tabs', $output );
 	}
 }

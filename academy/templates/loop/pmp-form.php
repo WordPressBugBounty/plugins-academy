@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -12,11 +13,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 			<?php echo 'layout_two' !== $card_style ? esc_html__( 'Buy Now', 'academy' ) : ''; ?>
 		</button>	
 <?php else :
-	foreach ( $required_levels as $level ) :
-		$level_page_id = apply_filters( 'academy_pmpro_checkout_page_id', pmpro_getOption( 'checkout_page_id' ) );
+	foreach ( $required_levels as $academy_level ) :
+		$academy_level_page_id = apply_filters( 'academy_pmpro_checkout_page_id', pmpro_getOption( 'checkout_page_id' ) );
 		?>
 			<div class="academy-pmpro-pricing__item-body">
-				<a href="<?php echo esc_url( add_query_arg( array( 'level' => $level->id ), get_the_permalink( $level_page_id ) ) ); ?>" class="academy-btn academy-btn--preset-purple">
+				<a href="<?php echo esc_url( add_query_arg( array( 'level' => $academy_level->id ), get_the_permalink( $academy_level_page_id ) ) ); ?>" class="academy-btn academy-btn--preset-purple">
 				<?php esc_html_e( 'Buy Now', 'academy' ); ?>
 				</a>
 			</div>

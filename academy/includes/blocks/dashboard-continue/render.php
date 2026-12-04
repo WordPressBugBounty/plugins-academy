@@ -37,6 +37,6 @@ if ( '' === trim( $academy_inner ) ) {
 	return;
 }
 ?>
-<div <?php echo get_block_wrapper_attributes( [ 'class' => 'academy-dash-continue' ] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
-	<?php echo $academy_inner; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+<div <?php echo wp_kses_data( get_block_wrapper_attributes( [ 'class' => 'academy-dash-continue' ] ) ); ?>>
+	<?php echo \Academy\Helper::kses_rendered( $academy_inner ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered(). ?>
 </div>

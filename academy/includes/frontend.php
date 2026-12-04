@@ -133,8 +133,14 @@ class Frontend {
 		// on `init` — too late to do it here, see that method's docblock.
 
 		$raw    = '';
-		$lesson = \Academy\Lesson\LessonApi\Lesson::get_by_id( $item_id, false, null, 'publish' );
-		$lesson = $lesson ? $lesson->get_data() : null;
+		try {
+			$lesson = \Academy\Lesson\LessonApi\Lesson::get_by_id( $item_id, false, null, 'publish' );
+			$lesson = $lesson ? $lesson->get_data() : null;
+		} catch ( \Throwable $e ) {
+			// No such published lesson.
+			status_header( 404 );
+			exit;
+		}
 		if ( $lesson ) {
 			if ( 'video' === $field ) {
 				$video = $lesson['meta']['video_source'] ?? array();
@@ -174,7 +180,7 @@ class Frontend {
 		// The emailed reset link carries no nonce — check_password_reset_key() is its proof.
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended
 		if ( empty( $_GET['reset_key'] ) || empty( $_GET['login'] ) ) {
-			wp_die( esc_html__( 'Invalid or expired reset link.', 'academy' ) );
+			wp_die( esc_html__( 'Invalid or expired reset link.', 'academy' ), '', array( 'response' => 403 ) );
 		}
 
 		$reset_key = sanitize_text_field( wp_unslash( $_GET['reset_key'] ) );
@@ -184,14 +190,16 @@ class Frontend {
 		$user = get_user_by( 'login', $login );
 
 		if ( ! $user ) {
-			wp_die( esc_html__( 'Invalid reset request.', 'academy' ) );
+			wp_die( esc_html__( 'Invalid reset request.', 'academy' ), '', array( 'response' => 403 ) );
 		}
 
 		$validated_user = check_password_reset_key( $reset_key, $user->user_login );
 
 		if ( is_wp_error( $validated_user ) ) {
 			wp_die(
-				esc_html__( 'This reset link is invalid or has already been used.', 'academy' )
+				esc_html__( 'This reset link is invalid or has already been used.', 'academy' ),
+				'',
+				array( 'response' => 403 )
 			);
 		}
 

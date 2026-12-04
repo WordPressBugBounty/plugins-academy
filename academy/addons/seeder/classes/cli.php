@@ -84,12 +84,9 @@ class Cli {
 	 *
 	 *     wp academy seed reset
 	 *
-	 * @param array $args       Positional args (unused).
-	 * @param array $assoc_args Flags (unused).
-	 *
 	 * @return void
 	 */
-	public function reset( $args, $assoc_args ) {
+	public function reset() {
 		$manager = Manager::get_instance();
 
 		if ( ! $manager->has_manifest() ) {

@@ -29,7 +29,7 @@ if ( empty( $academy_announcements ) || ! is_array( $academy_announcements ) ) {
 }
 $academy_announcements = array_slice( $academy_announcements, 0, max( 1, min( 50, (int) $attributes['max'] ) ) );
 ?>
-<div <?php echo get_block_wrapper_attributes( [ 'style' => \Academy\Blocks::academy_colors_style( $attributes ) ] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by core. ?>>
+<div <?php echo wp_kses_data( get_block_wrapper_attributes( [ 'style' => \Academy\Blocks::academy_colors_style( $attributes ) ] ) ); ?>>
 	<?php foreach ( $academy_announcements as $academy_announcement ) : ?>
 		<article class="academy-course-announcements__item">
 			<header class="academy-course-announcements__head">

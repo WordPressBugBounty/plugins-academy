@@ -55,9 +55,21 @@ if ( ! defined( 'ABSPATH' ) ) {
 			// Load the content template for the current curriculum type
 			do_action( 'academy/templates/curriculum/' . $type . '_content', $course_id, $id );
 
+			// "Enable Lesson Comment": the discussion under a lesson the student
+			// can open. The block learn page adds its own in its content block.
+			if (
+				'lesson' === $type
+				&& is_user_logged_in()
+				&& \Academy\Helper::get_settings( 'is_enabled_academy_lessons_comment', false )
+				&& \Academy\Helper::has_permission_to_access_lesson_curriculum( $course_id, $id, get_current_user_id() )
+			) {
+				echo \Academy\Helper::kses_rendered( do_shortcode( '[academy_course_lesson_comments]' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered().
+			}
+
 			// Load the template for previous and next topics
 			do_action( 'academy/templates/curriculum/previous_and_next_template' );
 			?>
+			<?php \Academy\Helper::get_template( 'curriculums/partials/notes-context.php', array( 'course_id' => $course_id, 'type' => $type, 'id' => $id ) ); ?>
 		<?php endif; ?>
 	</div>
 </div>

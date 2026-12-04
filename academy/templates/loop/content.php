@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly
 }
@@ -12,31 +13,31 @@ if ( ! defined( 'ABSPATH' ) ) {
 		 * Hook - academy/templates/before_course_loop_content_inner
 		 */
 		do_action( 'academy/templates/before_course_loop_content_inner' );
-		$course_id  = get_the_ID();
-		$enable_course_excerpt = \Academy\Helper::get_settings( 'is_show_course_excerpt', false );
-		$raw_categories = \Academy\Helper::get_the_course_category( $course_id );
-		$categories = apply_filters( 'academy/templates/course_categories', ! empty( $raw_categories ) ? array_slice( $raw_categories, 0, 1 ) : '', $course_id, $raw_categories );
-	if ( ! empty( $categories ) ) {
-		foreach ( $categories as $category ) {
-			$category_link = get_term_link( $category );
-			if ( is_wp_error( $category_link ) ) {
+		$academy_course_id  = get_the_ID();
+		$academy_enable_course_excerpt = \Academy\Helper::get_settings( 'is_show_course_excerpt', false );
+		$academy_raw_categories = \Academy\Helper::get_the_course_category( $academy_course_id );
+		$academy_categories = apply_filters( 'academy/templates/course_categories', ! empty( $academy_raw_categories ) ? array_slice( $academy_raw_categories, 0, 1 ) : '', $academy_course_id, $academy_raw_categories );
+	if ( ! empty( $academy_categories ) ) {
+		foreach ( $academy_categories as $academy_category ) {
+			$academy_category_link = get_term_link( $academy_category );
+			if ( is_wp_error( $academy_category_link ) ) {
 				continue;
 			}
-			echo '<p class="academy-course__meta academy-course__meta--category"><a href="' . esc_url( $category_link ) . '"><img class="academy-course__meta--category-thumb" src="' . esc_url( \Academy\Helper::get_the_course_category_image_url( $category->term_id ) ) . '" alt="" />' . esc_html( $category->name ) . '</a></p>';
+			echo '<p class="academy-course__meta academy-course__meta--category"><a href="' . esc_url( $academy_category_link ) . '"><img class="academy-course__meta--category-thumb" src="' . esc_url( \Academy\Helper::get_the_course_category_image_url( $academy_category->term_id ) ) . '" alt="" />' . esc_html( $academy_category->name ) . '</a></p>';
 		}
 	}
 	?>
 	<h4 class="academy-course__title"><a href="<?php echo esc_url( get_the_permalink() ); ?>"><?php the_title(); ?></a></h4>
-		<?php if ( $enable_course_excerpt ) { ?>
+		<?php if ( $academy_enable_course_excerpt ) { ?>
 			<div class="academy-entry-content">
 				<?php
-					$course = get_post( $course_id );
-					$limit   = 100;
-					$excerpt = trim( $course->post_excerpt );
-				if ( mb_strlen( $excerpt ) > $limit ) {
-					$excerpt = rtrim( mb_substr( $excerpt, 0, $limit ) ) . '...';
+					$academy_course = get_post( $academy_course_id );
+					$academy_limit   = 100;
+					$academy_excerpt = trim( $academy_course->post_excerpt );
+				if ( mb_strlen( $academy_excerpt ) > $academy_limit ) {
+					$academy_excerpt = rtrim( mb_substr( $academy_excerpt, 0, $academy_limit ) ) . '...';
 				}
-					echo esc_html( $excerpt );
+					echo esc_html( $academy_excerpt );
 				?>
 			</div>
 		<?php } ?>
@@ -47,10 +48,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 				if ( Academy\Helper::get_settings( 'is_show_public_profile' ) ) :
 					?>
 				<a href="<?php echo esc_url( home_url( '/author/' . $authordata->user_nicename ) ); ?>">
-					<?php echo get_the_author(); ?>
+					<?php echo esc_html( get_the_author() ); ?>
 				</a>
 				<?php else : ?>
-					<?php echo get_the_author(); ?>
+					<?php echo esc_html( get_the_author() ); ?>
 				<?php endif; ?>
 			</span>
 		</div>

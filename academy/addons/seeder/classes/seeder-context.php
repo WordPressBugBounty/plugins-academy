@@ -117,11 +117,11 @@ class SeederContext {
 	 * Read a pass-through run argument.
 	 *
 	 * @param string $key     Argument key.
-	 * @param mixed  $default Fallback when absent.
+	 * @param mixed  $default_value Fallback when absent.
 	 *
 	 * @return mixed
 	 */
-	public function get_arg( $key, $default = null ) {
-		return $this->args[ $key ] ?? $default;
+	public function get_arg( $key, $default_value = null ) {
+		return $this->args[ $key ] ?? $default_value;
 	}
 }

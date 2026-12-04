@@ -44,9 +44,97 @@ class AcademySingleCourse {
 		] );
 	}
 
-	public function single_course_additional_info( $attributes, $content = '' ) {
-		$atts      = shortcode_atts( [ 'course_id' => get_the_ID() ], $attributes );
-		$course_id = (int) $atts['course_id'];
+	/**
+	 * The course a shortcode is about: its `course_id` (or `id`) attribute, else
+	 * the course being viewed. Used on a normal page, where the page itself is
+	 * not a course, so nothing was printed.
+	 *
+	 * @param array|string $attributes Shortcode attributes.
+	 * @return int Course id, 0 when there is none.
+	 */
+	public static function resolve_course_id( $attributes ) {
+		$atts      = shortcode_atts(
+			[
+				'course_id' => 0,
+				'id'        => 0,
+			],
+			$attributes
+		);
+		$course_id = absint( $atts['course_id'] ? $atts['course_id'] : $atts['id'] );
+		if ( ! $course_id ) {
+			$course_id = (int) get_the_ID();
+		}
+		// get_the_current_course_id() ignores an empty course name and would
+		// return an arbitrary course, so only ask when a course is being viewed.
+		if ( 'academy_courses' !== get_post_type( $course_id ) && get_query_var( 'course_name' ) ) {
+			$course_id = (int) \Academy\Helper::get_the_current_course_id();
+		}
+		if ( ! $course_id || 'academy_courses' !== get_post_type( $course_id ) ) {
+			return 0;
+		}
+		// A course_id attribute can name any course, so don't expose drafts,
+		// private or password-protected courses to people who can't read them.
+		if ( 'publish' !== get_post_status( $course_id ) && ! current_user_can( 'read_post', $course_id ) ) {
+			return 0;
+		}
+		if ( post_password_required( $course_id ) ) {
+			return 0;
+		}
+		// The page may not mention the shortcode in its content (page builder
+		// widget, template, do_shortcode() call), so load the course page's
+		// styles and scripts here; without them the tabs and lists are unstyled.
+		if ( class_exists( '\Academy\Blocks' ) ) {
+			\Academy\Blocks::use_course_assets();
+		}
+		return $course_id;
+	}
+
+	/**
+	 * Shown only to people who can edit pages, so an empty shortcode on a
+	 * normal page explains itself instead of silently printing nothing.
+	 *
+	 * @return string
+	 */
+	public static function missing_course_notice() {
+		if ( ! current_user_can( 'edit_pages' ) ) {
+			return '';
+		}
+		return '<p class="academy-shortcode-notice"><em>' . esc_html__( 'Academy shortcode: add a course_id attribute, for example [shortcode course_id="123"], when using it outside a course page. (Only editors see this message.)', 'academy' ) . '</em></p>';
+	}
+
+	/**
+	 * Run a renderer with the course as the current post, for templates that
+	 * read get_the_ID() / the global post.
+	 *
+	 * @param int      $course_id Course id.
+	 * @param callable $render    Renderer.
+	 * @return string
+	 */
+	public static function render_for_course( $course_id, $render ) {
+		global $post;
+		$previous  = $post;
+		$switch_to = ! $previous || (int) $previous->ID !== (int) $course_id;
+		if ( $switch_to ) {
+			$post = get_post( $course_id ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- restored below.
+			setup_postdata( $post );
+		}
+
+		$output = (string) call_user_func( $render );
+
+		if ( $switch_to ) {
+			$post = $previous; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- restoring.
+			if ( $previous ) {
+				setup_postdata( $previous );
+			}
+		}
+		return $output;
+	}
+
+	public function single_course_additional_info( $attributes ) {
+		$course_id = $this->resolve_course_id( $attributes );
+		if ( ! $course_id ) {
+			return self::missing_course_notice();
+		}
 		ob_start();
 
 		$benefits     = \Academy\Helper::string_to_array( get_post_meta( $course_id, 'academy_course_benefits', true ) );
@@ -90,10 +178,12 @@ class AcademySingleCourse {
 			)
 		);
 
-		return apply_filters( 'academy/templates/shortcode/single_course_additional_info', ob_get_clean() );
+		$output = ob_get_clean();
+
+		return apply_filters( 'academy/templates/shortcode/single_course_additional_info', $output );
 	}
 
-	public function single_course_description( $attributes, $content = '' ) {
+	public function single_course_description( $attributes ) {
 		static $rendering = false;
 
 		// The template runs post_content through the_content, which re-runs
@@ -104,24 +194,32 @@ class AcademySingleCourse {
 			return '';
 		}
 
+		$course_id = $this->resolve_course_id( $attributes );
+		if ( ! $course_id ) {
+			return self::missing_course_notice();
+		}
+
 		$rendering = true;
-		ob_start();
-
-		\Academy\Helper::get_template(
-			'single-course/description.php'
+		$output    = $this->render_for_course(
+			$course_id,
+			function () {
+				ob_start();
+				\Academy\Helper::get_template( 'single-course/description.php' );
+				return ob_get_clean();
+			}
 		);
-
-		$output    = ob_get_clean();
 		$rendering = false;
 
 		return apply_filters( 'academy/templates/shortcode/single_course_description', $output );
 	}
 
-	public function single_course_curriculums( $attributes, $content = '' ) {
+	public function single_course_curriculums( $attributes ) {
+		$course_id = $this->resolve_course_id( $attributes );
+		if ( ! $course_id ) {
+			return self::missing_course_notice();
+		}
 		ob_start();
 
-		$atts        = shortcode_atts( [ 'course_id' => get_the_ID() ], $attributes );
-		$course_id   = (int) $atts['course_id'];
 		$curriculums = \Academy\Helper::get_course_curriculum( $course_id, false );
 		$topics_first_item_open_status = (bool) \Academy\Helper::get_settings( 'is_opened_course_single_first_topic', true );
 
@@ -134,16 +232,17 @@ class AcademySingleCourse {
 			)
 		);
 
-		return apply_filters( 'academy/templates/shortcode/single_course_curriculums', ob_get_clean() );
+		$output = ob_get_clean();
+
+		return apply_filters( 'academy/templates/shortcode/single_course_curriculums', $output );
 	}
 
-	public function single_course_review_rating( $attributes, $content = '' ) {
-		ob_start();
-		$atts      = shortcode_atts( [ 'course_id' => get_the_ID() ], $attributes );
-		$course_id = (int) $atts['course_id'];
-		if ( ! (bool) \Academy\Helper::get_settings( 'is_enabled_course_review', true ) || get_post_meta( $course_id, 'academy_is_disabled_course_review', true ) ) {
-			return;
+	public function single_course_review_rating( $attributes ) {
+		$course_id = $this->resolve_course_id( $attributes );
+		if ( ! $course_id || ! (bool) \Academy\Helper::get_settings( 'is_enabled_course_review', true ) || get_post_meta( $course_id, 'academy_is_disabled_course_review', true ) ) {
+			return '';
 		}
+		ob_start();
 		$rating = \Academy\Helper::get_course_rating( $course_id );
 		\Academy\Helper::get_template(
 			'single-course/feedback.php',
@@ -152,18 +251,18 @@ class AcademySingleCourse {
 			)
 		);
 
-		return apply_filters( 'academy/templates/shortcode/single_course_review_rating', ob_get_clean() );
+		$output = ob_get_clean();
+
+		return apply_filters( 'academy/templates/shortcode/single_course_review_rating', $output );
 	}
 
-	public function single_course_review_form( $attributes, $content = '' ) {
+	public function single_course_review_form( $attributes ) {
 		global $current_user;
-		// phpcs:ignore WordPress.PHP.DontExtract.extract_extract
-		extract( shortcode_atts( [ 'course_id' => get_the_ID() ], $attributes ) );
-		ob_start();
-		$course_id = isset( $course_id ) ? $course_id : get_the_ID();
-		if ( ! (bool) \Academy\Helper::get_settings( 'is_enabled_course_review', true ) || get_post_meta( $course_id, 'academy_is_disabled_course_review', true ) ) {
-			return;
+		$course_id = $this->resolve_course_id( $attributes );
+		if ( ! $course_id || ! (bool) \Academy\Helper::get_settings( 'is_enabled_course_review', true ) || get_post_meta( $course_id, 'academy_is_disabled_course_review', true ) ) {
+			return '';
 		}
+		ob_start();
 
 		$usercomment = get_comments(array(
 			'user_id' => $current_user->ID,
@@ -175,13 +274,16 @@ class AcademySingleCourse {
 			\Academy\Helper::get_template( 'single-course/review-form.php' );
 		}
 
-		return apply_filters( 'academy/templates/shortcode/single_course_review_form', ob_get_clean() );
+		$output = ob_get_clean();
+
+		return apply_filters( 'academy/templates/shortcode/single_course_review_form', $output );
 	}
 
-	public function single_course_user_display_reviews( $attributes, $content = '' ) {
-		ob_start();
-
-		$course_id = get_the_ID();
+	public function single_course_user_display_reviews( $attributes ) {
+		$course_id = $this->resolve_course_id( $attributes );
+		if ( ! $course_id ) {
+			return self::missing_course_notice();
+		}
 		$completed_percent = (float) \Academy\Helper::get_percentage_of_completed_topics_by_student_and_course_id( get_current_user_id(), $course_id );
 		$required_percent = (float) \Academy\Helper::get_settings( 'minimum_course_completion_on_review', 0 );
 		if ( ! (bool) \Academy\Helper::get_settings( 'is_enabled_course_review', true ) ||
@@ -189,6 +291,7 @@ class AcademySingleCourse {
 			( $completed_percent < $required_percent && $completed_percent !== $required_percent ) ) {
 			return '';
 		}
+		ob_start();
 		?>
 		<div id="comments" class="academy-single-course__content-item academy-single-course__content-item--reviews">
 			<?php
@@ -306,7 +409,10 @@ class AcademySingleCourse {
 														<?php for ( $i = 1; $i <= 5; $i++ ) : ?>
 															<option value="<?php echo esc_attr( $i ); ?>" 
 																<?php selected( $rating, $i ); ?>>
-																<?php echo esc_html( $i ) . ' ' . esc_html__( 'Star', 'academy' ); ?>
+																<?php
+								/* translators: %s: number of stars */
+								echo sprintf( esc_html__( '%s Star', 'academy' ), esc_html( $i ) );
+								?>
 															</option>
 														<?php endfor; ?>
 													</select>
@@ -368,17 +474,15 @@ class AcademySingleCourse {
 		?>
 		</div> <!-- End #comments -->
 		<?php
-		return apply_filters( 'academy/templates/shortcode/single_course_user_rating', ob_get_clean() );
+		$output = ob_get_clean();
+		return apply_filters( 'academy/templates/shortcode/single_course_user_rating', $output );
 	}
 
-	public function single_course_featured_image( $attributes, $content = '' ) {
-		$atts = shortcode_atts(
-			[
-				'course_id' => get_the_ID()
-			],
-			$attributes
-		);
-		$course_id = absint( $atts['course_id'] );
+	public function single_course_featured_image( $attributes ) {
+		$course_id = $this->resolve_course_id( $attributes );
+		if ( ! $course_id ) {
+			return self::missing_course_notice();
+		}
 
 		$video_output = self::get_course_preview_videos( $course_id );
 
@@ -386,7 +490,7 @@ class AcademySingleCourse {
 			return $video_output;
 		}
 
-		if ( has_post_thumbnail() ) {
+		if ( has_post_thumbnail( $course_id ) ) {
 			$featured = get_the_post_thumbnail( $course_id, '', [
 				'class' => 'academy-default-featured-image',
 				'loading' => 'lazy'
@@ -421,26 +525,32 @@ class AcademySingleCourse {
 				);
 			} elseif ( 'embedded' === $type ) {
 				$embed = Helper::parse_embedded_url( $intro_video[1] );
-				$output .= sprintf( '<div class="academy-embed-responsive"><iframe class="academy-embed-responsive-item" src="%s" webkitallowfullscreen mozallowfullscreen allowfullscreen></iframe></div>', esc_url( $embed['url'] ) );
+				$output .= sprintf( '<div class="academy-embed-responsive"><iframe class="academy-embed-responsive-item" src="%s" webkitallowfullscreen mozallowfullscreen allowfullscreen></iframe></div>', esc_url( Helper::allowed_video_embed_url( $embed['url'] ) ) );
 			} elseif ( 'youtube' === $type || 'vimeo' === $type ) {
 				$embed = Helper::get_basic_url_to_embed_url( $intro_video[1] );
-				$output .= sprintf( '<div class="academy-plyr plyr__video-embed" id="academyPlayer"><iframe src="%s" webkitallowfullscreen mozallowfullscreen allowfullscreen></iframe></div>', esc_url( $embed['url'] ) );
+				$output .= sprintf( '<div class="academy-plyr plyr__video-embed" id="academyPlayer"><iframe src="%s" webkitallowfullscreen mozallowfullscreen allowfullscreen></iframe></div>', esc_url( Helper::allowed_video_embed_url( $embed['url'] ) ) );
 			} elseif ( 'shortcode' === $type ) {
-				$output .= do_shortcode( $intro_video[1] );
+				$output .= Helper::render_video_shortcode( $intro_video[1] );
 			} else {
 				$embed = Helper::get_basic_url_to_embed_url( $intro_video[1] );
-				$output .= sprintf( '<div class="academy-embed-responsive academy-embed-responsive-16by9"><iframe class="academy-embed-responsive-item" src="%s" webkitallowfullscreen mozallowfullscreen allowfullscreen></iframe></div>', esc_url( $embed['url'] ) );
+				$output .= sprintf( '<div class="academy-embed-responsive academy-embed-responsive-16by9"><iframe class="academy-embed-responsive-item" src="%s" webkitallowfullscreen mozallowfullscreen allowfullscreen></iframe></div>', esc_url( Helper::allowed_video_embed_url( $embed['url'] ) ) );
 			}//end if
 		}//end if
 		return $output;
 	}
 
-	public function single_course_attachment_file( $attributes, $content = '' ) {
+	public function single_course_attachment_file( $attributes ) {
 
-		$atts      = shortcode_atts( [ 'course_id' => get_the_ID() ], $attributes );
-		$course_id = (int) $atts['course_id'];
+		$course_id = $this->resolve_course_id( $attributes );
+		if ( ! $course_id || ! \Academy\Helper::is_active_academy_pro() || ! class_exists( '\AcademyPro\Helper' ) ) {
+			return '';
+		}
 
-		if ( ! \Academy\Helper::is_enrolled( $course_id, get_current_user_id() ) || ! \Academy\Helper::is_active_academy_pro() ) {
+		// Students of the course, plus the people who manage it.
+		$user_id = get_current_user_id();
+		if ( ! \Academy\Helper::is_enrolled( $course_id, $user_id )
+			&& ! current_user_can( 'manage_options' )
+			&& ! \Academy\Helper::is_instructor_of_this_course( $user_id, $course_id ) ) {
 			return '';
 		}
 

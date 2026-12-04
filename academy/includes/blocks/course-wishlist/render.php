@@ -28,4 +28,4 @@ $academy_attrs = get_block_wrapper_attributes(
 	]
 );
 ?>
-<button type="button" <?php echo $academy_attrs; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by core. ?>><i class="academy-icon academy-icon--<?php echo $academy_saved ? 'heart' : 'heart-o'; ?>" aria-hidden="true"></i><?php echo ! empty( $attributes['showLabel'] ) ? esc_html( $academy_label ) : ''; ?></button>
+<button type="button" <?php echo wp_kses_data( $academy_attrs ); ?>><i class="academy-icon academy-icon--<?php echo $academy_saved ? 'heart' : 'heart-o'; ?>" aria-hidden="true"></i><?php echo ! empty( $attributes['showLabel'] ) ? esc_html( $academy_label ) : ''; ?></button>

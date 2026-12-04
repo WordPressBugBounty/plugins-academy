@@ -34,7 +34,7 @@ if ( is_user_logged_in() && ! $academy_preview ) {
 	} else {
 		\Academy\Helper::get_template( 'shortcode/logged-in-student.php', [ 'dashboard_url' => $academy_dashboard ] );
 	}
-	printf( '<div %1$s>%2$s</div>', get_block_wrapper_attributes(), ob_get_clean() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	printf( '<div %1$s>%2$s</div>', wp_kses_data( get_block_wrapper_attributes() ), \Academy\Helper::kses_rendered( ob_get_clean() ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- both values are escaped: wp_kses_data() and wp_kses() in kses_rendered().
 	return;
 }
 
@@ -57,7 +57,7 @@ $academy_wrapper = get_block_wrapper_attributes(
 	]
 );
 ?>
-<div <?php echo $academy_wrapper; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+<div <?php echo wp_kses_data( $academy_wrapper ); ?>>
 	<?php do_action( 'academy/templates/before_' . $academy_role . '_reg_form' ); ?>
 	<form
 		id="<?php echo esc_attr( $academy_dom_id ); ?>"
@@ -70,14 +70,14 @@ $academy_wrapper = get_block_wrapper_attributes(
 		<?php wp_nonce_field( 'academy_' . $academy_role . '_registration_nonce', '_wpnonce', true, true ); ?>
 		<input type="hidden" name="academy_form_id" value="<?php echo esc_attr( RegistrationForms::form_id( $attributes ) ); ?>" />
 		<div class="academy-reg-form__fields">
-			<?php echo $content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the fields, escaped by their own blocks. ?>
+			<?php echo \Academy\Helper::kses_rendered( $content ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered(). ?>
 		</div>
 		<div class="academy-reg-form__footer">
 			<?php do_action( 'academy/templates/' . $academy_role . '_reg_form_before_submit' ); ?>
 			<button
 				class="academy-btn academy-btn--bg-purple academy-reg-form__submit"
 				type="submit"
-				<?php if ( ! empty( $attributes['buttonColor'] ) ) : ?>
+				<?php if ( ! empty( $attributes['buttonColor'] ) && \Academy\Blocks::is_color( $attributes['buttonColor'] ) ) : ?>
 					style="background-color:<?php echo esc_attr( $attributes['buttonColor'] ); ?>"
 				<?php endif; ?>
 			><?php echo esc_html( $academy_submit ); ?></button>

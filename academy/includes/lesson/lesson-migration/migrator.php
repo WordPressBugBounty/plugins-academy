@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter -- only $wpdb-prefixed internal table names are interpolated; values use $wpdb->prepare()
 namespace Academy\Lesson\LessonMigration;
 
 use Academy\Lesson\LessonApi\Collection\Base\Collection;
@@ -62,55 +63,53 @@ class Migrator extends Db {
 	}
 
 	public function lessons_to_migrate(): ?array {
+		global $wpdb;
 		if ( HpLessonCollection::class === $this->collection_class ) {
 
-			$table = esc_sql( $this->table ); // safe literal table
-			$limit = absint( $this->batch_size );
-
-			$sql = "
-                SELECT l.ID
-                FROM {$table} l
-                WHERE NOT EXISTS (
-                    SELECT 1
-                    FROM {$this->wpdb->posts} p
-                    INNER JOIN {$this->wpdb->postmeta} pm ON p.ID = pm.post_id
-                    WHERE pm.meta_key = %s
-                    AND pm.meta_value = l.ID
-                )
-                LIMIT %d
-            ";
-
-			return $this->wpdb->get_results(
-				$this->wpdb->prepare(// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-					$sql, 'lesson:migrate:id', $limit// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom lesson table / one-off lesson migration query; no WP API equivalent.
+			return $wpdb->get_results(
+				$wpdb->prepare(
+					'SELECT l.ID
+					FROM %i l
+					WHERE NOT EXISTS (
+						SELECT 1
+						FROM %i p
+						INNER JOIN %i pm ON p.ID = pm.post_id
+						WHERE pm.meta_key = %s
+						AND pm.meta_value = l.ID
+					)
+					LIMIT %d',
+					$this->table,
+					$wpdb->posts,
+					$wpdb->postmeta,
+					'lesson:migrate:id',
+					absint( $this->batch_size )
 				),
 				ARRAY_A
 			);
 
 		} elseif ( PostLessonCollection::class === $this->collection_class ) {
 
-			$posts_table = esc_sql( $this->wpdb->posts );
-			$lesson_table = esc_sql( $this->table );
-			$meta_table   = esc_sql( $this->meta_table );
-			$limit        = absint( $this->batch_size );
-
-			$sql = "
-                SELECT l.ID
-                FROM {$posts_table} l
-                WHERE l.post_type = %s
-                AND NOT EXISTS (
-                    SELECT 1
-                    FROM {$lesson_table} le
-                    INNER JOIN {$meta_table} lm ON le.ID = lm.lesson_id
-                    WHERE lm.meta_key = %s
-                    AND lm.meta_value = l.ID
-                )
-                LIMIT %d
-            ";
-
-			return $this->wpdb->get_results(
-				$this->wpdb->prepare(// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-					$sql, 'academy_lessons', 'lesson:migrate:id', $limit// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom lesson table / one-off lesson migration query; no WP API equivalent.
+			return $wpdb->get_results(
+				$wpdb->prepare(
+					'SELECT l.ID
+					FROM %i l
+					WHERE l.post_type = %s
+					AND NOT EXISTS (
+						SELECT 1
+						FROM %i le
+						INNER JOIN %i lm ON le.ID = lm.lesson_id
+						WHERE lm.meta_key = %s
+						AND lm.meta_value = l.ID
+					)
+					LIMIT %d',
+					$wpdb->posts,
+					'academy_lessons',
+					$this->table,
+					$this->meta_table,
+					'lesson:migrate:id',
+					absint( $this->batch_size )
 				),
 				ARRAY_A
 			);

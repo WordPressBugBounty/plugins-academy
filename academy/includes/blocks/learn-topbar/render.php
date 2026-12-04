@@ -36,7 +36,7 @@ $academy_wrapper = get_block_wrapper_attributes(
 	]
 );
 ?>
-<header <?php echo $academy_wrapper; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+<header <?php echo wp_kses_data( $academy_wrapper ); ?>>
 	<div class="academy-learn-topbar__start">
 		<?php // Collapses / expands the course content panel. ?>
 		<button
@@ -132,9 +132,20 @@ $academy_wrapper = get_block_wrapper_attributes(
 					endif;
 					break;
 				case 'notes':
-					if ( $academy_has_notes && $academy_course ) :
+					if ( $academy_has_notes && $academy_course && $academy_learn['loggedIn'] ) :
 						?>
-						<div id="academy-notebook-mount" class="academy-learn-topbar__notes" data-course-id="<?php echo esc_attr( $academy_course ); ?>"></div>
+						<button
+							type="button"
+							class="academy-learn-icon-button academy-learn-topbar__notes"
+							<?php echo wp_interactivity_data_wp_context( [ 'drawer' => 'notes' ] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+							data-wp-on--click="actions.toggleDrawer"
+							data-wp-bind--aria-expanded="state.isDrawerOpen"
+							aria-controls="academy-learn-panel-notes"
+							aria-label="<?php esc_attr_e( 'Take Note', 'academy' ); ?>"
+							title="<?php esc_attr_e( 'Take Note', 'academy' ); ?>"
+						>
+							<span class="academy-icon academy-icon--edit" aria-hidden="true"></span>
+						</button>
 						<?php
 					endif;
 					break;
@@ -144,7 +155,7 @@ $academy_wrapper = get_block_wrapper_attributes(
 						<button
 							type="button"
 							class="academy-learn-icon-button"
-							<?php echo wp_interactivity_data_wp_context( [ 'drawer' => 'announcements' ] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+							<?php echo 'data-wp-context="' . esc_attr( wp_json_encode( (object) [ 'drawer' => 'announcements' ] ) ) . '"'; ?>
 							data-wp-on--click="actions.toggleDrawer"
 							data-wp-bind--aria-expanded="state.isDrawerOpen"
 							aria-controls="academy-learn-panel-announcements"
@@ -162,7 +173,7 @@ $academy_wrapper = get_block_wrapper_attributes(
 						<button
 							type="button"
 							class="academy-learn-icon-button"
-							<?php echo wp_interactivity_data_wp_context( [ 'drawer' => 'qa' ] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+							<?php echo 'data-wp-context="' . esc_attr( wp_json_encode( (object) [ 'drawer' => 'qa' ] ) ) . '"'; ?>
 							data-wp-on--click="actions.toggleDrawer"
 							data-wp-bind--aria-expanded="state.isDrawerOpen"
 							aria-controls="academy-learn-panel-qa"
@@ -234,7 +245,7 @@ $academy_wrapper = get_block_wrapper_attributes(
 								type="button"
 								role="menuitemcheckbox"
 								class="academy-learn-menu__item"
-								<?php echo wp_interactivity_data_wp_context( [ 'favorited' => $academy_favorited ] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+								<?php echo 'data-wp-context="' . esc_attr( wp_json_encode( (object) [ 'favorited' => $academy_favorited ] ) ) . '"'; ?>
 								aria-checked="<?php echo $academy_favorited ? 'true' : 'false'; ?>"
 								data-wp-bind--aria-checked="context.favorited"
 								data-wp-on--click="actions.toggleFavorite"

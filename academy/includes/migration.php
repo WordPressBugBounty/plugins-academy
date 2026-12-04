@@ -45,8 +45,33 @@ class Migration {
 			Options::set( Options::MIGRATIONS, 'quiz_resume_random_order', true );
 		}
 
+		// Browser Lock moved from a site-wide setting to a per-quiz one: carry
+		// the old value over to every existing quiz, once.
+		if ( ! Options::get( Options::MIGRATIONS, 'quiz_browser_lock_per_quiz' ) ) {
+			$this->migrate_quiz_browser_lock_per_quiz();
+			Options::set( Options::MIGRATIONS, 'quiz_browser_lock_per_quiz', true );
+		}
+
+		// Until the global Browser Lock default was removed, every settings
+		// save put `quiz_proctoring_browser_lock` back after the migration
+		// above had dropped it. Nothing reads that key any more (quizzes use
+		// their own `academy_quiz_browser_lock`), so just drop it, once.
+		if ( ! Options::get( Options::MIGRATIONS, 'quiz_browser_lock_global_key_cleanup' ) ) {
+			$this->remove_stale_quiz_browser_lock_setting();
+			Options::set( Options::MIGRATIONS, 'quiz_browser_lock_global_key_cleanup', true );
+		}
+
+		// Quiz Focus Mode default, decided once per site: on for a fresh
+		// install (the Installer sets it, or here if this runs first), off
+		// for a site upgrading from an earlier version so its quizzes keep
+		// the classic view. add_option() never overwrites an existing value.
+		add_option( 'academy_quiz_focus_mode_default', empty( $academy_version ) ? 1 : 0 );
+
 		// Woo settings migration
 		$this->migrate_woo_settings_3_3_6();
+
+		// Move ChatGPT settings off models OpenAI has shut down.
+		$this->migrate_retired_chatgpt_models();
 
 		// Add-ons that start switched on.
 		$this->enable_default_addons();
@@ -103,6 +128,40 @@ class Migration {
 		if ( version_compare( $academy_version, '3.9.0', '<=' ) && ! Options::get( Options::MIGRATIONS, 'admin_caps_390' ) ) {
 			$this->grant_admin_academy_caps();
 			Options::set( Options::MIGRATIONS, 'admin_caps_390', 'yes' );
+		}
+
+		// Students no longer get `edit_posts` (it let them create posts through the
+		// REST API). The role is stored in the database, so existing sites keep
+		// the old capability until it is removed here, once.
+		if ( ! Options::get( Options::MIGRATIONS, 'student_no_edit_posts' ) ) {
+			$student_role = get_role( 'academy_student' );
+			if ( $student_role ) {
+				$student_role->remove_cap( 'edit_posts' );
+				Options::set( Options::MIGRATIONS, 'student_no_edit_posts', true );
+			}
+		}
+
+		// Sites that switched "Instructor can publish course" on (or off) after
+		// installing never had the role updated; bring it in line with the setting once.
+		if ( ! Options::get( Options::MIGRATIONS, 'instructor_publish_cap_sync' ) ) {
+			if ( get_role( 'academy_instructor' ) ) {
+				\Academy\Classes\Role::sync_instructor_publish_cap();
+				Options::set( Options::MIGRATIONS, 'instructor_publish_cap_sync', true );
+			}
+		}
+
+		// Instructors no longer edit other people's certificates. The capability is
+		// stored on the role, so existing sites lose it here, once.
+		if ( ! Options::get( Options::MIGRATIONS, 'instructor_no_edit_others_certificates' ) ) {
+			$instructor_role = get_role( 'academy_instructor' );
+			if ( $instructor_role ) {
+				$instructor_role->remove_cap( 'edit_others_academy_certificates' );
+				$administrator_role = get_role( 'administrator' );
+				if ( $administrator_role ) {
+					$administrator_role->add_cap( 'edit_others_academy_certificates' );
+				}
+				Options::set( Options::MIGRATIONS, 'instructor_no_edit_others_certificates', true );
+			}
 		}
 
 		// Give existing sites' untouched bundled default certificates the new
@@ -172,7 +231,7 @@ class Migration {
 		}
 	}
 
-	public function migrate_1_4_0( $academy_version ) {
+	public function migrate_1_4_0() {
 		$user_id = get_current_user_id();
 		if ( get_user_meta( $user_id, 'academy_is_user_migrate_completed_topics', true ) ) {
 			return;
@@ -239,7 +298,7 @@ class Migration {
 		update_user_meta( $user_id, 'academy_is_user_migrate_completed_topics', true );
 	}
 
-	public function migrate_1_9_14( $academy_version ) {
+	public function migrate_1_9_14() {
 		if ( ! get_option( 'academy_form_builder_settings' ) ) {
 			$form_settings = array(
 				'student' => [
@@ -429,7 +488,7 @@ class Migration {
 		}//end if
 	}
 
-	public function migrate_2_0_0( $academy_version ) {
+	public function migrate_2_0_0() {
 		global $wpdb;
 		if ( ! get_option( 'academy_is_migrate_lessons_slug' ) ) {
 			// Lesson name issue solved
@@ -504,6 +563,36 @@ class Migration {
 		}
 	}
 
+	/**
+	 * Runs on every admin load rather than once, so a model added to
+	 * ModelRegistry's retired lists later is migrated without a new flag.
+	 * It only writes when a saved model is actually retired.
+	 */
+	public function migrate_retired_chatgpt_models() {
+		if ( ! class_exists( '\AcademyChatgpt\Classes\ModelRegistry' ) || ! isset( $GLOBALS['academy_settings'] ) ) {
+			return;
+		}
+
+		$settings = $GLOBALS['academy_settings'];
+		$changed  = false;
+
+		$text_model = $settings->chatgpt_model ?? '';
+		if ( in_array( $text_model, \AcademyChatgpt\Classes\ModelRegistry::RETIRED_TEXT_MODELS, true ) ) {
+			$settings->chatgpt_model = \AcademyChatgpt\Classes\ModelRegistry::DEFAULT_TEXT_MODEL;
+			$changed                 = true;
+		}
+
+		$img_model = $settings->chatgpt_img_model ?? '';
+		if ( in_array( $img_model, \AcademyChatgpt\Classes\ModelRegistry::RETIRED_IMAGE_MODELS, true ) ) {
+			$settings->chatgpt_img_model = \AcademyChatgpt\Classes\ModelRegistry::DEFAULT_IMAGE_MODEL;
+			$changed                     = true;
+		}
+
+		if ( $changed ) {
+			update_option( ACADEMY_SETTINGS_NAME, wp_json_encode( $settings ) );
+		}
+	}
+
 	public function migrate_3_3_2() {
 		global $wpdb;
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-time migration
@@ -523,6 +612,52 @@ class Migration {
 		);
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		add_option( 'academy_quiz_question_max_allowed', true );
+	}
+
+	/**
+	 * Copy the old global `quiz_proctoring_browser_lock` setting onto each
+	 * quiz's `academy_quiz_browser_lock` meta, then drop the global key.
+	 * Sites that had it off need no per-quiz rows: missing meta reads as off.
+	 */
+	public function migrate_quiz_browser_lock_per_quiz() {
+		$settings = json_decode( (string) get_option( ACADEMY_SETTINGS_NAME, '{}' ), true );
+		if ( ! is_array( $settings ) || ! array_key_exists( 'quiz_proctoring_browser_lock', $settings ) ) {
+			return;
+		}
+
+		if ( rest_sanitize_boolean( $settings['quiz_proctoring_browser_lock'] ) ) {
+			global $wpdb;
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-time migration
+			$quiz_ids = $wpdb->get_col(
+				$wpdb->prepare(
+					"SELECT ID FROM {$wpdb->posts} WHERE post_type = %s AND post_status <> %s",
+					'academy_quiz',
+					'auto-draft'
+				)
+			);
+			foreach ( $quiz_ids as $quiz_id ) {
+				update_post_meta( (int) $quiz_id, 'academy_quiz_browser_lock', true );
+			}
+		}
+
+		unset( $settings['quiz_proctoring_browser_lock'] );
+		update_option( ACADEMY_SETTINGS_NAME, wp_json_encode( $settings ) );
+	}
+
+	/**
+	 * Drop the leftover global `quiz_proctoring_browser_lock` key that
+	 * settings saves re-added after migrate_quiz_browser_lock_per_quiz() ran.
+	 * Its value is not copied: by then each quiz already carried its own
+	 * setting and the global one was no longer read.
+	 */
+	public function remove_stale_quiz_browser_lock_setting() {
+		$settings = json_decode( (string) get_option( ACADEMY_SETTINGS_NAME, '{}' ), true );
+		if ( ! is_array( $settings ) || ! array_key_exists( 'quiz_proctoring_browser_lock', $settings ) ) {
+			return;
+		}
+
+		unset( $settings['quiz_proctoring_browser_lock'] );
+		update_option( ACADEMY_SETTINGS_NAME, wp_json_encode( $settings ) );
 	}
 
 	public function migrate_lock_resume_random_order() {
@@ -606,7 +741,6 @@ class Migration {
 
 	public function migrate_create_attachment_downloads_table() {
 		global $wpdb;
-		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		\Academy\Database\CreateAttachmentDownloadsTable::up( $wpdb->prefix, $wpdb->get_charset_collate() );
 	}
 }

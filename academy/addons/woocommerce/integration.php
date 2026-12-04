@@ -110,6 +110,9 @@ class Integration {
 	public function enrolled_courses_status_change( $order_id, $status_from, $status_to ) {
 		global $wpdb;
 		$order = wc_get_order( $order_id );
+		if ( ! $order ) {
+			return;
+		}
 		/* Group PLUS : ignore if purchase mode: team */
 		foreach ( $order->get_items() as $item_id => $item ) {
 			// check if academy group info present as line item meta
@@ -122,7 +125,9 @@ class Integration {
 		$course_enrolled_by_order = \Academy\Helper::get_course_enrolled_ids_by_order_id( $order_id );
 		if ( $course_enrolled_by_order && is_array( $course_enrolled_by_order ) && count( $course_enrolled_by_order ) ) {
 			foreach ( $course_enrolled_by_order as $enrolled_info ) {
-				if ( ! is_admin() && self::is_order_will_be_automatically_completed( $order_id ) ) {
+				// Only a status that enrolls may be completed: a cancelled, failed
+				// or refunded order must not open the course.
+				if ( ! is_admin() && in_array( $status_to, self::get_enroll_order_statuses(), true ) && self::is_order_will_be_automatically_completed( $order_id ) ) {
 					$status_to = 'completed';
 					self::order_mark_as_completed( $order_id );
 				}
@@ -134,16 +139,19 @@ class Integration {
 				}
 			}
 		} elseif ( $order ) {
-			$order_status = \Academy\Helper::get_settings( 'woo_order_auto_complete_status' ) ?? [ 'on-hold', 'pending', 'processing', 'completed' ];
+			$order_status = self::get_enroll_order_statuses();
 			$items = $order->get_items();
 			foreach ( $items as $item ) {
 				$product_id = $item->get_product_id();
 				$has_course = \Academy\Helper::product_belongs_with_course( $product_id );
 				if ( $has_course ) {
-					if ( $order && in_array( $order->get_status(), $order_status, true ) ) {
+					if ( in_array( $order->get_status(), $order_status, true ) ) {
 						$customer_id = $order->get_customer_id();
 						if ( ! $customer_id ) {
 							$customer_id = $this->create_user_by_order_details( $order );
+						}
+						if ( ! $customer_id ) {
+							continue;
 						}
 						$course_id = $has_course->post_id;
 						$course_attach_product_id = $has_course->meta_value;
@@ -296,6 +304,24 @@ class Integration {
 		}
 	}
 
+	/**
+	 * Order statuses (without the "wc-" prefix) that give the customer course access.
+	 *
+	 * The setting lives in a JSON option, so it can come back as something other
+	 * than a list (a string after a bad save or import, for instance). Passing
+	 * that to in_array() is a fatal TypeError on every order status change, so
+	 * anything that is not an array falls back to the default statuses.
+	 *
+	 * @return string[]
+	 */
+	public static function get_enroll_order_statuses() {
+		$statuses = \Academy\Helper::get_settings( 'woo_order_auto_complete_status' );
+		if ( ! is_array( $statuses ) ) {
+			return [ 'on-hold', 'pending', 'processing', 'completed' ];
+		}
+		return $statuses;
+	}
+
 	public static function is_order_will_be_automatically_completed( $order_id ) {
 		$enable_woo_order_auto_complete     = (bool) \Academy\Helper::get_settings( 'woo_order_auto_complete' );
 		if ( ! $enable_woo_order_auto_complete ) {
@@ -330,21 +356,44 @@ class Integration {
 		return $is_update;
 	}
 
+	/**
+	 * The account a guest order enrolls: the one already registered with the
+	 * billing email, or a new one. Only the visitor who is placing the order is
+	 * signed in, and only to an account created for them just now.
+	 *
+	 * @param \WC_Order $order Order without a customer.
+	 * @return int User ID, 0 when no account can be used.
+	 */
 	public static function create_user_by_order_details( $order ) {
-		// Create a new user
 		$billing_address = $order->get_address( 'billing' );
+		$email           = sanitize_email( $billing_address['email'] ?? '' );
+		if ( ! $email ) {
+			return 0;
+		}
 
-		$password = wp_generate_password();
-		$email = $billing_address['email'];
-		$username = strstr( $email, '@', true ); // Generate a unique username
+		// A billing email proves nothing: never sign in to an existing account.
+		$existing_id = email_exists( $email );
+		if ( $existing_id ) {
+			return (int) $existing_id;
+		}
 
-		$user_id = wp_create_user( $username, $password, $email );
+		$base     = sanitize_user( (string) strstr( $email, '@', true ), true );
+		$base     = $base ? $base : 'student';
+		$username = $base;
+		$suffix   = 1;
+		while ( username_exists( $username ) ) {
+			$username = $base . ++$suffix;
+		}
+
+		$user_id = wp_create_user( $username, wp_generate_password(), $email );
+		if ( is_wp_error( $user_id ) ) {
+			return 0;
+		}
 		// Send the new user notification email
 		wp_new_user_notification( $user_id, null, 'both' );
-		// Log in the user
-		$user = get_user_by( 'id', $user_id );
-		if ( $user ) {
-			wp_set_current_user( $user_id, $user->user_login );
+
+		if ( ! is_user_logged_in() && self::is_order_of_current_visitor( $order->get_id() ) ) {
+			wp_set_current_user( $user_id );
 			wp_set_auth_cookie( $user_id );
 		}
 
@@ -354,7 +403,26 @@ class Integration {
 		return $user_id;
 	}
 
-	public function add_course_price( $response, $post, $request ) {
+	/**
+	 * Whether this request's checkout session is paying for the order. False for
+	 * payment gateway callbacks, cron and an admin editing the order.
+	 *
+	 * @param int $order_id Order ID.
+	 * @return bool
+	 */
+	private static function is_order_of_current_visitor( $order_id ) {
+		if ( ! function_exists( 'WC' ) || empty( WC()->session ) ) {
+			return false;
+		}
+		foreach ( array( 'order_awaiting_payment', 'store_api_draft_order' ) as $key ) {
+			if ( (int) WC()->session->get( $key ) === (int) $order_id ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	public function add_course_price( $response, $post ) {
 		if ( 'paid' === \Academy\Helper::get_course_type( $post->ID ) ) {
 			$product_id = get_post_meta(
 				$post->ID,
@@ -389,7 +457,7 @@ class Integration {
 		return $response;
 	}
 
-	public function academy_woo_order_delete( $order_id, $order ) {
+	public function academy_woo_order_delete( $order_id ) {
 		// Check if the order is an academy order
 		if ( empty( get_post_meta( $order_id, 'is_academy_order_for_course', true ) ) ) {
 			return;
@@ -446,6 +514,11 @@ class Integration {
 		$course_id  = absint( wp_unslash( $_POST['_linked_academy_courses'] ) );// phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$product_id = absint( $product->get_id() );
 
+		// The id comes from the product form: it must be a real course the current user may link.
+		if ( 'academy_courses' !== get_post_type( $course_id ) || ! $this->current_user_can_link_course( $course_id ) ) {
+			return;
+		}
+
 		if ( ! empty( $_POST['_academy_product'] ) ) {// phpcs:ignore WordPress.Security.NonceVerification.Missing
 			// Paid course
 			$product->update_meta_data( '_linked_academy_courses', $course_id );
@@ -456,5 +529,27 @@ class Integration {
 			update_post_meta( $course_id, 'academy_course_product_id', 0 );
 			update_post_meta( $course_id, 'academy_course_type', 'free' );
 		}
+	}
+
+	/**
+	 * Store staff may link any course; anyone else only a course they author or
+	 * are assigned to. edit_post can't be used: courses map it to a flat
+	 * capability that is not tied to the course and store managers don't have.
+	 *
+	 * @param int $course_id Course ID.
+	 * @return bool
+	 */
+	protected function current_user_can_link_course( $course_id ) {
+		if ( current_user_can( 'manage_options' ) || current_user_can( 'manage_woocommerce' ) ) {
+			return true;
+		}
+
+		$user_id = get_current_user_id();
+		if ( ! $user_id ) {
+			return false;
+		}
+
+		return (int) get_post_field( 'post_author', $course_id ) === $user_id
+			|| in_array( (int) $course_id, array_map( 'intval', \Academy\Helper::get_assigned_courses_ids_by_instructor_id( $user_id ) ), true );
 	}
 }

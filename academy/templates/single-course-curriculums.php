@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 /**
  * The Template for displaying all single courses
  *
@@ -13,8 +14,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly
 }
 
-$is_enabled_lessons_theme_header_footer = \Academy\Helper::get_settings( 'is_enabled_lessons_theme_header_footer', false );
-if ( $is_enabled_lessons_theme_header_footer ) :
+$academy_is_enabled_lessons_theme_header_footer = \Academy\Helper::get_settings( 'is_enabled_lessons_theme_header_footer', false );
+if ( $academy_is_enabled_lessons_theme_header_footer ) :
 	academy_get_header( 'course' );
 else :
 	?>
@@ -51,7 +52,7 @@ else :
 		do_action( 'academy/templates/after_main_content', 'single-course-curriculums.php' );
 
 
-	if ( $is_enabled_lessons_theme_header_footer ) :
+	if ( $academy_is_enabled_lessons_theme_header_footer ) :
 		academy_get_footer( 'course' );
 else :
 	?>

@@ -48,7 +48,7 @@ class Fpdi extends \TCPDF
      *
      * @string
      */
-    const VERSION = '2.6.6';
+    const VERSION = '2.6.10';
 
     /**
      * A counter for template ids.
@@ -335,7 +335,7 @@ class Fpdi extends \TCPDF
 
                     case 'Border':
                         $borderArray = PdfArray::ensure($value)->value;
-                        if (count($borderArray) < 3) {
+                        if (\count($borderArray) < 3) {
                             continue 2;
                         }
 

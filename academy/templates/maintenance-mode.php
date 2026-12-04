@@ -38,7 +38,7 @@ academy_get_header();
 				<span class="academy-maintenance-notice__countdown-label"><?php esc_html_e( 'Seconds', 'academy' ); ?></span>
 			</div>
 		</div>
-		<script>
+		<?php ob_start(); ?>
 			(function () {
 				var el = document.getElementById( 'academy-maintenance-countdown' );
 				if ( ! el ) {
@@ -77,7 +77,7 @@ academy_get_header();
 				tick();
 				setInterval( tick, 1000 );
 			})();
-		</script>
+		<?php wp_print_inline_script_tag( ob_get_clean() ); ?>
 	<?php endif; ?>
 </div>
 

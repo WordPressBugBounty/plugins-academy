@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -8,9 +9,9 @@ if ( ! is_user_logged_in() ) {
 	\Academy\Helper::get_template( 'curriculums/partial/alert.php', array( 'message' => 'Login Required To Access Comments Feature.' ) );
 	return;
 }
-$topic_name = get_query_var( 'name' );
-$lesson_post = \Academy\Helper::get_lesson_by_slug( $topic_name );
-if ( ! $lesson_post ) {
+$academy_topic_name = get_query_var( 'name' );
+$academy_lesson_post = \Academy\Helper::get_lesson_by_slug( $academy_topic_name );
+if ( ! $academy_lesson_post ) {
 	return;
 }
 ?>
@@ -18,23 +19,23 @@ if ( ! $lesson_post ) {
 	<div class="academy-lesson-browse-comment-wrap">
 		<div class="academy-comment-lists">
 		<?php
-		$child_comments = [];
+		$academy_child_comments = [];
 		if ( ! empty( $comments ) ) {
 			foreach ( $comments as $comment ) {// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 				if ( $comment->comment_parent ) {
-					$child_comments[ $comment->comment_parent ][] = $comment;
+					$academy_child_comments[ $comment->comment_parent ][] = $comment;
 					continue;
 				}
 				?>
 				<div class="academy-comment">
 					<?php
 					\Academy\Helper::get_template( 'curriculums/lesson-comments/comment.php', array( 'comment' => $comment ) );
-					if ( array_key_exists( $comment->comment_ID, $child_comments ) ) {
+					if ( array_key_exists( $comment->comment_ID, $academy_child_comments ) ) {
 						?>
 						<div class="academy-comment__answer">
 							<?php
-							foreach ( array_reverse( $child_comments[ $comment->comment_ID ] ) as $child_comment ) {
-								\Academy\Helper::get_template( 'curriculums/lesson-comments/comment-reply.php', array( 'comment' => $child_comment ) );
+							foreach ( array_reverse( $academy_child_comments[ $comment->comment_ID ] ) as $academy_child_comment ) {
+								\Academy\Helper::get_template( 'curriculums/lesson-comments/comment-reply.php', array( 'comment' => $academy_child_comment ) );
 							}
 							?>
 						</div>
@@ -43,7 +44,7 @@ if ( ! $lesson_post ) {
 					\Academy\Helper::get_template( 'curriculums/lesson-comments/comment-form.php', array(
 						'comment' => $comment,
 						'course_id' => $course_id,
-						'lesson_id' => $lesson_post['ID']
+						'lesson_id' => $academy_lesson_post['ID']
 					) );
 				?>
 				</div>
@@ -52,7 +53,7 @@ if ( ! $lesson_post ) {
 		}//end if
 		\Academy\Helper::get_template( 'curriculums/lesson-comments/comment-form.php', [
 			'course_id' => $course_id,
-			'lesson_id' => $lesson_post['ID']
+			'lesson_id' => $academy_lesson_post['ID']
 		] );
 		?>
 		</div>

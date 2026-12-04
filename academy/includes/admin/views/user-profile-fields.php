@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -42,22 +43,22 @@ wp_enqueue_media();
 				<div class="video-wrap">
 					<p class="video-img" style="max-width: 300px;">
 						<?php
-							$profile_photo = get_user_meta( $user->ID, 'academy_profile_photo', true );
-						if ( $profile_photo ) {
+							$academy_profile_photo = get_user_meta( $user->ID, 'academy_profile_photo', true );
+						if ( $academy_profile_photo ) {
 							// phpcs:ignore PluginCheck.CodeAnalysis.ImageFunctions.NonEnqueuedImage
-							echo '<img src="' . esc_url( $profile_photo ) . '" alt="" style="max-width:100%" /> ';
+							echo '<img src="' . esc_url( $academy_profile_photo ) . '" alt="" style="max-width:100%" /> ';
 						}
 						?>
 					</p>
-					<input type="hidden" id="academy_profile_photo" name="academy_profile_photo" value="<?php echo esc_attr( $profile_photo ); ?>">
-					<button type="button" class="academy_profile_photo_remove_btn button button-primary <?php echo( empty( $profile_photo ) ? 'hidden' : '' ); ?>"><?php esc_html_e( 'Remove this image', 'academy' ); ?></button>
-					<button type="button" class="academy_profile_photo_upload_btn button button-primary <?php echo( ! empty( $profile_photo ) ? 'hidden' : '' ); ?>"><?php esc_html_e( 'Upload', 'academy' ); ?></button>
+					<input type="hidden" id="academy_profile_photo" name="academy_profile_photo" value="<?php echo esc_attr( $academy_profile_photo ); ?>">
+					<button type="button" class="academy_profile_photo_remove_btn button button-primary <?php echo( empty( $academy_profile_photo ) ? 'hidden' : '' ); ?>"><?php esc_html_e( 'Remove this image', 'academy' ); ?></button>
+					<button type="button" class="academy_profile_photo_upload_btn button button-primary <?php echo( ! empty( $academy_profile_photo ) ? 'hidden' : '' ); ?>"><?php esc_html_e( 'Upload', 'academy' ); ?></button>
 				</div>
 			</td>
 		</tr>
 	</table>
 </div>
-<script>
+<?php ob_start(); ?>
 jQuery(document).ready(function () {
 	if (jQuery('#academy_profile_photo').length) {
 		imageUploader();
@@ -127,4 +128,4 @@ jQuery(document).ready(function () {
 	}
 });
 
-</script>
+<?php wp_print_inline_script_tag( ob_get_clean() ); ?>

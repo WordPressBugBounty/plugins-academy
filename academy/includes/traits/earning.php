@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable PluginCheck.Security.DirectDB.UnescapedDBParameter -- only $wpdb-prefixed internal table names are interpolated; values use $wpdb->prepare()
 namespace Academy\Traits;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -119,7 +120,7 @@ trait Earning {
 		return $results;
 	}
 
-	public static function get_academy_fake_earning_orders( $status ) {
+	public static function get_academy_fake_earning_orders() {
 		global $wpdb;
 
 		$valid_order_ids = wc_get_orders( [
@@ -135,11 +136,15 @@ trait Earning {
 		}
 
 		$placeholders = implode( ',', array_fill( 0, count( $valid_order_ids ), '%d' ) );
-		$sql = "SELECT * FROM $table WHERE order_id NOT IN ($placeholders) OR course_price_total = %f";
 
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom query with no WP API equivalent
-		return $wpdb->get_results( $wpdb->prepare( $sql, ...array_merge( $valid_order_ids, [ 0.0 ] ) ) );// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- custom query with no WP API equivalent; replacements are spread from an array that matches the placeholders
+		return $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT * FROM %i WHERE order_id NOT IN ($placeholders) OR course_price_total = %f", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $placeholders is a generated list of %d.
+				...array_merge( array( $table ), $valid_order_ids, array( 0.0 ) )
+			)
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 	}
 
 	public static function delete_academy_fake_earning_orders( $order_ids ) {
@@ -152,10 +157,14 @@ trait Earning {
 		}
 
 		$placeholders = implode( ',', array_fill( 0, count( $order_ids ), '%d' ) );
-		$sql = "DELETE FROM $table WHERE ID IN ($placeholders)";
 
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- custom query with no WP API equivalent
-		return $wpdb->query( $wpdb->prepare( $sql, ...$order_ids ) );// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- custom query with no WP API equivalent; replacements are spread from an array that matches the placeholders
+		return $wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM %i WHERE ID IN ($placeholders)", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $placeholders is a generated list of %d.
+				...array_merge( array( $table ), array_map( 'absint', $order_ids ) )
+			)
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 	}
 }

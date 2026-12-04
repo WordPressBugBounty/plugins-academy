@@ -31,6 +31,17 @@ class Preview {
 	const CHROME = 'academy_design_chrome';
 
 	/**
+	 * Query argument asking for the page in the dark palette.
+	 */
+	const DARK = 'academy_design_dark';
+
+	/**
+	 * Query argument showing the dashboard as one view (learning, teaching,
+	 * family) without saving it as the person's choice, the way `?view=` does.
+	 */
+	const VIEW = 'academy_design_view';
+
+	/**
 	 * Transient prefix for a person's unsaved design.
 	 */
 	const DRAFT = 'academy_design_draft_';
@@ -47,12 +58,60 @@ class Preview {
 		// template_redirect.
 		add_action( 'parse_request', [ $self, 'use_learn_draft' ], 0 );
 		add_action( 'parse_request', [ $self, 'use_dashboard_draft' ], 0 );
+		add_action( 'parse_request', [ $self, 'use_dashboard_view' ], 0 );
 		add_filter( 'option_' . Settings::OPTION, [ $self, 'use_draft' ] );
 		add_filter( 'default_option_' . Settings::OPTION, [ $self, 'use_draft' ] );
 		add_filter( 'show_admin_bar', [ $self, 'hide_admin_bar' ] ); // phpcs:ignore WordPressVIPMinimum.UserExperience.AdminBarRemoval.RemovalDetected -- chrome-free preview frame
 		add_filter( 'pre_render_block', [ $self, 'skip_header_and_footer' ], 10, 2 );
 		add_action( 'wp_head', [ $self, 'print_styles' ], 99 );
+		add_action( 'wp_head', [ $self, 'print_dark_styles' ], 99 );
+		add_action( 'wp_body_open', [ $self, 'print_dark_script' ], 0 );
+		add_action( 'wp_footer', [ $self, 'print_dark_script' ], 0 );
 		add_action( 'wp_footer', [ $self, 'print_script' ], 99 );
+	}
+
+	/**
+	 * Whether this preview shows the page in the dark palette. Course pages
+	 * have no dark mode of their own, so without it the dark colors being
+	 * edited would never show.
+	 *
+	 * @return bool
+	 */
+	public static function is_dark() {
+		$dark = isset( $_GET[ self::DARK ] ) ? sanitize_text_field( wp_unslash( $_GET[ self::DARK ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only preview flag.
+
+		return self::is_preview() && '1' === $dark;
+	}
+
+	/**
+	 * The page canvas in the dark palette: the palette itself only recolors
+	 * Academy's own parts, which would leave light text on the theme's light
+	 * page.
+	 *
+	 * @return void
+	 */
+	public function print_dark_styles() {
+		if ( ! self::is_dark() ) {
+			return;
+		}
+		academy_print_inline_style( 'academy-design-preview-dark', 'body[data-academy-user-theme="dark"]{background:var(--academy-background-gray-color) !important;color:var(--academy-text-color)}' );
+	}
+
+	/**
+	 * Switch the page to the dark palette, the way the learn page and
+	 * dashboard do when a student picks dark. Printed right after <body>
+	 * opens, and again in the footer for themes that leave out
+	 * wp_body_open().
+	 *
+	 * @return void
+	 */
+	public function print_dark_script() {
+		static $printed = false;
+		if ( $printed || ! self::is_dark() ) {
+			return;
+		}
+		$printed = true;
+		wp_print_inline_script_tag( 'document.body.setAttribute("data-academy-user-theme","dark");', array( 'id' => 'academy-design-preview-dark-js' ) );
 	}
 
 	/**
@@ -118,9 +177,9 @@ class Preview {
 				'.skip-link',
 			]
 		);
-		printf(
-			'<style id="academy-design-preview">%s{display:none !important}body{padding-top:0 !important;margin-top:0 !important}</style>' . "\n",
-			$hide // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- a fixed list of selectors.
+		academy_print_inline_style(
+			'academy-design-preview',
+			\Academy\Helper::esc_css( $hide ) . '{display:none !important}body{padding-top:0 !important;margin-top:0 !important}'
 		);
 	}
 
@@ -192,9 +251,9 @@ class Preview {
 	 */
 	private static function keep_preview_script() {
 		?>
-		<script id="academy-design-preview-links-js">
+		<?php ob_start(); ?>
 			( function () {
-				var keys = [ <?php echo wp_json_encode( self::QUERY ); ?>, <?php echo wp_json_encode( self::CHROME ); ?> ];
+				var keys = [ <?php echo wp_json_encode( self::QUERY ); ?>, <?php echo wp_json_encode( self::CHROME ); ?>, <?php echo wp_json_encode( self::DARK ); ?> ];
 				var current = new URLSearchParams( window.location.search );
 				var carry = function () {
 					Array.prototype.forEach.call( document.querySelectorAll( 'a[href]' ), function ( link ) {
@@ -229,7 +288,7 @@ class Preview {
 				carry();
 				new window.MutationObserver( carry ).observe( document.body, { childList: true, subtree: true } );
 			}() );
-		</script>
+		<?php wp_print_inline_script_tag( ob_get_clean(), array( 'id' => 'academy-design-preview-links-js' ) ); ?>
 		<?php
 	}
 
@@ -246,15 +305,16 @@ class Preview {
 	 * @return void
 	 */
 	private static function freeze_links_script() {
+		academy_print_inline_style(
+			'academy-design-preview-frozen-links',
+			// View-only: nothing on the page takes pointer events (links, buttons,
+			// tabs, Enrol / Add to cart…). The body itself still does, so the
+			// preview scrolls.
+			'html.academy-design-preview-framed body * { pointer-events: none !important; }
+			html.academy-design-preview-framed body { cursor: default !important; }'
+		);
 		?>
-		<style id="academy-design-preview-frozen-links">
-			/* View-only: nothing on the page takes pointer events (links,
-			   buttons, tabs, Enrol / Add to cart…). The body itself still does,
-			   so the preview scrolls. */
-			html.academy-design-preview-framed body * { pointer-events: none !important; }
-			html.academy-design-preview-framed body { cursor: default !important; }
-		</style>
-		<script id="academy-design-preview-frozen-links-js">
+		<?php ob_start(); ?>
 			( function () {
 				if ( window.self === window.top ) {
 					return;
@@ -292,7 +352,7 @@ class Preview {
 				window.history.pushState = function () {};
 				window.history.replaceState = function () {};
 			}() );
-		</script>
+		<?php wp_print_inline_script_tag( ob_get_clean(), array( 'id' => 'academy-design-preview-frozen-links-js' ) ); ?>
 		<?php
 	}
 
@@ -304,7 +364,7 @@ class Preview {
 	 */
 	public static function overlay_script() {
 		?>
-		<script id="academy-design-preview-js">
+		<?php ob_start(); ?>
 			( function () {
 				var tidy = function () {
 					Array.prototype.forEach.call( document.body.children, function ( node ) {
@@ -323,7 +383,7 @@ class Preview {
 				window.setTimeout( tidy, 1500 );
 				window.setTimeout( tidy, 4000 );
 			}() );
-		</script>
+		<?php wp_print_inline_script_tag( ob_get_clean(), array( 'id' => 'academy-design-preview-js' ) ); ?>
 		<?php
 	}
 
@@ -401,6 +461,21 @@ class Preview {
 	}
 
 	/**
+	 * Show the dashboard as the view the option being edited belongs to:
+	 * Continue learning and Enrolled Courses only exist on the learning view,
+	 * and an instructor's dashboard opens on teaching.
+	 *
+	 * @return void
+	 */
+	public function use_dashboard_view() {
+		$view = isset( $_GET[ self::VIEW ] ) ? sanitize_key( wp_unslash( $_GET[ self::VIEW ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only preview flag.
+		if ( '' === $view || ! self::is_preview() ) {
+			return;
+		}
+		\Academy\Helper::set_dashboard_view( $view );
+	}
+
+	/**
 	 * Show the learn page options being edited in the preview.
 	 *
 	 * @return void
@@ -471,9 +546,12 @@ class Preview {
 			'learnBlocks' => $learn['blocks'] ? add_query_arg( self::QUERY, $nonce, $learn['blocks'] ) : '',
 			'learnReact'  => $learn['react'] ? add_query_arg( self::QUERY, $nonce, $learn['react'] ) : '',
 			'dashboard'   => $dashboard ? add_query_arg( self::QUERY, $nonce, $dashboard ) : '',
+			'dashboardEnrolled' => $dashboard ? add_query_arg( self::QUERY, $nonce, \Academy\Helper::get_frontend_dashboard_endpoint_url( 'enrolled-courses' ) ) : '',
 			'catalog'   => $catalog ? add_query_arg( self::QUERY, $nonce, $catalog ) : '',
 			'course'    => $single ? add_query_arg( self::QUERY, $nonce, $single ) : '',
 			'chromeArg' => self::CHROME,
+			'darkArg'   => self::DARK,
+			'viewArg'   => self::VIEW,
 			'hasCourse' => ! empty( $course ),
 		];
 	}

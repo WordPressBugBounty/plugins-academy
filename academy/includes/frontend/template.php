@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- legacy hook names kept for backward compatibility
 namespace Academy\Frontend;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -60,12 +61,18 @@ class Template {
 				$q->set( 'posts_per_page', $per_page ); // phpcs:ignore WordPressVIPMinimum.Hooks.PreGetPosts.PreGetPosts -- guarded by is_main_query() && ! is_admin() above
 				$q->set( 'paged', $paged ); // phpcs:ignore WordPressVIPMinimum.Hooks.PreGetPosts.PreGetPosts -- guarded by is_main_query() && ! is_admin() above
 
+				// set_sticky_course_ordering() below rewrites the query's own
+				// 'orderby' var into a multi-key array for WP_Query, so the
+				// sort dropdown (rendered after the query has run) reads its
+				// selected option from this untouched copy instead.
+				$q->set( 'academy_selected_orderby', $orderby );
 				$this->set_sticky_course_ordering( $q, $orderby );
-			} elseif ( $q->is_tax( 'academy_courses_category' ) || ( $q->is_search() && isset( $q->query['academy_courses_category'] ) ) ) {
+			} elseif ( $q->is_tax( [ 'academy_courses_category', 'academy_courses_tag' ] ) || ( $q->is_search() && isset( $q->query['academy_courses_category'] ) ) ) {
 				$q->set( 'posts_per_page', $per_page ); // phpcs:ignore WordPressVIPMinimum.Hooks.PreGetPosts.PreGetPosts -- guarded by is_main_query() && ! is_admin() above
 
 				$orderby = ( get_query_var( 'orderby' ) ) ? get_query_var( 'orderby' ) : Academy\Helper::get_settings( 'course_archive_courses_order' );
 
+				$q->set( 'academy_selected_orderby', $orderby );
 				$this->set_sticky_course_ordering( $q, $orderby );
 			}//end if
 		}//end if
@@ -84,6 +91,12 @@ class Template {
 
 		foreach ( Helper::apply_sticky_course_ordering( $order_field, $order_dir ) as $key => $value ) {
 			$q->set( $key, $value );
+		}
+
+		// "Order by Most Reviews" is not a WP_Query key; it is ordered in SQL by
+		// CourseFilters::sort_clauses(), the same as the Sort block's "Top rated".
+		if ( 'ratings' === $orderby ) {
+			$q->set( 'academy_sort_key', 'rating' );
 		}
 	}
 
@@ -221,7 +234,7 @@ class Template {
 				$link = get_home_url();
 			}
 			/** This filter is documented in wp-includes/link-template.php */
-			return apply_filters( 'post_type_archive_link', $link, $post_type );
+			return apply_filters( 'post_type_archive_link', $link, $post_type ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress core hook.
 		}
 
 		if ( ! $post_type_obj->has_archive ) {
@@ -339,7 +352,7 @@ class Template {
 			return $block_content;
 		}
 
-		$image_url = plugins_url( 'academy/assets/images/thumbnail-placeholder.png' );
+		$image_url = ACADEMY_ASSETS_URI . 'images/thumbnail-placeholder.png';
 		return sprintf(
 			'<img src="%s" alt="%s" class="default-feture-image" />',
 			esc_url( $image_url ),
@@ -416,15 +429,15 @@ class Template {
 				);
 			} elseif ( 'embedded' === $type ) {
 				$embed = Helper::parse_embedded_url( $intro_video[1] );
-				$output .= sprintf( '<div class="academy-embed-responsive"><iframe class="academy-embed-responsive-item" src="%s" webkitallowfullscreen mozallowfullscreen allowfullscreen></iframe></div>', esc_url( $embed['url'] ) );
+				$output .= sprintf( '<div class="academy-embed-responsive"><iframe class="academy-embed-responsive-item" src="%s" webkitallowfullscreen mozallowfullscreen allowfullscreen></iframe></div>', esc_url( Helper::allowed_video_embed_url( $embed['url'] ) ) );
 			} elseif ( 'youtube' === $type || 'vimeo' === $type ) {
 				$embed = Helper::get_basic_url_to_embed_url( $intro_video[1] );
-				$output .= sprintf( '<div class="academy-plyr plyr__video-embed" id="academyPlayer"><iframe src="%s" webkitallowfullscreen mozallowfullscreen allowfullscreen></iframe></div>', esc_url( $embed['url'] ) );
+				$output .= sprintf( '<div class="academy-plyr plyr__video-embed" id="academyPlayer"><iframe src="%s" webkitallowfullscreen mozallowfullscreen allowfullscreen></iframe></div>', esc_url( Helper::allowed_video_embed_url( $embed['url'] ) ) );
 			} elseif ( 'shortcode' === $type ) {
-				$output .= do_shortcode( $intro_video[1] );
+				$output .= Helper::render_video_shortcode( $intro_video[1] );
 			} else {
 				$embed = Helper::get_basic_url_to_embed_url( $intro_video[1] );
-				$output .= sprintf( '<div class="academy-embed-responsive academy-embed-responsive-16by9"><iframe class="academy-embed-responsive-item" src="%s" webkitallowfullscreen mozallowfullscreen allowfullscreen></iframe></div>', esc_url( $embed['url'] ) );
+				$output .= sprintf( '<div class="academy-embed-responsive academy-embed-responsive-16by9"><iframe class="academy-embed-responsive-item" src="%s" webkitallowfullscreen mozallowfullscreen allowfullscreen></iframe></div>', esc_url( Helper::allowed_video_embed_url( $embed['url'] ) ) );
 			}//end if
 		}//end if
 		return $output;

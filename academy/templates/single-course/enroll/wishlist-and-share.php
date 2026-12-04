@@ -1,9 +1,10 @@
 <?php
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedVariableFound -- template/local variables use conventional names (course_id, lesson_id, etc.) for override compatibility
 if ( ! defined( 'ABSPATH' ) ) {
 	exit; // Exit if accessed directly
 }
 
-$share_config = array(
+$academy_share_config = array(
 	'title' => get_the_title(),
 	'text'  => get_the_excerpt(),
 	'image' => \Academy\Helper::get_the_course_thumbnail_url( 'post-thumbnail' ),
@@ -33,7 +34,7 @@ $share_config = array(
 		<?php
 		endif;
 	?>
-	<div class="academy-share-wrap" data-social-share-config="<?php echo esc_attr( wp_json_encode( $share_config ) ); ?>">
+	<div class="academy-share-wrap" data-social-share-config="<?php echo esc_attr( wp_json_encode( $academy_share_config ) ); ?>">
 		<button class="academy-social-share academy_facebook"><i class="academy-icon academy-icon--facebook" aria-hidden="true"></i></button>
 		<button class="academy-social-share academy_linkedin"><i class="academy-icon academy-icon--linkedIn" aria-hidden="true"></i></button>
 		<button class="academy-social-share academy_twitter"><i class="academy-icon academy-icon--twitter" aria-hidden="true"></i></button>

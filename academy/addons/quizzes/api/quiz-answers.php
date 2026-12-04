@@ -156,6 +156,10 @@ class QuizAnswers extends \WP_REST_Controller {
 			'limit' => 12,
 			'offset' => 0,
 		);
+		// Instructors only see questions of their own quizzes.
+		if ( ! current_user_can( 'manage_options' ) ) {
+			$args['quiz_id__in'] = Query::get_quiz_ids_by_instructor_id( get_current_user_id() );
+		}
 		$questions = Query::get_quiz_questions( $args );
 
 		$data = array();
@@ -176,10 +180,14 @@ class QuizAnswers extends \WP_REST_Controller {
 		global $wpdb;
 		$question_id = $request->get_param( 'id' );
 		$question_type = $request->get_param( 'question_type' );
+		if ( ! Query::user_can_access_question( $question_id ) ) {
+			return $this->answer_forbidden();
+		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$answers = (array) $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT *  FROM {$wpdb->prefix}academy_quiz_answers WHERE question_id=%d AND question_type=%s ORDER BY answer_order ASC",
+				// answer_id breaks answer_order ties (legacy rows all have 0) so the order is stable.
+				"SELECT *  FROM {$wpdb->prefix}academy_quiz_answers WHERE question_id=%d AND question_type=%s ORDER BY answer_order ASC, answer_id ASC",
 				$question_id,
 				$question_type
 			),
@@ -187,7 +195,7 @@ class QuizAnswers extends \WP_REST_Controller {
 		);
 		$response = [];
 		foreach ( $answers as $answer ) {
-			$answer->answer_title = html_entity_decode( $answer->answer_title );
+			$answer->answer_title = \AcademyQuizzes\Helper::kses_title( $answer->answer_title );
 			$response[] = $this->prepare_answer_for_response( $answer );
 		}
 		return new \WP_REST_Response(
@@ -214,10 +222,43 @@ class QuizAnswers extends \WP_REST_Controller {
 				array( 'status' => 400 )
 			);
 		}
-		$prepared_answer = $this->prepare_item_for_database( $request );
-		$answer_id = Query::quiz_answer_insert( (array) $prepared_answer );
+		if ( ! Query::user_can_access_question( $request['question_id'] ) ) {
+			return $this->answer_forbidden();
+		}
+		$prepared_answer = (array) $this->prepare_item_for_database( $request );
+		// The builder may re-send an existing answer (with answer_id) here. That
+		// is only allowed for an answer that already belongs to a question the
+		// user can access, the same check update_item() applies.
+		if ( ! empty( $prepared_answer['answer_id'] ) ) {
+			$stored_question_id = $this->get_answer_question_id( $prepared_answer['answer_id'] );
+			if ( ! $stored_question_id || ! Query::user_can_access_question( $stored_question_id ) ) {
+				return $this->answer_forbidden();
+			}
+		}
+		$answer_id = Query::quiz_answer_insert( $prepared_answer );
 		$answer = Query::get_quiz_answer( $answer_id );
 		return rest_ensure_response( $answer );
+	}
+
+	protected function answer_forbidden() {
+		return new \WP_Error(
+			'rest_forbidden_context',
+			esc_html__( 'Sorry, you are not allowed to access this answer.', 'academy' ),
+			array( 'status' => rest_authorization_required_code() )
+		);
+	}
+
+	/**
+	 * The question an answer row belongs to, read from the database so a caller
+	 * cannot claim a different one.
+	 *
+	 * @param int $answer_id Quiz answer ID.
+	 * @return int
+	 */
+	protected function get_answer_question_id( $answer_id ) {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT question_id FROM {$wpdb->prefix}academy_quiz_answers WHERE answer_id = %d", (int) $answer_id ) );
 	}
 
 	public function update_item( $request ) {
@@ -229,6 +270,13 @@ class QuizAnswers extends \WP_REST_Controller {
 				array( 'status' => 400 )
 			);
 		}
+		// Both the stored answer and the question it is (re)attached to must be the user's.
+		if (
+			! Query::user_can_access_question( $this->get_answer_question_id( $params['answer_id'] ) ) ||
+			( ! empty( $params['question_id'] ) && ! Query::user_can_access_question( $params['question_id'] ) )
+		) {
+			return $this->answer_forbidden();
+		}
 
 		$prepared_answer = $this->prepare_item_for_database( $request );
 		$answer_id = Query::quiz_answer_insert( (array) $prepared_answer );
@@ -238,6 +286,9 @@ class QuizAnswers extends \WP_REST_Controller {
 
 	public function delete_item( $request ) {
 		$answer_id = $request->get_param( 'id' );
+		if ( ! Query::user_can_access_question( $this->get_answer_question_id( $answer_id ) ) ) {
+			return $this->answer_forbidden();
+		}
 		$is_delete = Query::delete_answer( $answer_id );
 		return new \WP_REST_Response( $is_delete, 200 );
 	}
@@ -303,7 +354,7 @@ class QuizAnswers extends \WP_REST_Controller {
 		// Answer title.
 		if ( ! empty( $schema['answer_title'] ) && isset( $request['answer_title'] ) ) {
 			if ( is_string( $request['answer_title'] ) ) {
-				$prepared_question->answer_title = html_entity_decode( $request['answer_title'] );
+				$prepared_question->answer_title = \AcademyQuizzes\Helper::kses_title( $request['answer_title'] );
 			}
 		}
 

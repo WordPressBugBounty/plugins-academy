@@ -16,7 +16,7 @@ $academy_html = \Academy\Blocks::render_course_section(
 	// example files (and why) when there are none to show yet.
 	static function ( $course_id ) {
 		$files = array_filter( array_map( 'absint', (array) get_post_meta( $course_id, 'academy_course_attachments', true ) ) );
-		$ready = \Academy\Helper::is_active_academy_pro() && \Academy\Helper::get_addon_active_status( 'multimedia-attachment' );
+		$ready = \Academy\Helper::is_active_academy_pro() && class_exists( '\AcademyPro\Helper' ) && \Academy\Helper::get_addon_active_status( 'multimedia-attachment' );
 		if ( $ready && $files ) {
 			\AcademyPro\Helper::get_template( 'multimedia-attachment/attachment-file.php', [ 'attachments' => $files ] );
 			return;
@@ -63,4 +63,4 @@ $academy_html = \Academy\Blocks::render_course_section(
 	}
 );
 
-echo $academy_html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the shortcode templates and core.
+echo \Academy\Helper::kses_rendered( $academy_html ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered().

@@ -79,6 +79,10 @@ class Quiz implements Interfaces\Insertable {
 	}
 
 	public static function delete( int $id ): bool {
+		// A curriculum can list another author's quiz: leave it in place.
+		if ( ! $id || ! \AcademyChatgpt\CourseImport\Ajax::can_write( $id, 'academy_quiz' ) ) {
+			return false;
+		}
 		if ( ! empty( wp_delete_post( $id, true ) ) ) {
 			return self::delete_question( $id );
 		}
