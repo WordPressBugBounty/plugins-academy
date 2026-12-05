@@ -13,7 +13,8 @@ class Menu {
 		$self = new self();
 		add_action( 'admin_menu', array( $self, 'admin_menu' ) );
 		add_action( 'admin_head', array( $self, 'add_admin_menu_css' ) );
-		add_action( 'admin_footer', array( $self, 'print_flyout_submenus' ) );
+		// Right after the sidebar is printed, before first paint.
+		add_action( 'adminmenu', array( $self, 'print_flyout_submenus' ) );
 		// Priority 20 so it runs after Migration::run_migration() (default 10)
 		// has had the chance to set the show_whats_new flag on the same
 		// request the version change is first detected.
@@ -183,30 +184,51 @@ class Menu {
 	 * "Academy LMS" showed Courses, Quizzes, … with none of their children
 	 * (Category, Tags, Bundles, Certificates, …). This adds each item's
 	 * `sub_items` as a nested list that opens beside it on hover/focus.
-	 * Academy pages render their own React menu (which already shows the
-	 * children), so the script bails out there.
+	 * On Academy app pages the current group's children are drawn open
+	 * instead, matching what the React menu renders once it mounts.
 	 *
 	 * @return void
 	 */
 	public function print_flyout_submenus() {
+		$menu_list = Helper::get_admin_menu_list();
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only: only decides which menu group is drawn open.
+		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+		$path = isset( $_GET['path'] ) ? sanitize_text_field( wp_unslash( $_GET['path'] ) ) : '';
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		// On an Academy app page React redraws this menu with the current
+		// group's children open (AdminMenu/MenuItem). Draw it the same way
+		// up front, or the sidebar jumps when the app mounts.
+		$is_app_page = '' !== $page && isset( $menu_list[ $page ] );
+		$open_key    = '';
+		if ( $is_app_page ) {
+			$open_key = ! empty( $menu_list[ $page ]['menu_parent'] ) ? $menu_list[ $page ]['menu_parent'] : $page;
+		}
+
 		$submenus = [];
-		foreach ( Helper::get_admin_menu_list() as $key => $item ) {
+		foreach ( $menu_list as $key => $item ) {
 			if ( empty( $item['sub_items'] ) || ! empty( $item['menu_parent'] ) || ! current_user_can( $item['capability'] ) ) {
 				continue;
 			}
 			$links = [];
 			foreach ( $item['sub_items'] as $sub ) {
 				if ( ! empty( $sub['page'] ) ) {
-					$url = admin_url( 'admin.php?page=' . $sub['page'] );
+					$url        = admin_url( 'admin.php?page=' . $sub['page'] );
+					$is_current = $page === $sub['page'];
 				} else {
-					$url = admin_url( 'admin.php?page=' . $key . ( ! empty( $sub['slug'] ) ? '&path=' . $sub['slug'] : '' ) );
+					$slug       = ! empty( $sub['slug'] ) ? $sub['slug'] : '';
+					$url        = admin_url( 'admin.php?page=' . $key . ( $slug ? '&path=' . $slug : '' ) );
+					$is_current = $page === $key && $path === $slug;
 				}
 				$links[] = [
-					'url'   => $url,
-					'title' => wp_strip_all_tags( $sub['title'] ),
+					'url'     => $url,
+					'title'   => wp_strip_all_tags( $sub['title'] ),
+					'current' => $is_current,
 				];
 			}
-			$submenus[ $key ] = $links;
+			$submenus[ $key ] = [
+				'open'  => $key === $open_key,
+				'links' => $links,
+			];
 		}
 		if ( ! $submenus ) {
 			return;
@@ -214,9 +236,6 @@ class Menu {
 		?>
 		<?php ob_start(); ?>
 		( function () {
-			if ( document.getElementById( 'academywrap' ) ) {
-				return;
-			}
 			var submenus = <?php echo wp_json_encode( $submenus ); ?>;
 			var list = document.querySelector( '#toplevel_page_academy > ul.wp-submenu' );
 			if ( ! list ) {
@@ -227,17 +246,25 @@ class Menu {
 				if ( ! link ) {
 					return;
 				}
+				var open = submenus[ key ].open;
 				var ul = document.createElement( 'ul' );
-				ul.className = 'academy-flyout-sub';
-				submenus[ key ].forEach( function ( sub ) {
+				ul.className = open ? 'wp-submenu' : 'academy-flyout-sub';
+				submenus[ key ].links.forEach( function ( sub ) {
 					var li = document.createElement( 'li' );
 					var a = document.createElement( 'a' );
 					a.href = sub.url;
 					a.textContent = sub.title;
+					if ( open && sub.current ) {
+						li.className = 'current';
+					}
 					li.appendChild( a );
 					ul.appendChild( li );
 				} );
-				link.parentNode.classList.add( 'academy-has-flyout-sub' );
+				if ( open ) {
+					link.parentNode.classList.add( 'current' );
+				} else {
+					link.parentNode.classList.add( 'academy-has-flyout-sub' );
+				}
 				link.parentNode.appendChild( ul );
 			} );
 		} )();

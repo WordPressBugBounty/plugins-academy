@@ -174,11 +174,164 @@ class Helper {
 		return( esc_html__( 'Access Denied', 'academy' ) );
 	}
 
+	/**
+	 * Review status of one attempt answer, as the React attempt views work it
+	 * out: a short answer waits for an instructor until it is reviewed.
+	 *
+	 * @param object $answer Row from get_quiz_attempt_answer_details_by_attempt_id().
+	 * @return string 'correct', 'incorrect', 'pending' or 'skipped'.
+	 */
+	public static function get_attempt_answer_status( $answer ) {
+		if ( ! empty( $answer->is_correct ) ) {
+			return 'correct';
+		}
+		if ( ! empty( $answer->is_skipped_question ) ) {
+			return 'skipped';
+		}
+		if ( 'shortAnswer' === $answer->question_type && null === $answer->is_manually_reviewed ) {
+			return 'pending';
+		}
+		return 'incorrect';
+	}
+
+	/**
+	 * A given/correct answer value as a list of [ 'title' => html, 'image_url' => url ].
+	 * The prepared values come as a list, a single item, an array or an
+	 * object, depending on the question type.
+	 *
+	 * @param mixed $value Prepared given_answer or correct_answer.
+	 * @return array
+	 */
+	public static function get_attempt_answer_items( $value ) {
+		if ( is_object( $value ) || ( is_array( $value ) && array_key_exists( 'answer_title', $value ) ) || is_scalar( $value ) ) {
+			$value = array( $value );
+		}
+		$items = array();
+		foreach ( (array) $value as $item ) {
+			if ( is_object( $item ) ) {
+				$item = (array) $item;
+			}
+			if ( is_array( $item ) ) {
+				$title = isset( $item['answer_title'] ) ? (string) $item['answer_title'] : '';
+				$image = isset( $item['image_url'] ) ? (string) $item['image_url'] : '';
+			} else {
+				$title = (string) $item;
+				$image = '';
+			}
+			if ( '' === $title && '' === $image ) {
+				continue;
+			}
+			$items[] = array(
+				'title'     => $title,
+				'image_url' => $image,
+			);
+		}
+		return $items;
+	}
+
+	/**
+	 * Question type label, as getQuizTypeLabel() in the React views.
+	 *
+	 * @param string $type Question type.
+	 * @return string
+	 */
+	public static function get_quiz_type_label( $type ) {
+		$labels = array(
+			'trueFalse'       => __( 'True/False', 'academy' ),
+			'singleChoice'    => __( 'Single Choice', 'academy' ),
+			'multipleChoice'  => __( 'Multiple Choice', 'academy' ),
+			'dropDown'        => __( 'Dropdown', 'academy' ),
+			'imageAnswer'     => __( 'Image Answer', 'academy' ),
+			'shortAnswer'     => __( 'Short Answer', 'academy' ),
+			'fillInTheBlanks' => __( 'Fill In The Blanks', 'academy' ),
+		);
+		return isset( $labels[ $type ] ) ? $labels[ $type ] : \Academy\Helper::convert_camel_case_to_words( (string) $type );
+	}
+
+	/**
+	 * Marks without trailing zeros: 1.00 → "1", 2.50 → "2.5".
+	 *
+	 * @param mixed $value Marks.
+	 * @return string
+	 */
+	public static function format_quiz_marks( $value ) {
+		return (string) ( round( (float) $value, 2 ) + 0 );
+	}
+
+	/**
+	 * "1h 05m", "12m 40s" or "45s".
+	 *
+	 * @param int $seconds Duration.
+	 * @return string
+	 */
+	public static function format_quiz_duration( $seconds ) {
+		$total = max( 0, (int) round( (float) $seconds ) );
+		$h     = intdiv( $total, 3600 );
+		$m     = intdiv( $total % 3600, 60 );
+		$s     = $total % 60;
+		if ( $h > 0 ) {
+			return sprintf( '%dh %02dm', $h, $m );
+		}
+		if ( $m > 0 ) {
+			return sprintf( '%dm %02ds', $m, $s );
+		}
+		return sprintf( '%ds', $s );
+	}
+
+	/**
+	 * A quiz time limit in seconds.
+	 *
+	 * @param int    $time Amount.
+	 * @param string $unit seconds, minutes (default), hours, days or weeks.
+	 * @return int
+	 */
+	public static function quiz_time_to_seconds( $time, $unit ) {
+		$units = array(
+			'seconds' => 1,
+			'hours'   => HOUR_IN_SECONDS,
+			'days'    => DAY_IN_SECONDS,
+			'weeks'   => WEEK_IN_SECONDS,
+		);
+		return (int) $time * ( isset( $units[ $unit ] ) ? $units[ $unit ] : MINUTE_IN_SECONDS );
+	}
+
+	/**
+	 * Rich-text answer content cut short behind a Read More button (the
+	 * classic attempt view's ReadMoreLess). The PHP learn page script toggles it.
+	 *
+	 * @param string $html      Rich-text content.
+	 * @param int    $limit     Characters shown before Read More.
+	 * @param bool   $show_full The quiz shows full answer content.
+	 * @return string Escaped HTML.
+	 */
+	public static function render_attempt_read_more( $html, $limit, $show_full ) {
+		$html  = wp_kses_post( (string) $html );
+		$plain = trim( html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES, 'UTF-8' ) );
+		if ( $show_full || mb_strlen( $plain ) <= $limit ) {
+			return '<span>' . $html . '</span>';
+		}
+
+		return '<div class="academy-read-more-less">'
+			. '<span class="academy-read-more-less__short">' . esc_html( rtrim( mb_substr( $plain, 0, $limit ) ) ) . '</span>'
+			. '<span class="academy-read-more-less__full" hidden>' . $html . '</span>'
+			. '<button type="button" class="academy-btn academy-btn--md academy-btn--preset-transparent academy-btn--read-more-less" aria-expanded="false"'
+			. ' data-less="' . esc_attr__( 'Read Less', 'academy' ) . '" data-more="' . esc_attr__( 'Read More', 'academy' ) . '">'
+			. '<span class="academy-btn--label">' . esc_html__( 'Read More', 'academy' ) . '</span>'
+			. '</button></div>';
+	}
+
 	public static function get_quiz_attempt_answer_details_by_attempt_id( $attempt_id ) {
-		$user_id = get_current_user_id();
+		$attempt = \AcademyQuizzes\Classes\Query::get_quiz_attempt( $attempt_id );
+		if ( ! $attempt ) {
+			return [];
+		}
+		// The answers belong to the attempt's owner. Callers check access
+		// first; using the viewer's ID here left an instructor or admin
+		// looking at a student's attempt with no answers.
+		$user_id = (int) $attempt->user_id;
 		$prepare_attempt_details = [];
 		$attempt_details = \AcademyQuizzes\Classes\Query::get_quiz_attempt_details( $attempt_id, $user_id );
-		$quiz_id = \AcademyQuizzes\Classes\Query::get_quiz_attempt( $attempt_id )->quiz_id;
+		$quiz_id = $attempt->quiz_id;
 		$is_enable_skip_question = get_post_meta( $quiz_id, 'academy_quiz_skip_question_showing', true );
 		$is_hide_see_more_button = (bool) get_post_meta( $quiz_id, 'academy_quiz_show_full_answer_content', true );
 		$is_explanation_enabled  = (bool) get_post_meta( $quiz_id, 'academy_quiz_explanation_enabled', true );
@@ -346,11 +499,31 @@ class Helper {
 		}
 
 		$current_time = new \DateTime();
-		$start_time   = new \DateTime( $attempt->attempt_started_at );
+		// attempt_started_at is stored with current_time( 'mysql' ) (site timezone), so it
+		// must be parsed in that timezone; PHP's default is UTC inside WordPress, which
+		// shifted the deadline by the site's UTC offset (never expiring for UTC+ sites).
+		$start_time   = new \DateTime( $attempt->attempt_started_at, wp_timezone() );
 		$interval     = ( 'H' === $unit || 'M' === $unit || 'S' === $unit ) ? "PT{$quiz_time}{$unit}" : "P{$quiz_time}{$unit}";
 		$end_time     = $start_time->add( new \DateInterval( $interval ) );
 
 		return $end_time < $current_time;
+	}
+
+	/**
+	 * Seconds left for a timed attempt, or null when the quiz has no time limit.
+	 */
+	public static function get_quiz_remaining_seconds( $course_id, $quiz_id, $attempt_id ) {
+		$quiz      = self::render_quiz_by_course_and_quiz_id( $course_id, $quiz_id );
+		$attempt   = \AcademyQuizzes\Classes\Query::get_quiz_attempt( $attempt_id );
+		$quiz_time = (int) ( $quiz['settings']['quiz_time'] ?? 0 );
+		$unit      = strtoupper( substr( (string) ( $quiz['settings']['quiz_time_unit'] ?? '' ), 0, 1 ) );
+		if ( ! $quiz_time || '' === $unit || ! $attempt ) {
+			return null;
+		}
+		$start    = new \DateTime( $attempt->attempt_started_at, wp_timezone() );
+		$interval = ( 'H' === $unit || 'M' === $unit || 'S' === $unit ) ? "PT{$quiz_time}{$unit}" : "P{$quiz_time}{$unit}";
+		$end      = $start->add( new \DateInterval( $interval ) );
+		return max( 0, $end->getTimestamp() - time() );
 	}
 
 	public static function has_attempt_quiz( $course_id, $quiz_id, $user_id = '' ) {

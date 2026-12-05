@@ -272,6 +272,10 @@ class ScriptsBase {
 			'is_enabled_lessons_content_title'    => (bool) \Academy\Helper::get_settings( 'is_enabled_lessons_content_title', true ),
 			'lessons_topic_length'    => (int) \Academy\Helper::get_settings( 'lessons_topic_length', 0 ),
 			'is_course_single'    => is_singular( 'academy_courses' ) ? get_the_ID() : false,
+			// Whether the current user can start course-gated content (e.g. QuizPress quizzes) on this course.
+			'is_enrolled_in_course' => is_singular( 'academy_courses' ) && (
+				Helper::is_public_course( get_the_ID() ) || Helper::is_enrolled( get_the_ID(), get_current_user_id() )
+			),
 			'is_notes_addon_active' => \Academy\Helper::get_addon_active_status( 'notes' ),
 			// Learn-page top bar / ⋯ menu order + visibility (admin-global).
 			// Ordered [{key, enabled}] arrays; the topbar + dropdown render from

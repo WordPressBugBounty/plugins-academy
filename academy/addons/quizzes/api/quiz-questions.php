@@ -224,11 +224,11 @@ class QuizQuestions extends \WP_REST_Controller {
 		];
 
 		// Instructors (unlike admins) may only browse/reuse questions that
-		// live in their own quizzes — otherwise the question bank and the
+		// live in quizzes they authored — otherwise the question bank and the
 		// quiz builder's "Reuse Content" picker leak every other author's
 		// question titles and content.
 		if ( ! current_user_can( 'manage_options' ) ) {
-			$filter_args['quiz_id__in'] = Query::get_quiz_ids_by_instructor_id( get_current_user_id() );
+			$filter_args['quiz_id__in'] = Query::get_quiz_ids_authored_by( get_current_user_id() );
 		}
 
 		$questions = Query::get_quiz_questions( $filter_args );
@@ -260,7 +260,7 @@ class QuizQuestions extends \WP_REST_Controller {
 		// Same scoping as get_items(): an instructor can only export the
 		// questions from their own quizzes, not the whole site's bank.
 		if ( ! current_user_can( 'manage_options' ) ) {
-			$export_args['quiz_id__in'] = Query::get_quiz_ids_by_instructor_id( get_current_user_id() );
+			$export_args['quiz_id__in'] = Query::get_quiz_ids_authored_by( get_current_user_id() );
 		}
 
 		$questions = Query::get_quiz_questions( $export_args );

@@ -1,11 +1,11 @@
-=== Academy LMS ===
+=== Academy LMS – Online Course Builder, eLearning, Quizzes & Certificates ===
 Contributors: kodezen, academylms, tusharimran
 Donate link: https://www.buymeacoffee.com/academylms
 Tags: lms, learning-management-system, online-courses, elearning, course-builder
 Requires at least: 6.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.1.5
+Stable tag: 4.1.6
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 

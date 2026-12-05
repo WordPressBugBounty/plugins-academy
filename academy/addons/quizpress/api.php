@@ -29,7 +29,10 @@ class API {
 			return $result;
 		}
 
-		if ( 'POST' !== $request->get_method() || false === strpos( $request->get_route(), '/quizpress/v1/attempts' ) ) {
+		// Only the start request (POST /attempts). Finishing an attempt is
+		// POST /attempts/{id}; an enrollment that lapses mid-quiz must not
+		// stop the learner from submitting what they already answered.
+		if ( 'POST' !== $request->get_method() || ! preg_match( '#^/quizpress/v1/attempts/?$#', $request->get_route() ) ) {
 			return $result;
 		}
 
@@ -38,14 +41,20 @@ class API {
 			return $result;
 		}
 
-		$course_id = self::get_linked_course_id( $quiz_id );
-		if ( ! $course_id ) {
+		$course_ids = self::get_linked_course_ids( $quiz_id );
+		if ( empty( $course_ids ) ) {
 			// Not linked to any Academy course — normal QuizPress behavior applies.
 			return $result;
 		}
 
-		if ( \Academy\Helper::is_public_course( $course_id ) || \Academy\Helper::is_enrolled( $course_id, get_current_user_id() ) ) {
-			return $result;
+		// A quiz can be linked to several courses and the attempt request only
+		// carries quiz_id, so allow the attempt if the user may take it via any
+		// of them.
+		$user_id = get_current_user_id();
+		foreach ( $course_ids as $course_id ) {
+			if ( \Academy\Helper::is_public_course( $course_id ) || \Academy\Helper::is_enrolled( $course_id, $user_id ) ) {
+				return $result;
+			}
 		}
 
 		return new \WP_Error(
@@ -66,6 +75,19 @@ class API {
 		global $wpdb;
 		$table = $wpdb->prefix . ACADEMY_PLUGIN_SLUG . '_quizpress_quiz_links';
 		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT course_id FROM {$table} WHERE quiz_id = %d LIMIT 1", $quiz_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- only $wpdb-prefixed table names / generated placeholders are interpolated; values are prepared
+	}
+
+	/**
+	 * All Academy course IDs that reference this quiz as a curriculum item.
+	 *
+	 * @param int $quiz_id
+	 * @return int[]
+	 */
+	public static function get_linked_course_ids( $quiz_id ) {
+		global $wpdb;
+		$table = $wpdb->prefix . ACADEMY_PLUGIN_SLUG . '_quizpress_quiz_links';
+		$ids   = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT course_id FROM {$table} WHERE quiz_id = %d", $quiz_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- only $wpdb-prefixed table names / generated placeholders are interpolated; values are prepared
+		return array_values( array_filter( array_map( 'intval', $ids ) ) );
 	}
 
 	/**

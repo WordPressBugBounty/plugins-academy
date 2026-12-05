@@ -207,6 +207,7 @@ class CourseExport extends ExportBase {
 				'video_source_type'         => $lesson['meta']['video_source']['type'],
 				'video_source_url'          => $lesson['meta']['video_source']['url'],
 				'lesson_featured_media_url' => MediaImporter::get_attachment_url( $lesson['meta']['featured_media'] ?? 0 ),
+				'video_rules'               => wp_json_encode( $lesson['meta']['video_rules'] ?? [] ),
 			];
 			return $csv_data;
 		} catch ( Throwable $e ) {

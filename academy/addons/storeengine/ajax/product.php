@@ -103,6 +103,10 @@ class Product extends AbstractAjaxHandler {
 			wp_send_json_error( [ 'message' => esc_html__( 'Sorry, you are not allowed to manage this course.', 'academy' ) ], 403 );
 		}
 
+		if ( isset( $payload['prices'] ) && ! \Academy\Helper::current_user_can_update_course_price() ) {
+			wp_send_json_error( [ 'message' => esc_html__( 'Sorry, you are not allowed to change the course price.', 'academy' ) ], 403 );
+		}
+
 		if ( isset( $payload['prices'] ) ) {
 			$payload['prices'] = json_decode( (string) $payload['prices'], true );
 			$payload['prices'] = is_array( $payload['prices'] ) ? map_deep( $payload['prices'], 'sanitize_text_field' ) : null;

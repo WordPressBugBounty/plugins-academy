@@ -780,6 +780,10 @@ if ( ! function_exists( 'academy_course_enroll_form' ) ) {
 				) );
 			} elseif ( 'storeengine' === Helper::monetization_engine() && Helper::is_course_purchasable( get_the_ID() ) ) {// phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedElseif
 				// phpcs:ignore PSR2.ControlStructures.ElseIfDeclaration.NotAllowed
+			} elseif ( Helper::is_course_purchasable( get_the_ID() ) && 'storeengine' !== Helper::monetization_engine() && class_exists( '\StoreEngine\Utils\Helper' ) && ! empty( \StoreEngine\Utils\Helper::get_integration_repository_by_id( 'storeengine/academylms', get_the_ID() ) ) ) {
+				// Paid course sold through StoreEngine's course-access integration while
+				// Academy's monetization engine setting is not StoreEngine: StoreEngine adds
+				// its own purchase button, so don't also offer the free "Enroll Now".
 			} else {
 				$is_enabled_academy_login = Helper::get_settings( 'is_enabled_academy_login', true );
 				Helper::get_template( 'single-course/enroll/enroll-form.php', array(

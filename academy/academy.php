@@ -1,9 +1,9 @@
 <?php
 /*
- * Plugin Name:     Academy LMS – AI Course Builder, Quizzes, Certificates & eLearning
+ * Plugin Name:     Academy LMS – Online Course Builder, eLearning, Quizzes & Certificates
  * Plugin URI:      http://academylms.net
  * Description:     Share your knowledge by launching an online course.
- * Version:         4.1.5
+ * Version:         4.1.6
  * Requires at least: 6.8
  * Requires PHP:      7.4
  * Author:          Academy LMS

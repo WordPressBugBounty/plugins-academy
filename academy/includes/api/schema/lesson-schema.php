@@ -81,6 +81,9 @@ trait LessonSchema {
 						'video_source' => [
 							'type'          => [ 'object', 'null' ],
 						],
+						'video_rules' => [
+							'type'          => [ 'object', 'null' ],
+						],
 					]
 				],
 			),
@@ -222,6 +225,12 @@ trait LessonSchema {
 								'sanitize_callback' => 'sanitize_text_field',
 							],
 						]
+					],
+					// The lesson's own video rules; empty values follow the
+					// Learn Page settings. Cleaned by the lesson model's
+					// sanitize_video_rules().
+					'video_rules' => [
+						'type'          => [ 'object', 'null' ],
 					],
 				]
 			],

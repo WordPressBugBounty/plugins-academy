@@ -181,6 +181,8 @@ class Lesson extends AbstractAjaxHandler {
 								$item['video_source_url']
 							),
 						),
+						// Absent in files exported by an older version.
+						'video_rules'    => $item['video_rules'] ?? '',
 					)
 				);
 
@@ -366,19 +368,20 @@ class Lesson extends AbstractAjaxHandler {
 					// page. It keeps its own 'type' and sets 'player' to a player the
 					// learn page already has (e.g. 'embedded' + url {url, allow}).
 					// Assigned back so the completion checks below see the result.
+					// Apply this once only: a callback gets the stored value and
+					// hands back the resolved one, which it cannot resolve again.
 					$video                          = (array) apply_filters( 'academy/lesson/render_video_source', $video, (int) $course_id, (int) $lesson_id );
 					$lesson['meta']['video_source'] = $video;
 
 					// Custom player: saved resume position + completion-gate config.
 					// `$video['type']` is already resolved here (external mp4 -> html5).
 					$trackable = \Academy\Helper::is_trackable_video_source( $video['type'], $video['url'] );
-					$threshold = (int) \Academy\Helper::get_settings( 'lessons_video_completion_threshold' );
+					$rules     = \Academy\Helper::get_lesson_video_rules( $lesson_id );
 
 					// Opaque third-party embeds (Wistia, Vidyard, Twitch, SoundCloud,
 					// Mixcloud, Facebook, Kaltura, …) report no playback position, so
 					// they get a coarse dwell-time (seconds open) gate instead.
 					$dwell_trackable = ! $trackable && \Academy\Helper::is_dwell_trackable_video_source( $video['type'], $video['url'] );
-					$dwell_threshold = (int) \Academy\Helper::get_settings( 'external_video_min_watch_seconds' );
 
 					$progress = \Academy\Helper::get_lesson_video_progress( 0, 0, 0 );
 					if ( ( $trackable || $dwell_trackable ) && $user_id ) {
@@ -396,11 +399,11 @@ class Lesson extends AbstractAjaxHandler {
 					];
 					$lesson['meta']['video_gate'] = [
 						'trackable' => $trackable,
-						'threshold' => $threshold,
+						'threshold' => $rules['threshold'],
 						// A video watched through to the end is free to scrub (quick view).
-						'lock_seek' => ( $trackable && $threshold > 0 && ! $progress['is_completed'] && \Academy\Helper::get_settings( 'is_disabled_lessons_video_skip' ) ),
+						'lock_seek' => ( $trackable && $rules['prevent_skip'] && ! $progress['is_completed'] ),
 						'dwell_trackable' => $dwell_trackable,
-						'dwell_threshold_seconds' => $dwell_threshold,
+						'dwell_threshold_seconds' => $rules['min_watch_seconds'],
 					];
 				}//end if
 				wp_send_json_success( $lesson );
@@ -571,7 +574,7 @@ class Lesson extends AbstractAjaxHandler {
 			)
 		);
 
-		$threshold      = (int) \Academy\Helper::get_settings( 'lessons_video_completion_threshold' );
+		$threshold      = \Academy\Helper::get_lesson_video_rules( $topic_id )['threshold'];
 		$watch_complete = ( $threshold <= 0 ) || ( $percent >= $threshold );
 		$just_completed = false;
 
@@ -633,7 +636,7 @@ class Lesson extends AbstractAjaxHandler {
 			)
 		);
 
-		$threshold      = (int) \Academy\Helper::get_settings( 'external_video_min_watch_seconds' );
+		$threshold      = \Academy\Helper::get_lesson_video_rules( $topic_id )['min_watch_seconds'];
 		$watch_complete = ( $threshold <= 0 ) || ( $dwell_seconds >= $threshold );
 		$just_completed = false;
 

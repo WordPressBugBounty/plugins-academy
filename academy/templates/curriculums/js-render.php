@@ -104,25 +104,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 			<?php ob_start(); ?>
 				(function () {
 					try {
-						document.body.setAttribute( 'data-academy-theme', '<?php echo esc_js( $academy_learn_theme ); ?>' );
-						var wrap = document.getElementById( 'academyLessonsWrap' );
-						// A learner's choice counts only while the admin colour mode it was made against is unchanged.
-						var saved = window.localStorage.getItem( 'academy_learn_theme_base' ) === '<?php echo esc_js( $academy_learn_theme ); ?>' ? window.localStorage.getItem( 'academy_theme' ) : null;
-						var resolved = 'dark' === saved || 'light' === saved ? saved : '<?php echo esc_js( $academy_learn_theme ); ?>';
-						if ( 'system' === resolved ) {
-							var prefersDark = window.matchMedia && window.matchMedia( '(prefers-color-scheme: dark)' ).matches;
-							resolved = prefersDark ? 'dark' : 'light';
-						}
-						if ( 'dark' === resolved || 'light' === resolved ) {
-							if ( wrap ) {
-								wrap.setAttribute( 'data-academy-user-theme', resolved );
-							}
-							document.body.setAttribute( 'data-academy-user-theme', resolved );
-						}
-					} catch ( e ) {}
-				})();
-				(function () {
-					try {
 						var active = JSON.parse( window.sessionStorage.getItem( 'academy_quiz_active_<?php echo (int) $academy_user_id; ?>' ) || 'null' );
 						var here = window.location.pathname + window.location.hash.split( '?' )[0];
 						if ( ( active && active.url === here ) || /[?&]quiz_attempt=\d+/.test( window.location.hash ) ) {

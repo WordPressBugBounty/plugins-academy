@@ -13,6 +13,17 @@ $academy_questions_with_options  = \AcademyQuizzes\Helper::get_questions_with_op
 $academy_max_attempt             = in_array( $academy_quiz['settings']['quiz_feedback_mode'], array( 'retry', 'resume' ), true ) ? $academy_quiz['settings']['quiz_max_attempts_allowed'] : 1;
 $academy_is_hide_question_number = $academy_quiz['settings']['quiz_hide_question_number'];
 $academy_is_quiz_time_enabled    = $academy_quiz['settings']['quiz_time'];
+$academy_remaining_seconds       = null;
+if ( $academy_is_quiz_time_enabled ) {
+	$academy_current_attempt = \AcademyQuizzes\Classes\Query::get_quiz_attempt_details_by_quiz_id( array(
+		'course_id' => $course_id,
+		'quiz_id'   => $quiz_id,
+		'per_page'  => 1,
+	));
+	if ( $academy_current_attempt ) {
+		$academy_remaining_seconds = \AcademyQuizzes\Helper::get_quiz_remaining_seconds( $course_id, $quiz_id, current( $academy_current_attempt )->attempt_id );
+	}
+}
 
 ?>
 <div class="academy-lesson-quiz__header">
@@ -49,7 +60,7 @@ $academy_is_quiz_time_enabled    = $academy_quiz['settings']['quiz_time'];
 
 			<span class="academy-quiz-timer">
 				<?php esc_html_e( 'Time Remaining', 'academy' ); ?>
-				<span id="academy_quiz_timer" data-time="<?php echo esc_attr( $academy_quiz['settings']['quiz_time'] ); ?>" data-unit="<?php echo esc_attr( $academy_quiz['settings']['quiz_time_unit'] ); ?>">00:00</span>
+				<span id="academy_quiz_timer" data-time="<?php echo esc_attr( $academy_quiz['settings']['quiz_time'] ); ?>" data-unit="<?php echo esc_attr( $academy_quiz['settings']['quiz_time_unit'] ); ?>"<?php echo null !== $academy_remaining_seconds ? ' data-remaining="' . esc_attr( $academy_remaining_seconds ) . '"' : ''; ?>>00:00</span>
 			</span>
 
 		<?php endif; ?>

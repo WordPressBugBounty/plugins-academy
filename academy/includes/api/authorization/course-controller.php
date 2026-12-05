@@ -84,7 +84,7 @@ class CourseController extends WP_REST_Posts_Controller {
 		}
 
 		if ( (int) $post->post_author !== $user_id ) {
-			return new WP_Error( 'forbidden', __( 'You are not the owner of this course.', 'academy' ), [ 'status' => 403 ] );
+			return new WP_Error( 'forbidden', __( 'You do not have permission to modify or delete content of this course. Only the course owner or an administrator can do this.', 'academy' ), [ 'status' => 403 ] );
 		}
 
 		return true;

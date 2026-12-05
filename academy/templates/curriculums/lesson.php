@@ -91,7 +91,7 @@ if ( $academy_has_video ) {
 	if ( $academy_provider ) {
 		$academy_user_id  = (int) get_current_user_id();
 		$academy_progress = \Academy\Helper::get_lesson_video_progress( $academy_user_id, $course_id, $lesson->ID );
-		$academy_threshold = (int) \Academy\Helper::get_settings( 'lessons_video_completion_threshold' );
+		$academy_rules    = \Academy\Helper::get_lesson_video_rules( $lesson->ID );
 		// The lesson thumbnail doubles as the video poster — the player shows it
 		// for embedded providers too, not just html5.
 		$academy_poster = ! empty( $lesson_meta['featured_media'] )
@@ -108,9 +108,9 @@ if ( $academy_has_video ) {
 			'next_url'  => $next_topic_play_url,
 			'resume'    => $academy_progress['position'],
 			'furthest'  => $academy_progress['furthest'],
-			'threshold' => $academy_threshold,
+			'threshold' => $academy_rules['threshold'],
 			// A video already watched through to the end is free to scrub.
-			'lock_seek' => ( $academy_threshold > 0 && ! $academy_progress['is_completed'] && \Academy\Helper::get_settings( 'is_disabled_lessons_video_skip' ) ),
+			'lock_seek' => ( $academy_rules['prevent_skip'] && ! $academy_progress['is_completed'] ),
 			'poster'    => $academy_poster,
 			// Lessons live in their own table, so the title comes off the row —
 			// get_the_title() would resolve against wp_posts and return nothing.

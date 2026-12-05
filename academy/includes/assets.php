@@ -178,6 +178,7 @@ class Assets extends ScriptsBase {
 		$dependencies = include ACADEMY_ASSETS_DIR_PATH . sprintf( 'build/frontendCurriculums.%s.asset.php', ACADEMY_VERSION );
 
 		// CSS
+		$this->enqueue_learn_theme_script();
 		$this->enqueue_plyr();
 
 		wp_enqueue_style( 'academy-course-lessons-styles', ACADEMY_ASSETS_URI . 'build/frontendCurriculums.css', array(), filemtime( ACADEMY_ASSETS_DIR_PATH . 'build/frontendCurriculums.css' ), 'all' );
@@ -202,6 +203,7 @@ class Assets extends ScriptsBase {
 
 		$dependencies = include ACADEMY_ASSETS_DIR_PATH . sprintf( 'build/frontendPhpCurriculums.%s.asset.php', ACADEMY_VERSION );
 
+		$this->enqueue_learn_theme_script();
 		$this->enqueue_plyr();
 
 		wp_enqueue_style( 'academy-course-php-render-lessons-styles', ACADEMY_ASSETS_URI . 'build/frontendPhpCurriculums.css', array(), filemtime( ACADEMY_ASSETS_DIR_PATH . 'build/frontendCurriculums.css' ), 'all' );
@@ -215,6 +217,24 @@ class Assets extends ScriptsBase {
 		);
 		wp_localize_script( 'academy-course-php-render-lessons-scripts', 'AcademyGlobal', $this->get_frontend_scripts_data() );
 		wp_set_script_translations( 'academy-course-php-render-lessons-scripts', 'academy', ACADEMY_ROOT_DIR_PATH . 'languages' );
+	}
+
+	/**
+	 * Learn page light/dark bootstrap, shared by the React and PHP render paths.
+	 *
+	 * A file rather than an inline <script>: the PHP render's markup goes through
+	 * wp_kses(), which strips the tag and leaves the code on the page as text.
+	 *
+	 * @return void
+	 */
+	protected function enqueue_learn_theme_script() {
+		wp_enqueue_script(
+			'academy-learn-theme',
+			ACADEMY_ASSETS_URI . 'js/learn-theme.js',
+			array(),
+			filemtime( ACADEMY_ASSETS_DIR_PATH . 'js/learn-theme.js' ),
+			true
+		);
 	}
 
 	public function load_web_font_and_icon() {

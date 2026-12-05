@@ -408,6 +408,9 @@ class Lessons extends \WP_REST_Controller {
 			}
 			$lesson->set_meta_data( (array) $lesson_meta );
 			$response = $this->rest_prepare_item( $lesson->save()->get_data(), $request );
+			if ( ! empty( $response['lesson_title'] ) ) {
+				self::sync_lesson_title_in_courses( $ID, $response['lesson_title'] );
+			}
 			do_action( 'academy_new_lesson_published', $response );
 			return rest_ensure_response( $response );
 		} catch ( Throwable $e ) {
@@ -418,6 +421,55 @@ class Lessons extends \WP_REST_Controller {
 			);
 		}
 	}
+	/**
+	 * A course curriculum keeps its own copy of each item's name, so renaming a
+	 * lesson must update that copy in every course that contains it.
+	 *
+	 * @param int    $lesson_id Lesson ID.
+	 * @param string $title     New lesson title.
+	 */
+	protected static function sync_lesson_title_in_courses( $lesson_id, $title ) {
+		global $wpdb;
+		$lesson_id = absint( $lesson_id );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$course_ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = 'academy_course_curriculum' AND meta_value LIKE %s",
+				'%' . $wpdb->esc_like( ':' . $lesson_id . ';' ) . '%'
+			)
+		);
+		$rename = static function ( $items ) use ( &$rename, $lesson_id, $title ) {
+			$changed = false;
+			foreach ( $items as $key => $item ) {
+				if ( ! is_array( $item ) ) {
+					continue;
+				}
+				if ( isset( $item['type'], $item['id'] ) && 'lesson' === $item['type'] && (int) $item['id'] === $lesson_id && ( $item['name'] ?? null ) !== $title ) {
+					$items[ $key ]['name'] = $title;
+					$changed               = true;
+				}
+				if ( ! empty( $item['topics'] ) && is_array( $item['topics'] ) ) {
+					list( $children, $child_changed ) = $rename( $item['topics'] );
+					if ( $child_changed ) {
+						$items[ $key ]['topics'] = $children;
+						$changed                 = true;
+					}
+				}
+			}
+			return [ $items, $changed ];
+		};
+		foreach ( array_unique( array_map( 'intval', $course_ids ) ) as $course_id ) {
+			$curriculum = get_post_meta( $course_id, 'academy_course_curriculum', true );
+			if ( ! is_array( $curriculum ) ) {
+				continue;
+			}
+			list( $updated, $changed ) = $rename( $curriculum );
+			if ( $changed ) {
+				update_post_meta( $course_id, 'academy_course_curriculum', $updated );
+			}
+		}
+	}
+
 	public function delete_item( $request ) {
 		$ID = self::url_id( $request );
 		$author_id = $this->resolve_lesson_author_restriction( $ID, true );
@@ -519,6 +571,10 @@ class Lessons extends \WP_REST_Controller {
 
 		if ( isset( $schema['meta']['properties']['video_source'] ) ) {
 			$data->video_source = $lesson_meta['video_source'] ?? null;
+		}
+
+		if ( isset( $schema['meta']['properties']['video_rules'] ) ) {
+			$data->video_rules = $lesson_meta['video_rules'] ?? null;
 		}
 
 		return apply_filters( 'academy/api/lesson/rest_prepare_meta_item', (array) $data, $lesson_meta, $request, $schema );
@@ -648,6 +704,12 @@ class Lessons extends \WP_REST_Controller {
 		if ( ! empty( $schema['meta']['properties']['video_source'] ) && isset( $request['meta']['video_source'] ) ) {
 			if ( is_array( $request['meta']['video_source'] ) ) {
 				$lesson_meta->video_source = $request['meta']['video_source'];
+			}
+		}
+
+		if ( ! empty( $schema['meta']['properties']['video_rules'] ) && isset( $request['meta']['video_rules'] ) ) {
+			if ( is_array( $request['meta']['video_rules'] ) ) {
+				$lesson_meta->video_rules = $request['meta']['video_rules'];
 			}
 		}
 

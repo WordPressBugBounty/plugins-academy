@@ -27,44 +27,16 @@ $academy_left_count       = max( $academy_total_topics - $academy_completed_topi
 $academy_course_title = get_the_title( $academy_course_id );
 
 // Learn page theme (light/dark). 'system' can't be resolved server-side; the
-// bootstrap script below resolves it on first paint (same mechanism as the
+// bootstrap script resolves it on first paint (same mechanism as the
 // React render path in templates/curriculums/js-render.php).
 //
-// That script mirrors the resolved theme onto <body> as well as the wrap:
-// react-modal (and anything else portalling via ReactDOM.createPortal) appends
-// its markup as a direct child of <body>, outside the wrap, so without it
-// portaled content never inherits the dark-mode CSS variable overrides — those
-// are only ever scoped to descendants of the wrap or of <body> itself. See
-// includes/classes/global-css.php.
-//
-// Keep that script comment-free: an HTML minifier collapses it onto one line,
-// and a `//` comment would then swallow the rest of it.
+// The script that resolves it is assets/js/learn-theme.js, enqueued by
+// Assets (a file, never an inline <script>: this markup goes through wp_kses()).
 $academy_learn_theme = \Academy\Helper::get_settings( 'learn_page_theme_mode', 'light' );
 $academy_learn_theme = in_array( $academy_learn_theme, array( 'light', 'dark', 'system' ), true ) ? $academy_learn_theme : 'light';
 ?>
 <?php echo \Academy\Helper::kses_rendered( do_shortcode( '[academy_course_curriculum_topbar]' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered(). ?>
 <div class="academy-course-curriculum-wrapper" id="academyPhpLessonsWrap" data-academy-theme="<?php echo esc_attr( $academy_learn_theme ); ?>" data-sidebar-default-open="<?php echo esc_attr( \Academy\Helper::get_settings( 'learn_page_sidebar_default_open', true ) ? '1' : '0' ); ?>">
-	<?php ob_start(); ?>
-		(function () {
-			try {
-				document.body.setAttribute( 'data-academy-theme', '<?php echo esc_js( $academy_learn_theme ); ?>' );
-				var wrap = document.getElementById( 'academyPhpLessonsWrap' );
-				// A learner's choice counts only while the admin colour mode it was made against is unchanged.
-				var saved = window.localStorage.getItem( 'academy_learn_theme_base' ) === '<?php echo esc_js( $academy_learn_theme ); ?>' ? window.localStorage.getItem( 'academy_theme' ) : null;
-				var resolved = 'dark' === saved || 'light' === saved ? saved : '<?php echo esc_js( $academy_learn_theme ); ?>';
-				if ( 'system' === resolved ) {
-					var prefersDark = window.matchMedia && window.matchMedia( '(prefers-color-scheme: dark)' ).matches;
-					resolved = prefersDark ? 'dark' : 'light';
-				}
-				if ( 'dark' === resolved || 'light' === resolved ) {
-					if ( wrap ) {
-						wrap.setAttribute( 'data-academy-user-theme', resolved );
-					}
-					document.body.setAttribute( 'data-academy-user-theme', resolved );
-				}
-			} catch ( e ) {}
-		})();
-	<?php wp_print_inline_script_tag( ob_get_clean() ); ?>
 	<div class="academy-course-curriculum-contents" id="academy-course-curriculum-contents">
 		<?php echo \Academy\Helper::kses_rendered( do_shortcode( '[academy_course_curriculum_content]' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered(). ?>
 	</div>

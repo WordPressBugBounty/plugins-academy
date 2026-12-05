@@ -91,11 +91,25 @@ class LearnPage {
 	 * @return bool
 	 */
 	public static function not_a_404( $preempt, $wp_query ) {
-		if ( $preempt || ! self::is_request() ) {
+		$type = (string) get_query_var( 'curriculum_type' );
+		$slug = (string) get_query_var( 'name' );
+		if ( $preempt || '' === $type || '' === $slug ) {
 			return $preempt;
 		}
-		$data = LearnPage\Data::current();
-		if ( ! $data['courseId'] || ! $data['topicId'] ) {
+
+		// Every learn page engine serves topics at these URLs — the PHP and
+		// React render paths too, not only the block page. The block page has
+		// its data built already; the others only need to know the topic is
+		// real, so look it up directly instead of building the whole page.
+		if ( self::is_request() ) {
+			$data      = LearnPage\Data::current();
+			$course_id = (int) $data['courseId'];
+			$topic_id  = (int) $data['topicId'];
+		} else {
+			$course_id = (int) \Academy\Helper::get_the_current_course_id();
+			$topic_id  = $course_id ? (int) \Academy\Helper::get_topic_id_by_topic_name_and_topic_type( $slug, sanitize_key( $type ) ) : 0;
+		}
+		if ( ! $course_id || ! $topic_id ) {
 			return $preempt;
 		}
 		status_header( 200 );
@@ -106,7 +120,7 @@ class LearnPage {
 		// for the queried post (body_class() in core, themes, SEO and community
 		// plugins) reads a property of null and prints PHP warnings into the
 		// page. The page belongs to the course, so make that the queried post.
-		$course = get_post( (int) $data['courseId'] );
+		$course = get_post( $course_id );
 		if ( $course instanceof \WP_Post ) {
 			$wp_query->queried_object    = $course;
 			$wp_query->queried_object_id = (int) $course->ID;

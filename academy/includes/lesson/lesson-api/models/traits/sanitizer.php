@@ -61,6 +61,34 @@ trait Sanitizer {
 	}
 
 	/**
+	 * A lesson's own video rules. Only the rules the lesson sets are kept: a
+	 * missing or empty value means "follow the Learn Page setting" (see
+	 * Helper::get_lesson_video_rules()).
+	 *
+	 * @param mixed $value JSON string or array.
+	 * @return array{threshold?: int, prevent_skip?: string, min_watch_seconds?: int}
+	 */
+	public function sanitize_video_rules( $value ) {
+		if ( is_string( $value ) ) {
+			$value = json_decode( $value, true );
+		}
+		$value = is_array( $value ) ? $value : [];
+		$rules = [];
+
+		if ( isset( $value['threshold'] ) && is_numeric( $value['threshold'] ) ) {
+			$rules['threshold'] = min( 100, max( 0, (int) $value['threshold'] ) );
+		}
+		if ( isset( $value['prevent_skip'] ) && in_array( $value['prevent_skip'], [ 'on', 'off' ], true ) ) {
+			$rules['prevent_skip'] = $value['prevent_skip'];
+		}
+		if ( isset( $value['min_watch_seconds'] ) && is_numeric( $value['min_watch_seconds'] ) ) {
+			$rules['min_watch_seconds'] = max( 0, (int) $value['min_watch_seconds'] );
+		}
+
+		return $rules;
+	}
+
+	/**
 	 * Lesson attachment IDs (Multimedia Attachment add-on). Stored as a JSON
 	 * list; always handed back as a clean list of unique attachment IDs.
 	 *

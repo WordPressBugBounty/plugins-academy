@@ -292,9 +292,10 @@ class Miscellaneous extends AbstractAjaxHandler {
 		// Opaque third-party embeds (Wistia, Vidyard, Twitch, SoundCloud,
 		// Mixcloud, Facebook, Kaltura, …) get the same gate, but based on
 		// dwell time (seconds open) since they report no playback position.
-		$threshold       = (int) \Academy\Helper::get_settings( 'lessons_video_completion_threshold' );
-		$dwell_threshold = (int) \Academy\Helper::get_settings( 'external_video_min_watch_seconds' );
-		if ( ( $threshold > 0 || $dwell_threshold > 0 ) && 'lesson' === $topic_type ) {
+		$rules           = 'lesson' === $topic_type ? \Academy\Helper::get_lesson_video_rules( $topic_id ) : [];
+		$threshold       = (int) ( $rules['threshold'] ?? 0 );
+		$dwell_threshold = (int) ( $rules['min_watch_seconds'] ?? 0 );
+		if ( $threshold > 0 || $dwell_threshold > 0 ) {
 			$video        = \Academy\Helper::get_lesson_meta( $topic_id, 'video_source' );
 			$vtype        = is_array( $video ) ? ( $video['type'] ?? '' ) : '';
 			$vurl         = $video['url'] ?? '';

@@ -1268,6 +1268,8 @@ class Course extends AbstractAjaxHandler {
 						'type' => sanitize_text_field( $item['video_source_type'] ),
 						'url'  => $this->sanitize_video_source( $item['video_source_type'], $item['video_source_url'] ),
 					],
+					// Absent in files exported by an older version.
+					'video_rules'    => $item['video_rules'] ?? '',
 				]
 			);
 

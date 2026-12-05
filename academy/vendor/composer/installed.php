@@ -3,7 +3,7 @@
         'name' => 'academylms/academylmsplugin',
         'pretty_version' => 'dev-main',
         'version' => 'dev-main',
-        'reference' => '1886fc307eb9aa72c8ae6f92388496d898a1d42a',
+        'reference' => '32974d66024803ec8868fb9e31faf4cd14fb712c',
         'type' => 'wordpress-plugin',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -13,7 +13,7 @@
         'academylms/academylmsplugin' => array(
             'pretty_version' => 'dev-main',
             'version' => 'dev-main',
-            'reference' => '1886fc307eb9aa72c8ae6f92388496d898a1d42a',
+            'reference' => '32974d66024803ec8868fb9e31faf4cd14fb712c',
             'type' => 'wordpress-plugin',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),

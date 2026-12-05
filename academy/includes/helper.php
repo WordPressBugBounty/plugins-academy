@@ -2631,6 +2631,26 @@ class Helper {
 	}
 
 	/**
+	 * Whether the user may set or change a course's price: administrators
+	 * always, instructors only while Settings > Pages > Instructor Page >
+	 * "Allow Update Course Price" is on. The course builder hides the price
+	 * controls with the same rule; this is the server-side check.
+	 *
+	 * @param int $user_id User ID (default: current user).
+	 * @return bool
+	 */
+	public static function current_user_can_update_course_price( $user_id = 0 ) {
+		$user_id = $user_id ? absint( $user_id ) : get_current_user_id();
+		if ( ! $user_id ) {
+			return false;
+		}
+		if ( user_can( $user_id, 'manage_options' ) ) {
+			return true;
+		}
+		return (bool) self::get_settings( 'is_instructor_update_course_price', true );
+	}
+
+	/**
 	 * Whether a user may manage (edit settings, pricing, access rules of) a
 	 * course: an administrator, the course author, or an instructor assigned
 	 * to it. Holding manage_academy_instructor alone is not enough.

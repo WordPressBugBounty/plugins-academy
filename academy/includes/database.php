@@ -37,6 +37,8 @@ class Database {
 
 		add_filter( 'update_post_metadata', [ $self, 'guard_course_curriculum_meta' ], 10, 4 );
 		add_filter( 'add_post_metadata', [ $self, 'guard_course_curriculum_meta' ], 10, 4 );
+		add_filter( 'update_post_metadata', [ $self, 'guard_course_price_meta' ], 10, 4 );
+		add_filter( 'add_post_metadata', [ $self, 'guard_course_price_meta' ], 10, 4 );
 
 		add_filter( 'rest_pre_insert_academy_courses', [ $self, 'dedupe_course_meta' ] );
 		add_action( 'rest_after_insert_academy_courses', [ $self, 'maybe_assign_sticky_priority' ], 10, 1 );
@@ -61,6 +63,28 @@ class Database {
 	 */
 	public function sanitize_course_text_meta( $value ) {
 		return is_string( $value ) ? sanitize_text_field( $value ) : $value;
+	}
+
+	/**
+	 * An instructor can only change a course's plain price while
+	 * "Allow Update Course Price" is on. Writes that leave the price as it
+	 * is (a normal course save sends it back unchanged) still go through.
+	 *
+	 * @param null|bool $check      Short-circuit value.
+	 * @param int       $object_id  Post ID.
+	 * @param string    $meta_key   Meta key.
+	 * @param mixed     $meta_value Meta value.
+	 * @return null|bool False blocks the write; null lets it continue.
+	 */
+	public function guard_course_price_meta( $check, $object_id, $meta_key, $meta_value ) {
+		if ( 'academy_course_price' !== $meta_key || ! is_user_logged_in() || \Academy\Helper::current_user_can_update_course_price() ) {
+			return $check;
+		}
+		if ( 'academy_courses' !== get_post_type( $object_id ) ) {
+			return $check;
+		}
+		$stored = (float) get_post_meta( $object_id, 'academy_course_price', true );
+		return (float) $meta_value === $stored ? $check : false;
 	}
 
 	/**

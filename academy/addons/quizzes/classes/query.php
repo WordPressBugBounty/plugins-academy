@@ -1027,6 +1027,31 @@ class Query {
 	}
 
 	/**
+	 * Quiz ids a user authored. The question bank is private to a question's
+	 * author: sharing a course with another instructor does not expose that
+	 * instructor's questions in "Reuse Content" or in the question bank.
+	 *
+	 * @param int $user_id
+	 *
+	 * @return int[]
+	 */
+	public static function get_quiz_ids_authored_by( $user_id ) {
+		return array_map(
+			'intval',
+			get_posts(
+				[
+					'post_type'      => 'academy_quiz',
+					'post_status'    => 'any',
+					'author'         => (int) $user_id,
+					'fields'         => 'ids',
+					'posts_per_page' => -1,
+					'no_found_rows'  => true,
+				]
+			)
+		);
+	}
+
+	/**
 	 * Quiz ids an instructor may read from the question bank.
 	 *
 	 * The `academy_quiz_questions` table has no author/owner column of its
@@ -1579,6 +1604,7 @@ class Query {
             attempt_answers.answer as given_answer,
             attempt_answers.ai_feedback,
 			attempt_answers.question_mark,
+			attempt_answers.achieved_mark,
             quiz_answers.answer_title as correct_answer,
             quiz_answers.answer_content,
             quiz_answers.answer_id,
@@ -1611,6 +1637,7 @@ class Query {
 				attempt_answers.is_correct,
 				attempt_answers.answer AS given_answer,
 				attempt_answers.question_mark,
+				attempt_answers.achieved_mark,
 
 				ans.answer_title AS correct_answer,
 				ans.answer_content,

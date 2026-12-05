@@ -29,6 +29,14 @@ $current_id   = isset( $current_id ) ? $current_id : 0;
 	<?php
 	// Same switch as the React learn page's academy.learn-page.mark-complete.visible.
 	$academy_show_mark_complete = (bool) apply_filters( 'academy/learn_page/mark_complete_visible', true, $current_type, $current_id, $course_id );
+
+	// Same rule as the React footer bar: the topic reads "Completed" once it is in the
+	// student's completed-topics list, so a click gives visible feedback.
+	$academy_is_completed = false;
+	if ( is_user_logged_in() && $current_id ) {
+		$academy_completed_topics = json_decode( (string) get_user_meta( get_current_user_id(), 'academy_course_' . (int) $course_id . '_completed_topics', true ), true );
+		$academy_is_completed     = is_array( $academy_completed_topics ) && isset( $academy_completed_topics[ $current_type ][ $current_id ] );
+	}
 	?>
 	<?php if ( is_user_logged_in() && $current_id && $academy_show_mark_complete ) : ?>
 	<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:contents">
@@ -37,9 +45,9 @@ $current_id   = isset( $current_id ) ? $current_id : 0;
 		<input type="hidden" name="course_id" value="<?php echo esc_attr( $course_id ); ?>">
 		<input type="hidden" name="topic_type" value="<?php echo esc_attr( $current_type ); ?>">
 		<input type="hidden" name="topic_id" value="<?php echo esc_attr( $current_id ); ?>">
-		<button type="submit" class="academy-learn-footer-bar__complete">
+		<button type="submit" class="academy-learn-footer-bar__complete<?php echo $academy_is_completed ? ' academy-learn-footer-bar__complete--done' : ''; ?>"<?php disabled( $academy_is_completed ); ?>>
 			<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg>
-			<?php esc_html_e( 'Mark as Complete', 'academy' ); ?>
+			<?php echo $academy_is_completed ? esc_html__( 'Completed', 'academy' ) : esc_html__( 'Mark as Complete', 'academy' ); ?>
 		</button>
 	</form>
 	<?php else : ?>

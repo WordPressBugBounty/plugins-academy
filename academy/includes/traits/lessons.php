@@ -113,6 +113,48 @@ trait Lessons {
 	}
 
 	/**
+	 * The video rules that apply to one lesson. A rule set on the lesson itself
+	 * (the `video_rules` meta, from the lesson editor) wins; anything left unset
+	 * there follows the Learn Page settings.
+	 *
+	 * `prevent_skip` is the final answer to "may a student seek past what they
+	 * have watched?". The global "Prevent Video Skipping" setting only blocks it
+	 * while a watch percentage is required; a lesson that turns it on blocks it
+	 * either way.
+	 *
+	 * @param int $lesson_id Lesson ID.
+	 * @return array{threshold: int, prevent_skip: bool, min_watch_seconds: int}
+	 */
+	public static function get_lesson_video_rules( $lesson_id ): array {
+		$own = $lesson_id ? self::get_lesson_meta( (int) $lesson_id, 'video_rules' ) : [];
+		$own = is_array( $own ) ? $own : [];
+
+		$threshold = (int) ( $own['threshold'] ?? self::get_settings( 'lessons_video_completion_threshold' ) );
+
+		if ( isset( $own['prevent_skip'] ) ) {
+			$prevent_skip = 'on' === $own['prevent_skip'];
+		} else {
+			$prevent_skip = $threshold > 0 && self::get_settings( 'is_disabled_lessons_video_skip' );
+		}
+
+		$rules = [
+			// Percentage of the video to watch before completion (0: none).
+			'threshold'         => $threshold,
+			'prevent_skip'      => (bool) $prevent_skip,
+			// Seconds an embed without playback tracking must stay open (0: none).
+			'min_watch_seconds' => (int) ( $own['min_watch_seconds'] ?? self::get_settings( 'external_video_min_watch_seconds' ) ),
+		];
+
+		/**
+		 * Filters the video rules of one lesson.
+		 *
+		 * @param array $rules     `threshold`, `prevent_skip`, `min_watch_seconds`.
+		 * @param int   $lesson_id Lesson ID.
+		 */
+		return (array) apply_filters( 'academy/lesson/video_rules', $rules, (int) $lesson_id );
+	}
+
+	/**
 	 * A student's saved watch progress for one lesson video, normalised.
 	 *
 	 * Storage keys map to the feature's vocabulary as: `furthest` is the
