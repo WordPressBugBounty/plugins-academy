@@ -1643,6 +1643,8 @@ class Helper {
 			'canva.com',
 			'drive.google.com',
 			'docs.google.com',
+			// Microsoft's Office Online viewer, used by the Office file shortcodes.
+			'view.officeapps.live.com',
 		);
 		$site  = wp_parse_url( home_url(), PHP_URL_HOST );
 		if ( $site ) {
@@ -1663,10 +1665,24 @@ class Helper {
 			return false;
 		}
 		$url = trim( $url );
+		// Browsers drop tabs/newlines and read "\" as "/", so PHP and the
+		// browser can disagree on the host. Never trust such a URL.
+		if ( preg_match( '/[\x00-\x20\x7f\\\\]/', $url ) ) {
+			return false;
+		}
+		// Like WordPress's own kses, accept a relative URL (no scheme, not
+		// protocol-relative): "/coursemodules/x/index.html", "coursemodules/x",
+		// "../x". It resolves to this site, the site owner's own content.
+		if ( '' !== $url && 0 !== strpos( $url, '//' ) && ! preg_match( '#^[a-z][a-z0-9+.\-]*:#i', $url ) ) {
+			return true;
+		}
 		if ( 0 === strpos( $url, '//' ) ) {
 			$url = 'https:' . $url;
 		}
 		$parts = wp_parse_url( $url );
+		if ( ! empty( $parts['host'] ) && strtolower( $parts['host'] ) === strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) ) {
+			return true;
+		}
 		if ( empty( $parts['host'] ) || empty( $parts['scheme'] ) || ! in_array( strtolower( $parts['scheme'] ), array( 'http', 'https' ), true ) ) {
 			return false;
 		}
@@ -1691,23 +1707,90 @@ class Helper {
 	}
 
 	/**
+	 * Iframe URLs that may be shown in this request whoever is looking: those
+	 * WordPress built from a trusted oEmbed provider, and those in content of
+	 * an author who may publish unfiltered HTML. Keys are the decoded URLs.
+	 *
+	 * @var array<string,bool>
+	 */
+	private static $trusted_iframe_srcs = array();
+
+	/**
+	 * Keep the iframes of a trusted oEmbed provider (WordPress's own list, plus
+	 * any added with wp_oembed_add_provider()). As in WordPress, any author may
+	 * embed them by pasting the link. See academy_trust_oembed_iframes().
+	 *
+	 * @param mixed  $html Embed HTML.
+	 * @param string $url  The pasted link.
+	 * @return mixed The HTML, unchanged.
+	 */
+	public static function trust_oembed_iframes( $html, $url ) {
+		if ( is_string( $html ) && false !== _wp_oembed_get_object()->get_provider( $url, array( 'discover' => false ) )
+			&& preg_match_all( '/<iframe\b[^>]*?\ssrc\s*=\s*(["\'])(.*?)\1/is', $html, $matches ) ) {
+			foreach ( $matches[2] as $src ) {
+				self::$trusted_iframe_srcs[ trim( html_entity_decode( $src, ENT_QUOTES | ENT_HTML5 ) ) ] = true;
+			}
+		}
+		return $html;
+	}
+
+	/**
+	 * Whether iframes written by a user are limited to the allowed hosts (see
+	 * video_embed_hosts()). A user with the `unfiltered_html` capability
+	 * (administrators on a single site) may already publish arbitrary HTML
+	 * through WordPress itself, so an iframe to any http(s) page is kept for
+	 * them. Instructors and everyone else stay limited. Filterable through
+	 * `academy/limit_iframes_to_allowed_hosts`.
+	 *
+	 * Only the author counts, never the person viewing the content.
+	 *
+	 * @param int|null $user_id Author of the content; limited when unknown.
+	 * @return bool
+	 */
+	public static function iframe_hosts_are_limited( $user_id = null ) {
+		$user_id = (int) $user_id;
+		$limited = ! ( $user_id && user_can( $user_id, 'unfiltered_html' ) );
+		return (bool) apply_filters( 'academy/limit_iframes_to_allowed_hosts', $limited, $user_id );
+	}
+
+	/**
 	 * Remove every <iframe> whose src is not on an allowed video host (see
 	 * video_embed_hosts()). Rich content may embed a video or document from a
 	 * known host, never an arbitrary remote page: that page would run its own
-	 * scripts inside the visitor's browser.
+	 * scripts inside the visitor's browser. Content of a user who may publish
+	 * unfiltered HTML (see iframe_hosts_are_limited()) may embed any http(s)
+	 * page, and trusted oEmbed iframes are kept for everyone.
 	 *
-	 * @param mixed $html HTML.
+	 * Such iframes are remembered for the rest of the request, so a later pass
+	 * over the whole rendered page (kses_rendered(), which has no author) keeps
+	 * them too.
+	 *
+	 * @param mixed    $html    HTML.
+	 * @param int|null $user_id Author of the content, when known.
 	 * @return mixed HTML without the disallowed iframes.
 	 */
-	public static function limit_iframes_to_allowed_hosts( $html ) {
+	public static function limit_iframes_to_allowed_hosts( $html, $user_id = null ) {
 		if ( ! is_string( $html ) || false === stripos( $html, '<iframe' ) ) {
 			return $html;
 		}
+		$limited = self::iframe_hosts_are_limited( $user_id );
 		// An iframe (with its fallback content when it is closed) or a lone opening tag.
 		return preg_replace_callback(
 			'@<iframe\b[^>]*>(?:.*?</iframe>)?@is',
-			static function ( $match ) {
-				if ( preg_match( '/\ssrc\s*=\s*(["\'])(.*?)\1/is', $match[0], $src ) && self::is_allowed_video_embed_url( html_entity_decode( $src[2] ) ) ) {
+			static function ( $match ) use ( $limited ) {
+				if ( ! preg_match( '/\ssrc\s*=\s*(["\'])(.*?)\1/is', $match[0], $src ) ) {
+					return '';
+				}
+				$url = html_entity_decode( $src[2], ENT_QUOTES | ENT_HTML5 );
+				if ( self::is_allowed_video_embed_url( $url ) ) {
+					return $match[0];
+				}
+				// An unrestricted author still needs a plain http(s) page, never javascript: or data:.
+				if ( ! $limited && preg_match( '#^(?:https?:)?//#i', trim( $url ) ) ) {
+					self::$trusted_iframe_srcs[ trim( $url ) ] = true;
+					return $match[0];
+				}
+				if ( isset( self::$trusted_iframe_srcs[ trim( $url ) ] ) ) {
 					return $match[0];
 				}
 				return '';
@@ -1835,7 +1918,7 @@ class Helper {
 		if ( '' === $shortcode ) {
 			return '';
 		}
-		return wp_kses( do_shortcode( $shortcode ), self::video_allowed_html() );
+		return wp_kses( self::strip_script_style_blocks( do_shortcode( $shortcode ) ), self::video_allowed_html() );
 	}
 
 	/**
@@ -2203,7 +2286,24 @@ class Helper {
 	 * @return string
 	 */
 	public static function kses_rendered( $html ) {
-		return self::limit_iframes_to_allowed_hosts( wp_kses( (string) $html, self::rendered_allowed_html() ) );
+		return self::limit_iframes_to_allowed_hosts( wp_kses( self::strip_script_style_blocks( $html ), self::rendered_allowed_html() ) );
+	}
+
+	/**
+	 * Remove <script> and <style> elements together with their contents.
+	 *
+	 * The kses filter (wp_kses()) drops disallowed tags but keeps the text inside
+	 * them, so inline CSS or JSON-LD that plugins (e.g. Presto Player) print next
+	 * to their markup would otherwise show up as raw text on the page. Run this
+	 * before kses.
+	 *
+	 * @param string $html Markup.
+	 * @return string
+	 */
+	public static function strip_script_style_blocks( $html ) {
+		$html     = (string) $html;
+		$stripped = preg_replace( '#<(script|style)\b[^>]*>.*?</\1\s*>#is', '', $html );
+		return null === $stripped ? $html : $stripped;
 	}
 
 	/**

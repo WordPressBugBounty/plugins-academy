@@ -212,6 +212,8 @@ class ScriptsBase {
 			'integrations'          => \Academy\Admin\Integrations::get_teaser_data(),
 			// Per-user Screen Options (columns + items per page) for list screens.
 			'screen_options'        => \Academy\Ajax\ScreenOptions::get_all(),
+			// Release the About page content describes (single source: PHP).
+			'about_version'         => \Academy\Admin\Menu::ABOUT_VERSION,
 		);
 		return apply_filters(
 			'academy/assets/backend_scripts_data',

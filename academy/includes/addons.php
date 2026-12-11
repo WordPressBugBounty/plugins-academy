@@ -336,6 +336,49 @@ class Addons {
 			return esc_html__( 'WooCommerce or StoreEngine must be active to enable the Course Bundle addon.', 'academy' );
 		}
 
+		// Every other add-on's required plugins, checked here on the server
+		// rather than trusting the `required_plugin` list the request carries:
+		// the Add-ons screen sends it, but other "turn on" buttons (e.g. a
+		// settings page's addon-off placeholder) don't, which let an add-on be
+		// switched on without the plugin it needs.
+		$requirements = self::get_required_plugins()[ $addon_slug ] ?? array();
+		foreach ( $requirements as $any_of ) {
+			$is_met = false;
+			foreach ( (array) $any_of as $basename ) {
+				if ( Helper::is_plugin_active( $basename ) ) {
+					$is_met = true;
+					break;
+				}
+			}
+			if ( ! $is_met ) {
+				return sprintf(
+					/* translators: %s: required plugin name(s), e.g. "GamiPress". */
+					esc_html__( '%s must be installed and active to enable this addon.', 'academy' ),
+					esc_html( implode( ' / ', array_unique( array_map( array( __CLASS__, 'get_plugin_display_name' ), (array) $any_of ) ) ) )
+				);
+			}
+		}
+
 		return null;
+	}
+
+	/**
+	 * A required plugin's name for messages: its header Name when installed,
+	 * otherwise its folder name made readable ("paid-memberships-pro" →
+	 * "Paid Memberships Pro").
+	 *
+	 * @param string $basename Plugin basename, e.g. gamipress/gamipress.php.
+	 *
+	 * @return string
+	 */
+	private static function get_plugin_display_name( $basename ) {
+		if ( ! function_exists( 'get_plugins' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+		$installed = get_plugins();
+		if ( ! empty( $installed[ $basename ]['Name'] ) ) {
+			return $installed[ $basename ]['Name'];
+		}
+		return ucwords( str_replace( array( '-', '_' ), ' ', dirname( $basename ) ) );
 	}
 }

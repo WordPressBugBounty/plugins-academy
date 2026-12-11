@@ -204,6 +204,7 @@ class Assets extends ScriptsBase {
 		$dependencies = include ACADEMY_ASSETS_DIR_PATH . sprintf( 'build/frontendPhpCurriculums.%s.asset.php', ACADEMY_VERSION );
 
 		$this->enqueue_learn_theme_script();
+		$this->enqueue_learn_drawer_restore_script();
 		$this->enqueue_plyr();
 
 		wp_enqueue_style( 'academy-course-php-render-lessons-styles', ACADEMY_ASSETS_URI . 'build/frontendPhpCurriculums.css', array(), filemtime( ACADEMY_ASSETS_DIR_PATH . 'build/frontendCurriculums.css' ), 'all' );
@@ -234,6 +235,26 @@ class Assets extends ScriptsBase {
 			array(),
 			filemtime( ACADEMY_ASSETS_DIR_PATH . 'js/learn-theme.js' ),
 			true
+		);
+	}
+
+	/**
+	 * Marks <html> so the docked curriculum paints open on first paint (PHP render path).
+	 *
+	 * A file rather than an inline <script>, same reason as the theme bootstrap.
+	 *
+	 * @return void
+	 */
+	protected function enqueue_learn_drawer_restore_script() {
+		// In <head> (not the footer) so it runs before the first paint. The admin
+		// default rides on the script URL: there is no markup to read it from yet.
+		$default_open = \Academy\Helper::get_settings( 'learn_page_sidebar_default_open', true ) ? '1' : '0';
+		wp_enqueue_script(
+			'academy-learn-drawer-restore',
+			add_query_arg( 'default', $default_open, ACADEMY_ASSETS_URI . 'js/learn-drawer-restore.js' ),
+			array(),
+			filemtime( ACADEMY_ASSETS_DIR_PATH . 'js/learn-drawer-restore.js' ),
+			false
 		);
 	}
 

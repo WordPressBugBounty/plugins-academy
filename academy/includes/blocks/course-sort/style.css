@@ -41,10 +41,95 @@
 }
 
 .academy-course-sort__select {
-	padding: 0.5em 2em 0.5em 0.75em;
+	padding: 0.5em 2.25em 0.5em 0.75em;
+	-webkit-appearance: none;
+	appearance: none;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+	background-repeat: no-repeat;
+	background-position: right 0.75em center;
+	background-size: 12px 12px;
 	border: 1px solid var(--academy-border-color, #e4e7ec);
 	border-radius: 6px;
 	background-color: var(--academy-surface-color, #fff);
 	color: inherit;
 	font: inherit;
+}
+
+/* Browsers that support customizable selects (Chrome/Edge) get a styled
+   dropdown list; everywhere else the native select above stays as it is. */
+@supports (appearance: base-select) {
+
+	.academy-course-sort__select,
+	.academy-course-sort__select::picker(select) {
+		appearance: base-select;
+	}
+
+	.academy-course-sort__select {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.75em;
+		padding: 0.5em 0.75em;
+		background-image: none;
+		cursor: pointer;
+	}
+
+	.academy-course-sort__select::picker-icon {
+		content: "";
+		width: 12px;
+		height: 12px;
+		background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+		transition: rotate 0.2s ease;
+	}
+
+	.academy-course-sort__select:open::picker-icon {
+		rotate: 180deg;
+	}
+
+	.academy-course-sort__select::picker(select) {
+		min-width: anchor-size(width);
+		margin-top: 4px;
+		padding: 6px;
+		border: 1px solid var(--academy-border-color, #e4e7ec);
+		border-radius: 8px;
+		background: var(--academy-surface-color, #fff);
+		box-shadow: 0 8px 24px rgba(16, 24, 40, 0.12);
+	}
+
+	/* Only while open: a display set on the closed picker would keep it
+	   showing on the page. */
+	.academy-course-sort__select::picker(select):popover-open {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+
+	.academy-course-sort__select option {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 8px 12px;
+		border: 0;
+		border-radius: 6px;
+		outline: none;
+		cursor: pointer;
+	}
+
+	.academy-course-sort__select option:hover,
+	.academy-course-sort__select option:focus,
+	.academy-course-sort__select option:focus-visible,
+	.academy-course-sort__select option:checked {
+		outline: none;
+		background: color-mix(in srgb, var(--academy-primary-color, #7c5cf0) 10%, var(--academy-surface-color, #fff));
+	}
+
+	.academy-course-sort__select option:checked {
+		color: var(--academy-primary-color, #7c5cf0);
+		font-weight: 600;
+	}
+
+	.academy-course-sort__select option::checkmark {
+		order: 1;
+		margin-inline-start: auto;
+		color: var(--academy-primary-color, #7c5cf0);
+	}
 }

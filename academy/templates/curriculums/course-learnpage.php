@@ -36,7 +36,7 @@ $academy_learn_theme = \Academy\Helper::get_settings( 'learn_page_theme_mode', '
 $academy_learn_theme = in_array( $academy_learn_theme, array( 'light', 'dark', 'system' ), true ) ? $academy_learn_theme : 'light';
 ?>
 <?php echo \Academy\Helper::kses_rendered( do_shortcode( '[academy_course_curriculum_topbar]' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered(). ?>
-<div class="academy-course-curriculum-wrapper" id="academyPhpLessonsWrap" data-academy-theme="<?php echo esc_attr( $academy_learn_theme ); ?>" data-sidebar-default-open="<?php echo esc_attr( \Academy\Helper::get_settings( 'learn_page_sidebar_default_open', true ) ? '1' : '0' ); ?>">
+<div class="academy-course-curriculum-wrapper" id="academyPhpLessonsWrap" data-drawer-mode="<?php echo esc_attr( $academy_learn_sidebar_mode ); ?>" data-drawer-side="<?php echo esc_attr( $academy_learn_sidebar_pos ); ?>" data-academy-theme="<?php echo esc_attr( $academy_learn_theme ); ?>" data-sidebar-default-open="<?php echo esc_attr( \Academy\Helper::get_settings( 'learn_page_sidebar_default_open', true ) ? '1' : '0' ); ?>">
 	<div class="academy-course-curriculum-contents" id="academy-course-curriculum-contents">
 		<?php echo \Academy\Helper::kses_rendered( do_shortcode( '[academy_course_curriculum_content]' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered(). ?>
 	</div>

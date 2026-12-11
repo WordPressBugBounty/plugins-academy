@@ -12,7 +12,7 @@ class Database {
 	 * sites then pick the change up the next time the Quizzes addon loads —
 	 * including a site that enables the addon long after upgrading Academy.
 	 */
-	const SCHEMA_VERSION = '4.0.0';
+	const SCHEMA_VERSION = '4.1.5';
 
 	const SCHEMA_VERSION_KEY = 'quizzes_schema';
 
@@ -114,6 +114,10 @@ class Database {
 		$prefix          = $wpdb->prefix;
 		$charset_collate = $wpdb->get_charset_collate();
 
+		// Checked first: dbDelta below already adds new columns.
+		$answers_table  = Database\CreateQuizAnswersTable::table_name( $prefix );
+		$had_title_type = self::has_column( $answers_table, 'answer_title_type' );
+
 		self::create_initial_custom_table();
 
 		$tables = array(
@@ -129,9 +133,47 @@ class Database {
 
 		$ok = self::add_attempt_question_unique_key( Database\CreateQuizAttemptAnswersTable::table_name( $prefix ) ) && $ok;
 
+		// Only when the column was just added, so a later sync never overrides
+		// a format the instructor picked.
+		if ( ! $had_title_type && self::has_column( $answers_table, 'answer_title_type' ) ) {
+			self::mark_rich_answer_titles( $answers_table );
+		}
+
 		if ( $ok ) {
 			self::extract_embedded_question_audio( Database\CreateQuizQuestionsTable::table_name( $prefix ) );
 			\Academy\Options::set( \Academy\Options::DB_VERSIONS, self::SCHEMA_VERSION_KEY, self::SCHEMA_VERSION );
+		}
+	}
+
+	/**
+	 * Whether a table has a column.
+	 *
+	 * @param string $table_name
+	 * @param string $column
+	 * @return bool
+	 */
+	private static function has_column( $table_name, $column ) {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		return in_array( $column, (array) $wpdb->get_col( $wpdb->prepare( 'SHOW COLUMNS FROM %i', $table_name ) ), true );
+	}
+
+	/**
+	 * The answer title format used not to be stored, so options written in
+	 * the rich text editor reopened as plain text. Recover it from their
+	 * markup.
+	 *
+	 * @param string $table_name Quiz answers table.
+	 */
+	private static function mark_rich_answer_titles( $table_name ) {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT answer_id, answer_title FROM %i WHERE answer_title LIKE %s', $table_name, '%<%' ) );
+		foreach ( (array) $rows as $row ) {
+			if ( 'rich' === Helper::detect_title_type( $row->answer_title ) ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+				$wpdb->update( $table_name, array( 'answer_title_type' => 'rich' ), array( 'answer_id' => $row->answer_id ), array( '%s' ), array( '%d' ) );
+			}
 		}
 	}
 

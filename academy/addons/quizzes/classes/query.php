@@ -1146,7 +1146,7 @@ class Query {
 	public static function get_quiz_answer( $ID ) {
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$answer   = $wpdb->get_results( $wpdb->prepare( "SELECT answer_id, quiz_id, answer_title, answer_content, image_id, view_format, answer_order, answer_created_at, answer_updated_at FROM {$wpdb->prefix}academy_quiz_answers WHERE answer_id=%d", $ID ), OBJECT );
+		$answer   = $wpdb->get_results( $wpdb->prepare( "SELECT answer_id, quiz_id, answer_title, answer_title_type, answer_content, image_id, view_format, answer_order, answer_created_at, answer_updated_at FROM {$wpdb->prefix}academy_quiz_answers WHERE answer_id=%d", $ID ), OBJECT );
 		return current( $answer );
 	}
 
@@ -1157,7 +1157,7 @@ class Query {
 		}
 		$implode_ids_placeholder = implode( ', ', array_fill( 0, count( $IDs ), '%d' ) );
 		// phpcs:disable
-		$answer   = $wpdb->get_results( $wpdb->prepare( "SELECT answer_title, image_id FROM {$wpdb->prefix}academy_quiz_answers WHERE answer_id IN($implode_ids_placeholder)", $IDs ), OBJECT );
+		$answer   = $wpdb->get_results( $wpdb->prepare( "SELECT answer_title, answer_title_type, image_id FROM {$wpdb->prefix}academy_quiz_answers WHERE answer_id IN($implode_ids_placeholder)", $IDs ), OBJECT );
 		// phpcs:enable
 		return $answer;
 	}
@@ -1182,7 +1182,7 @@ class Query {
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $order_by is one of two fixed strings above; values are prepared
 		$answers = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT answer_id, quiz_id, answer_title, image_id, view_format, answer_order, answer_created_at, answer_updated_at FROM {$wpdb->prefix}academy_quiz_answers WHERE question_id=%d AND question_type=%s ORDER BY {$order_by}",
+				"SELECT answer_id, quiz_id, answer_title, answer_title_type, image_id, view_format, answer_order, answer_created_at, answer_updated_at FROM {$wpdb->prefix}academy_quiz_answers WHERE question_id=%d AND question_type=%s ORDER BY {$order_by}",
 				$question_id,
 				$question_type
 			),
@@ -1198,7 +1198,7 @@ class Query {
 		// matched the type above: case and trailing spaces do not count.
 		$is_short_answer = 0 === strcasecmp( rtrim( (string) $question_type ), 'shortAnswer' );
 		foreach ( $answers as $answer ) {
-			$answer->answer_title = $is_short_answer ? '' : \AcademyQuizzes\Helper::kses_title( $answer->answer_title );
+			$answer->answer_title = $is_short_answer ? '' : \AcademyQuizzes\Helper::kses_title( $answer->answer_title, $answer->answer_title_type );
 		}
 
 		return $answers;
@@ -1228,6 +1228,7 @@ class Query {
 			'question_id'               => '',
 			'question_type'               => '',
 			'answer_title'        => '',
+			'answer_title_type'   => '',
 			'answer_content'         => '',
 			'is_correct'      => '',
 			'image_id'       => '',
@@ -1238,6 +1239,11 @@ class Query {
 		);
 
 		$question_arr = wp_parse_args( $postarr, $defaults );
+
+		// Callers that predate the column (duplicate, import) send no format.
+		if ( 'rich' !== $question_arr['answer_title_type'] && 'plain' !== $question_arr['answer_title_type'] ) {
+			$question_arr['answer_title_type'] = \AcademyQuizzes\Helper::detect_title_type( $question_arr['answer_title'] );
+		}
 
 		// Are we updating or creating?
 		$answer_ID = 0;
@@ -1264,6 +1270,7 @@ class Query {
 					'%s',
 					'%s',
 					'%s',
+					'%s',
 					'%d',
 					'%d',
 					'%s',
@@ -1284,6 +1291,7 @@ class Query {
 					'question_id' => $question_arr['question_id'],
 					'question_type' => $question_arr['question_type'],
 					'answer_title' => $question_arr['answer_title'],
+					'answer_title_type' => $question_arr['answer_title_type'],
 					'answer_content' => $question_arr['answer_content'],
 					'is_correct' => $question_arr['is_correct'],
 					'image_id' => $question_arr['image_id'],
@@ -1295,6 +1303,7 @@ class Query {
 				array(
 					'%d',
 					'%d',
+					'%s',
 					'%s',
 					'%s',
 					'%s',
@@ -1940,7 +1949,7 @@ class Query {
 	public static function get_quiz_correct_answers( $question_id, $quiz_type ) {
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		return $wpdb->get_results( $wpdb->prepare( "SELECT answer_id, quiz_id, answer_title, image_id, view_format, answer_order, answer_created_at, answer_updated_at FROM {$wpdb->prefix}academy_quiz_answers WHERE question_id=%d AND question_type=%s AND is_correct=%d", $question_id, $quiz_type, 1 ), OBJECT );
+		return $wpdb->get_results( $wpdb->prepare( "SELECT answer_id, quiz_id, answer_title, answer_title_type, image_id, view_format, answer_order, answer_created_at, answer_updated_at FROM {$wpdb->prefix}academy_quiz_answers WHERE question_id=%d AND question_type=%s AND is_correct=%d", $question_id, $quiz_type, 1 ), OBJECT );
 	}
 	public static function get_total_number_of_attempts( $user_id = 0 ) {
 		global $wpdb;

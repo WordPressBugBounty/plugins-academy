@@ -5,7 +5,7 @@ Tags: lms, learning-management-system, online-courses, elearning, course-builder
 Requires at least: 6.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.1.6
+Stable tag: 4.2.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -325,6 +325,30 @@ If you enable the Webhooks add-on and add a webhook, Academy LMS sends the event
 
 == Changelog ==
 
+= 4.2.0 - 09/12/2026 =
+* New - Office documents can be embedded in lessons with the [academy_doc], [academy_xls] and [academy_ppt] shortcodes, with Word and Excel upload from the editor.
+* Fix - The About page no longer re-opens on its own after every update.
+* Fix - Discover cards no longer show placeholder initials or the wrong logo.
+* Fix - Raw CSS and JSON-LD no longer appear in lessons that use Presto Player.
+* Fix - Embedded lessons that point at a same-site iframe URL no longer show "Content Not Found".
+* Fix - The learn page no longer goes blank when an add-on's status is undefined; completed-topics totals now count only topics that still exist in the course curriculum.
+* Fix - Select menus no longer close unexpectedly inside modals, and the price edit lock and menu overlap on the course page are fixed.
+* Fix - PHP learn page no longer jumps on drawer reload; curriculum settings, quiz and attempt screens polished.
+* Fix - The row action buttons in the Students table are centered under the Action header.
+* Improvement - Group Plus: course assignment, team creation and the management UI were reworked; the user is told when no courses were assigned to a team, team counts and pending seats are shown correctly, and error notices and the update button behave.
+* Improvement - The assignment due date now shows on the learn page, and quiz feedback is kept when attempts are recounted.
+* Improvement - Switching an add-on on now checks its required plugins on the server first.
+* Improvement - Settings polish: the ChatGPT API key box lines up with the model selects, the Course Certificate and Tutor Booking settings are tidied, and the Status tabs stay on one line.
+* Improvement - The standalone lesson editor width now matches the Lessons table.
+* Update - StoreEngine SDK updated to 1.6.5.
+
+= 4.1.7 - 06/12/2026 =
+* Fix - A quiz description keeps the author's alignment (left, center, right or justified) when the quiz is attempted.
+* Fix - Quiz explanations and answer options keep their formatting, line breaks and LaTeX backslashes when saved and reopened. Each answer remembers whether it is plain or rich text.
+* Fix - A less-than sign in a quiz title or plain answer (for example "x < 5") is no longer turned into an HTML tag.
+* Fix - Rich quiz text shows correctly in the question preview, attempt results, Read More and dropdown options.
+* Fix - The learn page no longer goes blank when MathJax-LaTeX (MathJax 4) is active, and equations in quiz titles, options and lessons are typeset.
+
 = 4.1.5 - 29/11/2026 =
 * Privacy - The setup wizard asks before any usage data is shared ("Allow & Continue" or "Skip and Continue"). Sharing can be stopped from the Plugins screen.
 * Security - The course importer only writes content the current user is allowed to edit.
@@ -505,6 +529,9 @@ If you enable the Webhooks add-on and add a webhook, Academy LMS sends the event
 Looking for older releases? See `changelog.txt` in the plugin folder or the [full changelog](https://academylms.net/changelog/).
 
 == Upgrade Notice ==
+
+= 4.2.0 =
+Feature and maintenance release: embeddable Office documents, Group Plus improvements, and a batch of learn-page, course-builder and settings fixes. Updating is recommended.
 
 = 4.1.4 =
 WordPress.org review resubmission of the 4.1.3 security and stability work. Updating is recommended.

@@ -3,7 +3,7 @@
  * Plugin Name:     Academy LMS – Online Course Builder, eLearning, Quizzes & Certificates
  * Plugin URI:      http://academylms.net
  * Description:     Share your knowledge by launching an online course.
- * Version:         4.1.6
+ * Version:         4.2.0
  * Requires at least: 6.8
  * Requires PHP:      7.4
  * Author:          Academy LMS
@@ -50,7 +50,7 @@ final class Academy {
 		/**
 		 * Defines CONSTANTS for Whole plugins.
 		 */
-		define( 'ACADEMY_VERSION', '4.1.5' );
+		define( 'ACADEMY_VERSION', '4.2.0' );
 		define( 'ACADEMY_DB_VERSION', '1.1' );
 		define( 'ACADEMY_SETTINGS_NAME', 'academy_settings' );
 		define( 'ACADEMY_ADDONS_SETTINGS_NAME', 'academy_addons' );

@@ -25,6 +25,7 @@ class CreateQuizAnswersTable {
             question_id bigint(20) DEFAULT NULL,
             question_type varchar(20) NOT NULL,
 			answer_title text NOT NULL,
+			answer_title_type varchar(10) NOT NULL default 'plain',
             answer_content longtext NULL,
 			is_correct tinyint(1) NOT NULL,
 			image_id bigint(20) DEFAULT NULL,

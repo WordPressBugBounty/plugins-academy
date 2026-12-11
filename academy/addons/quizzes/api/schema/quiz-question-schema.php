@@ -46,13 +46,13 @@ trait QuizQuestionSchema {
 	public static function sanitize_rich_title( $value ) {
 		return self::with_color_function_allowance(
 			static function () use ( $value ) {
-				return wp_kses_post( $value );
+				return \AcademyQuizzes\Helper::kses_post_text( $value );
 			}
 		);
 	}
 
 	/**
-	 * Sanitizes the question Description field: the same rich formatting
+	 * Sanitizes the question Description and Explanation fields: the same rich formatting
 	 * `sanitize_rich_title()` allows (bold/italic/lists/links/color/etc, via
 	 * `wp_kses_post()`'s tag set), plus a single embedded `<audio>` player
 	 * (optionally with `<source>` children) inserted via the "Insert Audio"
@@ -201,7 +201,7 @@ trait QuizQuestionSchema {
 			],
 			'question_explanation'  => [
 				'type'              => 'string',
-				'sanitize_callback' => 'sanitize_text_field',
+				'sanitize_callback' => [ self::class, 'sanitize_description' ],
 				'validate_callback' => 'rest_validate_request_arg',
 			],
 			'question_status'         => [

@@ -9,6 +9,15 @@ use Academy\Helper;
 
 class Menu {
 
+	/**
+	 * Release the About ("What's New") content describes (shown in its banner).
+	 * Users who already opened the About page are never auto-redirected again,
+	 * whatever this value becomes.
+	 */
+	const ABOUT_VERSION = '4.0.0';
+
+	const ABOUT_SEEN_META = 'academy_about_seen';
+
 	public static function init() {
 		$self = new self();
 		add_action( 'admin_menu', array( $self, 'admin_menu' ) );
@@ -76,18 +85,26 @@ class Menu {
 			return;
 		}
 
-		// Nothing to do unless the migrator flagged a version change.
-		if ( ! \Academy\Options::get( \Academy\Options::MIGRATIONS, 'show_whats_new' ) ) {
-			return;
-		}
-
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$page  = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
 		$about = ACADEMY_PLUGIN_SLUG . '-about';
+		$user  = get_current_user_id();
 
-		// Already on the About page → clear the flag and stop redirecting.
+		// Opening the About page (by redirect, menu or URL) marks it seen for
+		// this user for good: closing it or navigating away, and later plugin
+		// or ABOUT_VERSION updates, never auto-open it again for them.
 		if ( $about === $page ) {
-			\Academy\Options::delete( \Academy\Options::MIGRATIONS, 'show_whats_new' );
+			update_user_meta( $user, self::ABOUT_SEEN_META, self::ABOUT_VERSION );
+			return;
+		}
+
+		// Already seen (any version), or the site was installed at/after this
+		// About release (baseline set by Migration on a fresh install).
+		$baseline = (string) get_option( 'academy_about_baseline', '0' );
+		if (
+			'' !== (string) get_user_meta( $user, self::ABOUT_SEEN_META, true ) ||
+			version_compare( $baseline, self::ABOUT_VERSION, '>=' )
+		) {
 			return;
 		}
 
@@ -104,8 +121,8 @@ class Menu {
 			return;
 		}
 
-		// Clear before redirecting so a failed redirect can't cause a loop.
-		\Academy\Options::delete( \Academy\Options::MIGRATIONS, 'show_whats_new' );
+		// Mark seen before redirecting so a failed redirect can't cause a loop.
+		update_user_meta( $user, self::ABOUT_SEEN_META, self::ABOUT_VERSION );
 		wp_safe_redirect( admin_url( 'admin.php?page=' . $about ) );
 		exit;
 	}

@@ -14,6 +14,8 @@
 	var REGIONS = [ '.wp-block-query', '.wp-block-academy-course-sort', '.wp-block-academy-course-filters' ];
 	var status;
 	var busy = false;
+	var pending = null;
+	var searchTimer;
 
 	function each( list, callback ) {
 		Array.prototype.forEach.call( list, callback );
@@ -56,20 +58,32 @@
 		if ( ! active || ! active.name || ! active.closest( FORMS ) ) {
 			return null;
 		}
-		return { name: active.name, value: active.type === 'checkbox' ? active.value : null };
+		var isText = 'checkbox' !== active.type && 'radio' !== active.type;
+		return {
+			name: active.name,
+			value: 'checkbox' === active.type ? active.value : null,
+			text: isText && 'string' === typeof active.value && 'SELECT' !== active.tagName ? active.value : null,
+		};
 	}
 
 	function restoreFocus( target ) {
 		if ( ! target ) {
 			return;
 		}
-		var selector = '[name="' + target.name.replace( /"/g, '\\"' ) + '"]';
+		var selector = ':not([type="hidden"])[name="' + target.name.replace( /"/g, '\\"' ) + '"]';
 		if ( null !== target.value ) {
 			selector += '[value="' + target.value.replace( /"/g, '\\"' ) + '"]';
 		}
 		var field = document.querySelector( '.wp-block-academy-course-filters ' + selector + ', .wp-block-academy-course-sort ' + selector );
 		if ( field ) {
+			// Keep what was typed while the page was loading, caret at the end.
+			if ( null !== target.text && field.value !== target.text ) {
+				field.value = target.text;
+			}
 			field.focus( { preventScroll: true } );
+			if ( null !== target.text && field.setSelectionRange && /^(search|text)$/.test( field.type ) ) {
+				field.setSelectionRange( field.value.length, field.value.length );
+			}
 		}
 	}
 
@@ -83,6 +97,11 @@
 	}
 
 	function navigate( url, options ) {
+		if ( busy && window.fetch && window.DOMParser ) {
+			// A newer choice replaces any older one still waiting.
+			pending = { url: url, options: options };
+			return;
+		}
 		if ( busy || ! window.fetch || ! window.DOMParser ) {
 			if ( window.console ) {
 				window.console.warn( 'Academy course filters: loading the page instead (busy or unsupported).' );
@@ -91,7 +110,6 @@
 			return;
 		}
 		busy = true;
-		var focus = describeFocus();
 		// The filters are swapped in, so remember an open category dropdown.
 		var dropdownOpen = !! document.querySelector( '.academy-course-filters__dropdown[open]' );
 		each( document.querySelectorAll( '.wp-block-query' ), function ( query ) {
@@ -130,6 +148,8 @@
 					current.textContent = styles.textContent;
 				}
 
+				// Read when the page is swapped, so text typed while loading is kept.
+				var focus = describeFocus();
 				REGIONS.forEach( function ( selector ) {
 					var next = doc.querySelectorAll( selector );
 					each( document.querySelectorAll( selector ), function ( element, index ) {
@@ -164,6 +184,11 @@
 			} )
 			.then( function () {
 				busy = false;
+				if ( pending ) {
+					var next = pending;
+					pending = null;
+					navigate( next.url, next.options );
+				}
 				each( document.querySelectorAll( '.wp-block-query[aria-busy]' ), function ( query ) {
 					query.removeAttribute( 'aria-busy' );
 				} );
@@ -177,6 +202,25 @@
 		}
 		event.preventDefault();
 		navigate( formUrl( form ), {} );
+	} );
+
+	// Search applies as you type (after a short pause), also when cleared.
+	document.addEventListener( 'input', function ( event ) {
+		var input = event.target;
+		var form = input.closest && input.closest( 'form[data-academy-autosubmit="1"]' );
+		if ( ! form || ! input.matches( 'input[type="search"], input[type="text"]' ) ) {
+			return;
+		}
+		window.clearTimeout( searchTimer );
+		searchTimer = window.setTimeout( function () {
+			// The form may have been swapped for a fresh copy meanwhile.
+			var active = document.activeElement;
+			var current = active && active.closest && active.closest( 'form[data-academy-autosubmit="1"]' );
+			current = current || ( document.body.contains( form ) ? form : null );
+			if ( current ) {
+				navigate( formUrl( current ), {} );
+			}
+		}, 400 );
 	} );
 
 	document.addEventListener( 'change', function ( event ) {

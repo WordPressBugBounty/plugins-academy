@@ -24,10 +24,9 @@ $academy_max_attempt    = in_array( $academy_quiz['settings']['quiz_feedback_mod
 					<?php echo esc_html( $academy_quiz['title'] ); ?>
 				</h3>
 				<?php if ( ! empty( $academy_quiz['content'] ) ) : ?>
-					<p>
-						<?php echo esc_html__( 'Description: ', 'academy' ); ?>
-						<?php echo esc_html( $academy_quiz['content'] ); ?>
-					</p>
+					<div class="academy-quiz-start__description">
+						<?php echo wp_kses_post( wpautop( $academy_quiz['content'] ) ); ?>
+					</div>
 				<?php endif; ?>
 			</div>
 			<div class="academy-quiz-start__body">

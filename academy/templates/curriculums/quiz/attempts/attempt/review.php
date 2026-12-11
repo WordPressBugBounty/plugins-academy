@@ -135,6 +135,7 @@ $result_labels    = array(
 );
 ?>
 <div class="academy-attempt-review" data-academy-attempt-review>
+	<div class="academy-attempt-review__topbar">
 	<?php if ( $quiz_title ) : ?>
 		<nav class="academy-attempt-review__breadcrumb" aria-label="<?php esc_attr_e( 'Breadcrumb', 'academy' ); ?>">
 			<a class="academy-attempt-review__breadcrumb-link" href="<?php echo esc_url( $back_link ); ?>"><?php echo wp_kses_post( $quiz_title ); ?></a>
@@ -142,6 +143,11 @@ $result_labels    = array(
 			<span aria-current="page"><?php esc_html_e( 'Attempt Details', 'academy' ); ?></span>
 		</nav>
 	<?php endif; ?>
+		<a class="academy-btn academy-btn--sm academy-btn--preset-transparent academy-btn--border-gray academy-attempt-review__exit" href="<?php echo esc_url( $back_link ); ?>">
+			<span class="academy-icon academy-icon--close" aria-hidden="true"></span>
+			<span class="academy-btn--label"><?php esc_html_e( 'Exit', 'academy' ); ?></span>
+		</a>
+	</div>
 
 	<div class="academy-attempt-review__title-row">
 		<?php if ( $quiz_title ) : ?>

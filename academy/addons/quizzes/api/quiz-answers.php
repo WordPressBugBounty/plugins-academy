@@ -195,7 +195,7 @@ class QuizAnswers extends \WP_REST_Controller {
 		);
 		$response = [];
 		foreach ( $answers as $answer ) {
-			$answer->answer_title = \AcademyQuizzes\Helper::kses_title( $answer->answer_title );
+			$answer->answer_title = \AcademyQuizzes\Helper::kses_title( $answer->answer_title, $answer->answer_title_type ?? 'plain' );
 			$response[] = $this->prepare_answer_for_response( $answer );
 		}
 		return new \WP_REST_Response(
@@ -354,7 +354,15 @@ class QuizAnswers extends \WP_REST_Controller {
 		// Answer title.
 		if ( ! empty( $schema['answer_title'] ) && isset( $request['answer_title'] ) ) {
 			if ( is_string( $request['answer_title'] ) ) {
-				$prepared_question->answer_title = \AcademyQuizzes\Helper::kses_title( $request['answer_title'] );
+				$title_type                      = 'rich' === $request['answer_title_type'] ? 'rich' : 'plain';
+				$prepared_question->answer_title = \AcademyQuizzes\Helper::kses_title( $request['answer_title'], $title_type );
+			}
+		}
+
+		// Answer title type.
+		if ( ! empty( $schema['answer_title_type'] ) && isset( $request['answer_title_type'] ) ) {
+			if ( in_array( $request['answer_title_type'], [ 'plain', 'rich' ], true ) ) {
+				$prepared_question->answer_title_type = $request['answer_title_type'];
 			}
 		}
 

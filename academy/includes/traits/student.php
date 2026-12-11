@@ -282,9 +282,9 @@ trait Student {
 			$student_id = get_current_user_id();
 		}
 
-		$count      = 0;
-		$completed_topics = json_decode( get_user_meta( $student_id, 'academy_course_' . $course_id . '_completed_topics', true ), true );
-		if ( is_array( $completed_topics ) && count( $completed_topics ) ) {
+		$count            = 0;
+		$completed_topics = self::get_completed_course_topics_by_course_and_student_id( $course_id, $student_id );
+		if ( is_array( $completed_topics ) ) {
 			foreach ( $completed_topics as $topics_item ) {
 				if ( is_array( $topics_item ) ) {
 					$count += count( $topics_item );
@@ -302,7 +302,30 @@ trait Student {
 		if ( ! $student_id ) {
 			$student_id = get_current_user_id();
 		}
-		return json_decode( get_user_meta( $student_id, 'academy_course_' . $course_id . '_completed_topics', true ), true );
+		$completed_topics = json_decode( get_user_meta( $student_id, 'academy_course_' . $course_id . '_completed_topics', true ), true );
+		if ( ! is_array( $completed_topics ) || ! count( $completed_topics ) ) {
+			return $completed_topics;
+		}
+
+		// Only return topics that still exist in the course curriculum, so items
+		// removed after the student completed them don't inflate progress/counts.
+		$in_curriculum = [];
+		foreach ( \Academy\Helper::get_course_curriculums( $course_id ) as $topic ) {
+			if ( isset( $topic['type'], $topic['id'] ) ) {
+				$in_curriculum[ $topic['type'] ][ (int) $topic['id'] ] = true;
+			}
+		}
+		$filtered = [];
+		foreach ( $completed_topics as $type => $topics_item ) {
+			if ( ! is_array( $topics_item ) || empty( $in_curriculum[ $type ] ) ) {
+				continue;
+			}
+			$existing = array_intersect_key( $topics_item, $in_curriculum[ $type ] );
+			if ( $existing ) {
+				$filtered[ $type ] = $existing;
+			}
+		}
+		return $filtered;
 	}
 	public static function prepare_analytics_for_user( $student_id, $course_id ) {
 		$enrolled = \Academy\Helper::is_enrolled( $course_id, $student_id );

@@ -376,7 +376,7 @@ class QuizQuestions extends \WP_REST_Controller {
 				'question_title'          => $title,
 				'question_title_type'     => $title_type,
 				'question_content'        => self::sanitize_description( $row['question_content'] ?? '' ),
-				'question_explanation'    => sanitize_text_field( $row['question_explanation'] ?? '' ),
+				'question_explanation'    => self::sanitize_description( $row['question_explanation'] ?? '' ),
 				'question_type'           => $type,
 				'question_level'          => $level,
 				'question_score'          => (float) ( $row['question_score'] ?? 1.0 ),
@@ -407,7 +407,10 @@ class QuizQuestions extends \WP_REST_Controller {
 			// Insert answers for this question
 			if ( ! empty( $answers ) && is_array( $answers ) ) {
 				foreach ( $answers as $a_index => $answer ) {
-					$answer_title = sanitize_text_field( $answer['answer_title'] ?? '' );
+					$answer_title_type = 'rich' === ( $answer['answer_title_type'] ?? '' ) ? 'rich' : 'plain';
+					$answer_title      = 'rich' === $answer_title_type
+						? self::sanitize_rich_title( $answer['answer_title'] ?? '' )
+						: sanitize_text_field( $answer['answer_title'] ?? '' );
 
 					if ( '' === $answer_title && empty( $answer['answer_content'] ) ) {
 						$errors[] = sprintf(
@@ -424,6 +427,7 @@ class QuizQuestions extends \WP_REST_Controller {
 						'question_id'    => $question_id,
 						'question_type'  => $type, // must match the question's type, table is filtered on this
 						'answer_title'   => $answer_title,
+						'answer_title_type' => $answer_title_type,
 						'answer_content' => sanitize_textarea_field( $answer['answer_content'] ?? '' ),
 						'is_correct'     => (int) ( $answer['is_correct'] ?? 0 ),
 						'image_id'       => absint( $answer['image_id'] ?? 0 ),
@@ -490,7 +494,9 @@ class QuizQuestions extends \WP_REST_Controller {
 			),
 			get_current_user_id()
 		);
-		$question_id = Query::quiz_question_insert( wp_unslash( (array) $prepared_question ) );
+		// REST params arrive unslashed; unslashing again would strip the
+		// backslashes of LaTeX equations.
+		$question_id = Query::quiz_question_insert( (array) $prepared_question );
 		$question = Query::get_quiz_question( $question_id );
 		return rest_ensure_response( $question );
 	}
@@ -528,7 +534,9 @@ class QuizQuestions extends \WP_REST_Controller {
 			$prepared_question->question_settings ?? ( $existing->question_settings ?? array() ),
 			$owner_id
 		);
-		$question_id = Query::quiz_question_insert( wp_unslash( (array) $prepared_question ) );
+		// REST params arrive unslashed; unslashing again would strip the
+		// backslashes of LaTeX equations.
+		$question_id = Query::quiz_question_insert( (array) $prepared_question );
 		$question = Query::get_quiz_question( $question_id );
 		return rest_ensure_response( $question );
 	}

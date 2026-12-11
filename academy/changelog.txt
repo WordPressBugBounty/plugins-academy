@@ -2,6 +2,13 @@
 
 Complete release history for Academy LMS. The most recent releases also appear in readme.txt.
 
+= 4.1.7 - 06/12/2026 =
+* Fix - A quiz description keeps the author's alignment (left, center, right or justified) when the quiz is attempted.
+* Fix - Quiz explanations and answer options keep their formatting, line breaks and LaTeX backslashes when saved and reopened. Each answer remembers whether it is plain or rich text.
+* Fix - A less-than sign in a quiz title or plain answer (for example "x < 5") is no longer turned into an HTML tag.
+* Fix - Rich quiz text shows correctly in the question preview, attempt results, Read More and dropdown options.
+* Fix - The learn page no longer goes blank when MathJax-LaTeX (MathJax 4) is active, and equations in quiz titles, options and lessons are typeset.
+
 = 4.1.5 - 29/11/2026 =
 * Privacy - The setup wizard asks before any usage data is shared ("Allow & Continue" or "Skip and Continue"). Sharing can be stopped from the Plugins screen.
 * Security - The course importer only writes content the current user is allowed to edit.

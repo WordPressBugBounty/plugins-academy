@@ -24,7 +24,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<option value=""><?php echo esc_html__( 'Select an answer', 'academy' ); ?></option>
 		<?php foreach ( $options as $option ) : ?>
 			<option value="<?php echo esc_attr( $option->answer_id ); ?>">
-				<?php echo esc_html( wp_strip_all_tags( (string) $option->answer_title ) ); ?>
+				<?php
+				// An <option> holds text only; keep a rich answer's lines apart.
+				$academy_label = preg_replace( '#<(?=/?(?:p|div|li|ul|ol|h[1-6]|br)\b)#i', ' <', (string) $option->answer_title );
+				echo esc_html( trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( $academy_label ) ) ) );
+				?>
 			</option>
 		<?php endforeach; ?>
 	</select>

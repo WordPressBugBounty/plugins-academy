@@ -27,6 +27,8 @@ class Shortcode {
 		new Shortcode\AcademyRegistration();
 		new Shortcode\AcademyPDF();
 		new Shortcode\AcademyPPT();
+		new Shortcode\AcademyDoc();
+		new Shortcode\AcademyXls();
 		new Shortcode\AcademyLogin();
 		new Shortcode\AcademySearch();
 		new Shortcode\AcademyCourseFilters();

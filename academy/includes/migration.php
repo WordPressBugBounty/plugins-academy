@@ -87,12 +87,11 @@ class Migration {
 		if ( ACADEMY_VERSION !== $academy_version ) {
 			Settings::save_settings();
 
-			// Flag the one-time About ("What's New") redirect — but only on a
-			// real update, not a fresh install ($academy_version is empty then).
-			// Consumed once by Admin\Menu::maybe_redirect_about(). Version is the
-			// single source of truth: bump ACADEMY_VERSION and this fires once.
-			if ( ! empty( $academy_version ) ) {
-				Options::set( Options::MIGRATIONS, 'show_whats_new', ACADEMY_VERSION );
+			// A fresh install has nothing "new" to show: record the About release
+			// it starts at so Admin\Menu::maybe_redirect_about() skips it. Updates
+			// are handled per user there (user meta), not by a shared flag.
+			if ( empty( $academy_version ) ) {
+				add_option( 'academy_about_baseline', \Academy\Admin\Menu::ABOUT_VERSION );
 			}
 
 			update_option( 'academy_version', ACADEMY_VERSION );

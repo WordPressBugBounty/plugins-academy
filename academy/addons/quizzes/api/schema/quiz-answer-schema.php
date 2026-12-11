@@ -27,6 +27,11 @@ trait QuizAnswerSchema {
 					'description'  => esc_html__( 'The title for the answer.', 'academy' ),
 					'type'         => 'string',
 				),
+				'answer_title_type' => array(
+					'description'  => esc_html__( 'The format of the answer title: plain or rich.', 'academy' ),
+					'type'         => 'string',
+					'enum'         => array( 'plain', 'rich' ),
+				),
 				'answer_content' => array(
 					'description'  => esc_html__( 'The content for the answer.', 'academy' ),
 					'type'         => 'string',
@@ -87,7 +92,12 @@ trait QuizAnswerSchema {
 			'answer_title'         => [
 				'type'   => 'string',
 				'required'          => true,
-				'sanitize_callback' => 'wp_kses_post',
+				'sanitize_callback' => [ \AcademyQuizzes\Helper::class, 'kses_post_text' ],
+				'validate_callback' => 'rest_validate_request_arg',
+			],
+			'answer_title_type'         => [
+				'type'              => 'string',
+				'sanitize_callback' => 'sanitize_key',
 				'validate_callback' => 'rest_validate_request_arg',
 			],
 			'answer_content'         => [

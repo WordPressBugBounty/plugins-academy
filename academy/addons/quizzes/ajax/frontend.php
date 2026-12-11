@@ -504,6 +504,7 @@ class Frontend extends AbstractAjaxHandler {
 				$attempt_item->is_correct = (bool) $attempt_item->is_correct;
 				$attempt_item->correct_answer = \AcademyQuizzes\Helper::prepare_correct_answer( $attempt_item->question_type, $attempt_item );
 				$attempt_item->question_title = \AcademyQuizzes\Helper::kses_title( $attempt_item->question_title, $attempt_item->question_title_type ?? 'plain' );
+				$attempt_item = \AcademyQuizzes\Helper::kses_attempt_text( $attempt_item );
 				$attempt_item->question_image_url = ! empty( $attempt_item->question_image_id ) ? wp_get_attachment_url( $attempt_item->question_image_id ) : '';
 				$attempt_answer_id = $attempt_item->attempt_answer_id ? $attempt_item->attempt_answer_id : $attempt_item->question_id;
 				$attempt_item->is_skipped_question = (bool) $attempt_item->attempt_answer_id ? false : true;

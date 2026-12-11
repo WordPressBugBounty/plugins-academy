@@ -1924,6 +1924,17 @@ function academy_disable_iframe_kses( $passthrough = null ) {
 }
 
 /**
+ * Keep the iframes WordPress builds from a trusted oEmbed provider.
+ *
+ * @param mixed  $html Embed HTML.
+ * @param string $url  The pasted link.
+ * @return mixed The HTML, unchanged.
+ */
+function academy_trust_oembed_iframes( $html, $url ) {
+	return \Academy\Helper::trust_oembed_iframes( $html, $url );
+}
+
+/**
  * Keep only allowed-host iframes in the content and excerpt of a post Academy
  * is about to save (hooked after the kses allowance above).
  *
@@ -1933,7 +1944,7 @@ function academy_disable_iframe_kses( $passthrough = null ) {
 function academy_limit_iframes_in_prepared_post( $prepared_post ) {
 	foreach ( array( 'post_content', 'post_excerpt' ) as $field ) {
 		if ( isset( $prepared_post->$field ) ) {
-			$prepared_post->$field = \Academy\Helper::limit_iframes_to_allowed_hosts( $prepared_post->$field );
+			$prepared_post->$field = \Academy\Helper::limit_iframes_to_allowed_hosts( $prepared_post->$field, get_current_user_id() );
 		}
 	}
 	return $prepared_post;
@@ -1948,7 +1959,7 @@ function academy_limit_iframes_in_prepared_post( $prepared_post ) {
  */
 function academy_limit_iframes_in_rendered_content( $content ) {
 	if ( in_array( get_post_type(), array( 'academy_courses', 'academy_announcement', 'academy_quiz' ), true ) ) {
-		return \Academy\Helper::limit_iframes_to_allowed_hosts( $content );
+		return \Academy\Helper::limit_iframes_to_allowed_hosts( $content, (int) get_post_field( 'post_author', get_the_ID() ) );
 	}
 	return $content;
 }
@@ -1979,7 +1990,7 @@ function academy_remove_scripts_from_post_data( $data ) {
 		$value = wp_kses( (string) $value, \Academy\Helper::rendered_allowed_html() );
 		remove_filter( 'safe_style_css', 'academy_lesson_content_safe_style_css' );
 
-		$value = \Academy\Helper::strip_offsite_form_actions( \Academy\Helper::limit_iframes_to_allowed_hosts( $value ) );
+		$value = \Academy\Helper::strip_offsite_form_actions( \Academy\Helper::limit_iframes_to_allowed_hosts( $value, get_current_user_id() ) );
 
 		$data[ $field ] = wp_slash( $value );
 	}
@@ -2010,6 +2021,11 @@ function academy_allow_iframe_in_cpt_content( $tags, $context ) {
 			'frameborder'     => true,
 			'allowfullscreen' => true,
 			'allow'           => true,
+			'title'           => true,
+			'style'           => true,
+			'scrolling'       => true,
+			'loading'         => true,
+			'referrerpolicy'  => true,
 		);
 	}
 	return $tags;
@@ -2028,6 +2044,35 @@ if ( ! function_exists( 'academy_allowed_third_party_assets' ) ) {
 		}
 
 		return $allowed;
+	}
+}
+
+if ( ! function_exists( 'academy_allow_media_upload_for_students' ) ) {
+	/**
+	 * Keep the media modal's upload endpoint reachable for students.
+	 *
+	 * StoreEngine sends every wp-admin request from a user without
+	 * `edit_posts` to its customer dashboard. A student attaching a file to an
+	 * assignment then gets HTML back from `async-upload.php` instead of JSON
+	 * and the uploader fails with "An error occurred in the upload".
+	 * `async-upload.php` checks `upload_files` itself, so only users holding it
+	 * are let through; every other wp-admin page stays blocked.
+	 *
+	 * @param bool $prevent Whether StoreEngine is about to block the request.
+	 * @return bool
+	 */
+	function academy_allow_media_upload_for_students( $prevent ) {
+		if ( ! $prevent ) {
+			return $prevent;
+		}
+
+		$script = isset( $_SERVER['SCRIPT_FILENAME'] ) ? basename( sanitize_text_field( wp_unslash( $_SERVER['SCRIPT_FILENAME'] ) ) ) : '';
+
+		if ( 'async-upload.php' === $script && current_user_can( 'upload_files' ) ) {
+			return false;
+		}
+
+		return $prevent;
 	}
 }
 
@@ -2166,11 +2211,12 @@ if ( ! function_exists( 'academy_allowed_learnpage_content_tags' ) ) {
 	 * event handlers, javascript: URLs).
 	 *
 	 * @param string   $content   Lesson content.
-	 * @param int|null $author_id Unused. Kept for backward compatibility with
-	 *                            the `academy/allowed_learnpage_content_tags` filter.
+	 * @param int|null $author_id Author of stored content being loaded; empty
+	 *                            while saving, when the current user is the author.
+	 *                            Decides which iframes are kept.
 	 * @return string
 	 */
-	function academy_allowed_learnpage_content_tags( $content, $author_id = null ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed
+	function academy_allowed_learnpage_content_tags( $content, $author_id = null ) {
 		$content = \Academy\Classes\ColorConverter::rgb_to_hex( (string) $content );
 
 		// wp_kses() drops disallowed tags but keeps their text, so remove
@@ -2199,6 +2245,10 @@ if ( ! function_exists( 'academy_allowed_learnpage_content_tags' ) ) {
 			'allow'           => true,
 			'allowfullscreen' => true,
 			'style'             => true,
+			'title'           => true,
+			'scrolling'       => true,
+			'loading'         => true,
+			'referrerpolicy'  => true,
 		);
 
 		add_filter( 'safe_style_css', 'academy_lesson_content_safe_style_css' );
@@ -2209,7 +2259,7 @@ if ( ! function_exists( 'academy_allowed_learnpage_content_tags' ) ) {
 
 		// An iframe may only load an allowed video host, and a form may only
 		// submit to this site.
-		return \Academy\Helper::strip_offsite_form_actions( \Academy\Helper::limit_iframes_to_allowed_hosts( $sanitize_content ) );
+		return \Academy\Helper::strip_offsite_form_actions( \Academy\Helper::limit_iframes_to_allowed_hosts( $sanitize_content, $author_id ? $author_id : get_current_user_id() ) );
 	}
 }//end if
 

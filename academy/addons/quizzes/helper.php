@@ -31,6 +31,21 @@ class Helper {
 	}
 
 	/**
+	 * Format of a title saved without one: "rich" when it holds editor markup.
+	 *
+	 * @param string $title Stored title.
+	 * @return string 'rich' or 'plain'.
+	 */
+	public static function detect_title_type( $title ) {
+		$title = (string) $title;
+		if ( ! preg_match( '#</(p|div|span|b|i|u|s|strike|strong|em|ul|ol|li|sup|sub|h[1-6]|a|font|blockquote|pre|code|table)\s*>|<(br|img)\b[^>]*>#i', $title ) ) {
+			return 'plain';
+		}
+		// Bare tags with nothing to show are an answer about HTML itself.
+		return '' !== trim( wp_strip_all_tags( $title ) ) || preg_match( '#<img\b[^>]*\ssrc=#i', $title ) ? 'rich' : 'plain';
+	}
+
+	/**
 	 * Run kses_title() on every "answer_title" in a nested array/object.
 	 *
 	 * @param mixed $data Answer data.
@@ -38,12 +53,14 @@ class Helper {
 	 */
 	public static function kses_answer_titles( $data ) {
 		if ( is_array( $data ) ) {
+			$type = $data['answer_title_type'] ?? 'plain';
 			foreach ( $data as $key => $value ) {
-				$data[ $key ] = ( 'answer_title' === $key && is_scalar( $value ) ) ? self::kses_title( $value ) : self::kses_answer_titles( $value );
+				$data[ $key ] = ( 'answer_title' === $key && is_scalar( $value ) ) ? self::kses_title( $value, $type ) : self::kses_answer_titles( $value );
 			}
 		} elseif ( is_object( $data ) ) {
+			$type = $data->answer_title_type ?? 'plain';
 			foreach ( get_object_vars( $data ) as $key => $value ) {
-				$data->{$key} = ( 'answer_title' === $key && is_scalar( $value ) ) ? self::kses_title( $value ) : self::kses_answer_titles( $value );
+				$data->{$key} = ( 'answer_title' === $key && is_scalar( $value ) ) ? self::kses_title( $value, $type ) : self::kses_answer_titles( $value );
 			}
 		}
 		return $data;
@@ -343,6 +360,7 @@ class Helper {
 			$attempt_item->given_answer = self::prepare_given_answer( $attempt_item->question_type, $attempt_item );
 			$attempt_item->is_correct = (bool) $attempt_item->is_correct;
 			$attempt_item->correct_answer = self::prepare_correct_answer( $attempt_item->question_type, $attempt_item );
+			$attempt_item = self::kses_attempt_text( $attempt_item );
 			$attempt_answer_id = $attempt_item->attempt_answer_id ? $attempt_item->attempt_answer_id : $attempt_item->question_id;
 			$attempt_item->is_skipped_question = (bool) $attempt_item->attempt_answer_id ? false : true;
 			$attempt_item->academy_quiz_show_full_answer_content = $is_hide_see_more_button;
@@ -398,6 +416,27 @@ class Helper {
 	}
 
 	/**
+	 * Escape a "<" that cannot open a tag (before a space, digit or sign).
+	 * wp_kses() would otherwise read "a < b > c" as a <b> tag and lose text.
+	 *
+	 * @param string $text Text or HTML.
+	 * @return string
+	 */
+	public static function escape_lone_less_than( $text ) {
+		return preg_replace( '#<(?![a-zA-Z/!?])#', '&lt;', (string) $text );
+	}
+
+	/**
+	 * wp_kses_post() for a title, keeping its "less than" signs.
+	 *
+	 * @param string $text Submitted title.
+	 * @return string
+	 */
+	public static function kses_post_text( $text ) {
+		return wp_kses_post( self::escape_lone_less_than( $text ) );
+	}
+
+	/**
 	 * Clean a quiz question/answer title for storage or output.
 	 *
 	 * Entities are decoded FIRST and the result is then filtered with
@@ -416,7 +455,23 @@ class Helper {
 		if ( 'rich' !== $type ) {
 			$title = html_entity_decode( $title, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 		}
-		return wp_kses_post( $title );
+		return self::kses_post_text( $title );
+	}
+
+	/**
+	 * Filter the rich text of an attempt row for output: the attempt views
+	 * render the explanation and AI feedback as HTML.
+	 *
+	 * @param object $row Attempt answer row.
+	 * @return object
+	 */
+	public static function kses_attempt_text( $row ) {
+		foreach ( array( 'question_explanation', 'ai_feedback' ) as $key ) {
+			if ( ! empty( $row->{$key} ) ) {
+				$row->{$key} = wp_kses_post( $row->{$key} );
+			}
+		}
+		return $row;
 	}
 
 	/**

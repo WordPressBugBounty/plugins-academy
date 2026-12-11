@@ -163,10 +163,14 @@ foreach ( array( 'academy_courses', 'academy_lessons', 'academy_announcement' ) 
 unset( $academy_iframe_post_type );
 // No Academy post type stores scripts, whoever saves it.
 add_filter( 'wp_insert_post_data', 'academy_remove_scripts_from_post_data', 99 );
+// Links WordPress itself turns into embeds stay embedded, whoever wrote them.
+add_filter( 'embed_oembed_html', 'academy_trust_oembed_iframes', 99, 2 );
 // Content shown for Academy post types may only embed allowed video hosts.
 add_filter( 'the_content', 'academy_limit_iframes_in_rendered_content', 99 );
 // third party plugin scripts allow
 add_filter( 'academy/allowed_third_party_plugins_assets', 'academy_allowed_third_party_assets', 10, 1 );
+// students can use the media modal upload while StoreEngine guards wp-admin
+add_filter( 'storeengine/prevent_admin_access', 'academy_allow_media_upload_for_students' );
 // add custom reset link
 add_filter( 'retrieve_password_message', 'academy_custom_reset_password_message', 10, 4 );
 // set password
