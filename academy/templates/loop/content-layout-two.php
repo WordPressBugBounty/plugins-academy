@@ -87,7 +87,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	<?php endif; ?>
 	<h4 class="academy-course__title academy-mt-4">
 		<a href="<?php echo esc_url( get_the_permalink() ); ?>">
-			<?php the_title(); ?>
+			<?php echo esc_html( get_the_title() ); ?>
 		</a>
 	</h4>
 		<?php if ( $academy_enable_course_excerpt ) { ?>

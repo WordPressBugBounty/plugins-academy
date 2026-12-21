@@ -54,6 +54,7 @@ class Settings {
 			'description'       => __( 'Description', 'academy' ),
 			'benefits'          => __( 'Benefits and requirements', 'academy' ),
 			'curriculum'        => __( 'Curriculum', 'academy' ),
+			'faq'               => __( 'FAQ', 'academy' ),
 			'attachments'       => __( 'Attachments', 'academy' ),
 			'instructorProfile' => __( 'Instructor profiles', 'academy' ),
 			'ratingSummary'     => __( 'Rating summary', 'academy' ),
@@ -207,10 +208,38 @@ class Settings {
 			],
 			'single'  => [
 				'sidebar'  => $sidebar,
-				'sections' => self::sanitize_list( isset( $design['single']['sections'] ) ? $design['single']['sections'] : [], self::page_sections(), $defaults['single']['sections'] ),
+				'sections' => self::place_faq_section(
+					self::sanitize_list( isset( $design['single']['sections'] ) ? $design['single']['sections'] : [], self::page_sections(), $defaults['single']['sections'] ),
+					isset( $design['single']['sections'] ) ? $design['single']['sections'] : []
+				),
 			],
 			'style'   => $clean,
 		];
+	}
+
+	/**
+	 * A design saved before the FAQ section existed gets it after the
+	 * curriculum, not at the bottom of the page.
+	 *
+	 * @param array $sections Cleaned sections.
+	 * @param mixed $saved    Sections as saved.
+	 * @return array
+	 */
+	private static function place_faq_section( array $sections, $saved ) {
+		if ( in_array( 'faq', array_column( is_array( $saved ) ? $saved : [], 'key' ), true ) ) {
+			return $sections;
+		}
+
+		$keys = array_column( $sections, 'key' );
+		$from = array_search( 'faq', $keys, true );
+		if ( false === $from ) {
+			return $sections;
+		}
+		$faq = array_splice( $sections, $from, 1 );
+		$to  = array_search( 'curriculum', array_column( $sections, 'key' ), true );
+		array_splice( $sections, false === $to ? count( $sections ) : $to + 1, 0, $faq );
+
+		return $sections;
 	}
 
 	/**

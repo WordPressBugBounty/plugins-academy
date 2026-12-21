@@ -29,6 +29,7 @@ class Quiz implements Interfaces\Insertable {
 		'academy_quiz_browser_lock' => false,
 		'academy_quiz_question_navigation' => 'none',
 		'academy_quiz_auto_next' => false,
+		'academy_quiz_review_before_submit' => true,
 		'academy_quiz_questions_layout' => 'single',
 		'academy_quiz_questions' => []
 	];

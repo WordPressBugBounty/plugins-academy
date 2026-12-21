@@ -5,7 +5,7 @@ Tags: lms, learning-management-system, online-courses, elearning, course-builder
 Requires at least: 6.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.2.0
+Stable tag: 4.3.0
 License: GPLv3 or later
 License URI: https://www.gnu.org/licenses/gpl-3.0.html
 
@@ -296,7 +296,7 @@ Lessons with a Vimeo video embed the Vimeo player (player.vimeo.com), and Vimeo 
 [Terms](https://vimeo.com/terms) · [Privacy policy](https://vimeo.com/privacy)
 
 = Gumlet =
-Lessons with a Gumlet video embed the Gumlet player (play.gumlet.io). Gumlet receives the visitor's IP address and browser data when the lesson loads. Signed playback URLs are generated on your server from the signing secret in your Gumlet account. The secret itself is never sent.
+Lessons with a Gumlet video embed the Gumlet player (play.gumlet.io). Gumlet receives the visitor's IP address and browser data when the lesson loads. If you turn on the dynamic watermark (off by default), it also receives the student's email, display name or user ID, whichever you choose. Signed playback URLs are generated on your server from the signing secret in your Gumlet account. The secret itself is never sent.
 [Terms](https://www.gumlet.com/terms/) · [Privacy policy](https://www.gumlet.com/privacy/)
 
 = ScreenPal =
@@ -324,6 +324,44 @@ If you enable the Webhooks add-on and add a webhook, Academy LMS sends the event
 7. Instructor Public Profile Page
 
 == Changelog ==
+
+= 4.3.0 - 20/12/2026 =
+* New - Course FAQs: shared FAQ groups (Courses > FAQs) by category, tag or course, or a course's own questions, shown on course pages with FAQ structured data, a Course FAQ block and the [academy_course_faq] shortcode.
+* New - Course layouts: pick a page template per course, or create one from five quick layouts (Classic, Wide media, Sales page, Curriculum first, Minimal). Adds the Related Courses block and more controls for block items.
+* New - Courses > Reviews page to edit, approve, unapprove and delete course reviews, with bulk actions. Course reviews no longer appear on the WordPress Comments screen for administrators.
+* New - Admin lists: tab counts, filters and filtered CSV export.
+* New - Bulk actions: import from file (with a review table), add in bulk and bulk edit for courses, lessons, quizzes and announcements.
+* New - Privacy tools: Academy data is included in WordPress personal data export and erasure, with suggested privacy policy text and a Privacy tab in the student dashboard for requests.
+* New - Learn page: Not started / In progress / Completed status on curriculum items, and offline progress saving that syncs on reconnect.
+* New - Quizzes: optional "Review Before Submit" screen with answered, unanswered and flagged questions.
+* New - Lessons: tabs or slides text layouts, and ungraded practice questions inside lesson content.
+* New - Gumlet dynamic watermark setting (email, display name or user ID).
+* New - Audio: upload audio from the editor's Insert file menu, play it in the editor card and embed it with the [academy_audio] shortcode.
+* Security - Fixed shortcode injection through the popup login URL.
+* Security - Learn page shortcodes no longer show another course's content when no course is given.
+* Security - Q&A questions and totals are limited to courses the user may read.
+* Security - Values from the URL no longer run as shortcodes.
+* Security - Instructor content is filtered on every lesson and assignment output path, and instructors can no longer save forms, dialogs, SVG or page-covering overlays.
+* Security - Titles in course loop, header and search templates are escaped, and quiz titles show as plain text.
+* Security - Content drip now also locks quizzes and the lesson REST endpoints, and only a course's own instructors are exempt.
+* Security - WooCommerce orders give no course access before payment, cash on delivery waits, and manual orders follow the same rules.
+* Security - Linking a guardian to an existing learner needs the learner's approval.
+* Security - Certificate PDFs are only issued for courses that offer one, the learner comes from the verification code, and verification attempts are throttled.
+* Fix - Iframes in lesson content are kept for users who may publish unfiltered HTML and for WordPress's trusted oEmbed providers, and students see the same embeds as the author allowed.
+* Fix - A video link on its own line in a lesson is embedded.
+* Fix - The lessons table highlights the correct page.
+* Fix - The course video card no longer repeats the Feature Image title and file hints.
+* Fix - The Learn Page block Width setting and the learner's saved colour mode apply correctly on load.
+* Fix - The curriculum drawer uses its full height, and the Social Login block's Google button offers only show or hide.
+* Fix - An "undefined SERVER_ADDR" warning under WP-CLI and cron.
+* Fix - WooCommerce auto-complete no longer enrols students from unpaid orders.
+* Fix - Quiz attempt counts and time are kept when instructor feedback is saved, an error shows when saving feedback fails, and damaged attempt info is repaired in the background.
+* Fix - PDFs in React Learn page lessons are no longer blocked by Chrome.
+* Fix - Gumlet videos auto-complete the lesson and load the next one.
+* Fix - Lessons that only hold a player, image or embed are shown.
+* Fix - Admin and frontend UI polish issues.
+* Improvement - Learn page: sticky action bar, new assignment attachment uploader, scrollable lesson tabs, loading placeholders and quiz layout polish.
+* Improvement - Academy blocks carry a logo badge in the block inserter.
 
 = 4.2.0 - 09/12/2026 =
 * New - Office documents can be embedded in lessons with the [academy_doc], [academy_xls] and [academy_ppt] shortcodes, with Word and Excel upload from the editor.
@@ -529,6 +567,9 @@ If you enable the Webhooks add-on and add a webhook, Academy LMS sends the event
 Looking for older releases? See `changelog.txt` in the plugin folder or the [full changelog](https://academylms.net/changelog/).
 
 == Upgrade Notice ==
+
+= 4.3.0 =
+Feature and security release: course FAQs, course layouts, bulk actions, privacy tools and learn-page additions, plus security fixes. Updating is recommended.
 
 = 4.2.0 =
 Feature and maintenance release: embeddable Office documents, Group Plus improvements, and a batch of learn-page, course-builder and settings fixes. Updating is recommended.

@@ -115,7 +115,7 @@ $academy_search_id = wp_unique_id( 'academy-course-search-' );
 		<?php if ( ! empty( $attributes['showSearch'] ) && AcademyCourseFilters::is_enabled_in_archive_settings( 'search' ) ) : ?>
 			<div class="academy-course-filters__group">
 				<label class="academy-course-filters__title" for="<?php echo esc_attr( $academy_search_id ); ?>"><?php esc_html_e( 'Search', 'academy' ); ?></label>
-				<input class="academy-course-filters__search" type="search" id="<?php echo esc_attr( $academy_search_id ); ?>" name="<?php echo esc_attr( $academy_params['search'] ); ?>" value="<?php echo esc_attr( $academy_values['search'] ); ?>" placeholder="<?php esc_attr_e( 'Search courses…', 'academy' ); ?>" />
+				<input class="academy-course-filters__search" type="search" id="<?php echo esc_attr( $academy_search_id ); ?>" name="<?php echo esc_attr( $academy_params['search'] ); ?>" value="<?php echo \Academy\Helper::esc_request_attr( $academy_values['search'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by the helper. ?>" placeholder="<?php esc_attr_e( 'Search courses…', 'academy' ); ?>" />
 			</div>
 		<?php endif; ?>
 

@@ -16,7 +16,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 		class="academy_dashboard-tabs__tab <?php echo esc_html( $academy_class ); ?>" 
 		role="presentation"
 		href="<?php echo esc_url( $academy_endpoint_url ); ?>"
-	><?php echo esc_html( $academy_menu_label ); ?></a>
+	><?php echo esc_html( $academy_menu_label ); ?><?php if ( isset( $counts[ $academy_menu_slug ] ) ) : ?>
+		<span class="academy_dashboard-tabs__count"><?php echo esc_html( (int) $counts[ $academy_menu_slug ] ); ?></span>
+	<?php endif; ?></a>
 		<?php
 		endforeach;
 	?>

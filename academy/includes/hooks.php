@@ -23,6 +23,8 @@ add_action( 'academy/templates/single_course_content', 'academy_single_course_de
 add_action( 'academy/templates/single_course_content', 'academy_single_course_benefits', 25 );
 add_action( 'academy/templates/single_course_content', 'academy_single_course_additional_info', 25 );
 add_action( 'academy/templates/single_course_content', 'academy_single_course_curriculums', 30 );
+add_action( 'academy/templates/single_course_content', 'academy_single_course_faq', 32 );
+add_action( 'wp_footer', [ \Academy\Classes\Faq::class, 'print_schema' ] );
 add_action( 'academy/templates/single_course_content', 'academy_single_course_feedback', 35 );
 add_action( 'academy/templates/single_course_content', 'academy_single_course_reviews', 40 );
 
@@ -145,6 +147,7 @@ add_action( 'academy_frontend_dashboard_students_endpoint', 'academy_frontend_da
 // Frontend Settings
 add_action( 'academy_frontend_dashboard_settings_endpoint', 'academy_frontend_dashboard_settings_page' );
 add_action( 'academy_frontend_dashboard_reset-password_endpoint', 'academy_frontend_dashboard_reset_password_page' );
+add_action( 'academy_frontend_dashboard_privacy_endpoint', 'academy_frontend_dashboard_privacy_page' );
 
 // Withdrawal
 add_action( 'academy_frontend_dashboard_withdrawal_endpoint', 'academy_frontend_dashboard_withdrawal_page' );

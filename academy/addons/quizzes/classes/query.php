@@ -444,6 +444,10 @@ class Query {
 			'quiz_proctoring_browser_lock' => (bool) get_post_meta( $ID, 'academy_quiz_browser_lock', true ),
 			'quiz_question_navigation' => self::get_quiz_question_navigation( $ID ),
 			'quiz_auto_next' => (bool) get_post_meta( $ID, 'academy_quiz_auto_next', true ),
+			// Review screen shown on Finish (answered / unanswered / flagged).
+			// On for new quizzes (form default); existing quizzes keep the old
+			// behavior until the setting is turned on.
+			'quiz_review_before_submit' => (bool) get_post_meta( $ID, 'academy_quiz_review_before_submit', true ),
 			// Full-screen quiz + attempt details on the learn page; off = inline
 			// (classic). A quiz never saved with the setting follows the site
 			// default (on for new installs, off for upgraded sites).
@@ -685,6 +689,27 @@ class Query {
 		);
 	}
 
+	/**
+	 * Save only the `attempt_info` of an attempt. Unlike quiz_attempt_insert(),
+	 * this leaves `attempt_ended_at` alone, so an edit made after the quiz was
+	 * finished doesn't change how long the attempt took.
+	 *
+	 * @param int   $attempt_id   Attempt ID.
+	 * @param array $attempt_info Full attempt info.
+	 * @return bool False only on a database error; unchanged info is a success.
+	 */
+	public static function update_quiz_attempt_info( $attempt_id, $attempt_info ) {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		return false !== $wpdb->update(
+			$wpdb->prefix . 'academy_quiz_attempts',
+			array( 'attempt_info' => wp_json_encode( $attempt_info ) ),
+			array( 'attempt_id' => $attempt_id ),
+			array( '%s' ),
+			array( '%d' )
+		);
+	}
+
 	public static function update_quiz_attempt_by_manual_review( $postarr ) {
 		if ( ! is_array( $postarr ) ) {
 			return null;
@@ -794,6 +819,10 @@ class Query {
 			$values[]     = $args['attempt_status'];
 		}
 
+		list( $filter_sql, $filter_vals ) = self::quiz_attempts_filter_sql( $args );
+		$conditions[] = $filter_sql;
+		$values       = array_merge( $values, $filter_vals );
+
 		$values[]  = $args['offset'];
 		$values[]  = $args['per_page'];
 		$condition = implode( ' ', $conditions );
@@ -824,6 +853,94 @@ class Query {
 			)
 		);
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
+
+	/**
+	 * Extra list filters (quiz, course, student, result, date range) as a
+	 * prepared-statement fragment. Used by the attempts list and its count so
+	 * the two always describe the same rows.
+	 *
+	 * @param array $args f_quiz, f_course, f_student, f_result, date_from, date_to.
+	 *
+	 * @return array{0: string, 1: array} SQL starting with " AND", and its values.
+	 */
+	public static function quiz_attempts_filter_sql( $args ) {
+		global $wpdb;
+		$table = "{$wpdb->prefix}academy_quiz_attempts";
+		$sql   = '';
+		$vals  = array();
+		$map   = array(
+			'f_quiz'    => 'quiz_id',
+			'f_course'  => 'course_id',
+			'f_student' => 'user_id',
+		);
+		foreach ( $map as $key => $column ) {
+			if ( ! empty( $args[ $key ] ) ) {
+				$sql   .= " AND {$table}.{$column} = %d";
+				$vals[] = absint( $args[ $key ] );
+			}
+		}
+		if ( ! empty( $args['f_result'] ) && in_array( $args['f_result'], array( 'passed', 'failed', 'pending' ), true ) ) {
+			$sql   .= " AND {$table}.attempt_status = %s";
+			$vals[] = $args['f_result'];
+		}
+		if ( ! empty( $args['date_from'] ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $args['date_from'] ) ) {
+			$sql   .= " AND {$table}.attempt_started_at >= %s";
+			$vals[] = $args['date_from'] . ' 00:00:00';
+		}
+		if ( ! empty( $args['date_to'] ) && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $args['date_to'] ) ) {
+			$sql   .= " AND {$table}.attempt_started_at <= %s";
+			$vals[] = $args['date_to'] . ' 23:59:59';
+		}
+		return array( $sql, $vals );
+	}
+
+	/**
+	 * How many attempts the list shows for the current user and filters:
+	 * everything for administrators, attempts on the instructor's own courses,
+	 * or just the student's own.
+	 *
+	 * @param array $args Same arguments as the list (search, attempt_status, filters).
+	 *
+	 * @return int
+	 */
+	public static function count_quiz_attempts_filtered( $args ) {
+		global $wpdb;
+		$table = "{$wpdb->prefix}academy_quiz_attempts";
+		$where = '1=1';
+		$vals  = array();
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			if ( current_user_can( 'manage_academy_instructor' ) ) {
+				$course_ids = \Academy\Helper::get_course_ids_by_instructor_id( get_current_user_id() );
+				$course_ids = array_values( array_filter( array_map( 'absint', (array) $course_ids ) ) );
+				if ( empty( $course_ids ) ) {
+					return 0;
+				}
+				$where .= ' AND ' . $table . '.course_id IN ( ' . implode( ', ', array_fill( 0, count( $course_ids ), '%d' ) ) . ' )';
+				$vals   = $course_ids;
+			} else {
+				$where .= " AND {$table}.user_id = %d";
+				$vals[] = get_current_user_id();
+			}
+		}
+		if ( ! empty( $args['search'] ) ) {
+			$where .= ' AND post.post_title LIKE %s';
+			$vals[] = '%' . $wpdb->esc_like( $args['search'] ) . '%';
+		}
+		if ( ! empty( $args['attempt_status'] ) ) {
+			$where .= " AND {$table}.attempt_status = %s";
+			$vals[] = $args['attempt_status'];
+		}
+		list( $filter_sql, $filter_vals ) = self::quiz_attempts_filter_sql( $args );
+		$where .= $filter_sql;
+		$vals   = array_merge( $vals, $filter_vals );
+
+		// $where only holds literal fragments with placeholders; every value is bound by prepare().
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter -- only literal fragments with placeholders are interpolated.
+		$sql = "SELECT COUNT({$table}.attempt_id) FROM {$table} INNER JOIN {$wpdb->posts} AS post ON post.ID = {$table}.quiz_id WHERE {$where}";
+		return (int) $wpdb->get_var( $vals ? $wpdb->prepare( $sql, $vals ) : $sql );
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter
 	}
 
 	public static function get_quiz_attempts_for_instructors( $args ) {
@@ -867,6 +984,9 @@ class Query {
 				$where   .= ' AND attempt_status = %s';
 				$values[] = $args['attempt_status'];
 			}
+			list( $filter_sql, $filter_vals ) = self::quiz_attempts_filter_sql( $args );
+			$where .= $filter_sql;
+			$values = array_merge( $values, $filter_vals );
 			$values[] = (int) $args['offset'];
 			$values[] = (int) $args['per_page'];
 

@@ -46,6 +46,16 @@ class Miscellaneous extends AbstractAjaxHandler {
 					'course_id' => 'integer',
 					'topic_type' => 'string',
 					'topic_id' => 'integer',
+					'desired_state' => 'string',
+				),
+				'capability' => 'read'
+			),
+			'mark_topic_started'        => array(
+				'callback'   => array( $this, 'mark_topic_started' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+					'topic_type' => 'string',
+					'topic_id' => 'integer',
 				),
 				'capability' => 'read'
 			),
@@ -265,7 +275,12 @@ class Miscellaneous extends AbstractAjaxHandler {
 		wp_send_json_success( $results );
 	}
 
-	public function mark_topic_complete( $payload_data ) {
+	/**
+	 * Records that the student opened a topic, so the curriculum can show
+	 * "In progress" until it is completed. Only ever adds the student's own
+	 * entry for a course they are enrolled in; it never completes anything.
+	 */
+	public function mark_topic_started( $payload_data ) {
 		$payload = Sanitizer::sanitize_payload( [
 			'course_id'  => 'integer',
 			'topic_type' => 'string',
@@ -273,8 +288,62 @@ class Miscellaneous extends AbstractAjaxHandler {
 		], $payload_data );
 
 		$course_id  = $payload['course_id'];
+		$topic_type = sanitize_key( $payload['topic_type'] );
+		$topic_id   = $payload['topic_id'];
+		$user_id    = (int) get_current_user_id();
+		if ( empty( $topic_type ) || ! $course_id || ! $topic_id || ! $user_id ) {
+			wp_send_json_error( __( 'Request is not valid.', 'academy' ) );
+		}
+
+		if ( 'academy_courses' !== get_post_type( $course_id ) || ! \Academy\Helper::is_enrolled( $course_id, $user_id ) ) {
+			wp_send_json_error( __( 'You must be enrolled in this course.', 'academy' ), 403 );
+		}
+
+		// Only topics that really belong to this course can be recorded.
+		$belongs = false;
+		foreach ( (array) \Academy\Helper::get_course_curriculum( $course_id, false ) as $curriculum ) {
+			foreach ( (array) ( $curriculum['topics'] ?? [] ) as $topic ) {
+				if ( (int) ( $topic['id'] ?? 0 ) === $topic_id && ( $topic['type'] ?? '' ) === $topic_type ) {
+					$belongs = true;
+					break 2;
+				}
+				foreach ( (array) ( $topic['topics'] ?? [] ) as $child ) {
+					if ( (int) ( $child['id'] ?? 0 ) === $topic_id && ( $child['type'] ?? '' ) === $topic_type ) {
+						$belongs = true;
+						break 3;
+					}
+				}
+			}
+		}
+		if ( ! $belongs ) {
+			wp_send_json_error( __( 'Request is not valid.', 'academy' ), 404 );
+		}
+
+		$option_name = 'academy_course_' . $course_id . '_started_topics';
+		$started     = (array) json_decode( (string) get_user_meta( $user_id, $option_name, true ), true );
+		if ( ! isset( $started[ $topic_type ][ $topic_id ] ) ) {
+			$started[ $topic_type ][ $topic_id ] = Helper::get_time();
+			update_user_meta( $user_id, $option_name, wp_json_encode( $started ) );
+		}
+
+		wp_send_json_success( [ 'started' => true ] );
+	}
+
+	public function mark_topic_complete( $payload_data ) {
+		$payload = Sanitizer::sanitize_payload( [
+			'course_id'     => 'integer',
+			'topic_type'    => 'string',
+			'topic_id'      => 'integer',
+			'desired_state' => 'string',
+		], $payload_data );
+
+		$course_id  = $payload['course_id'];
 		$topic_type = $payload['topic_type'];
 		$topic_id   = $payload['topic_id'];
+		// Optional 'complete' | 'incomplete'. Without it the call toggles. A
+		// request queued while the student was offline sends it, so replaying
+		// it can never flip a topic back.
+		$desired_state = in_array( $payload['desired_state'] ?? '', [ 'complete', 'incomplete' ], true ) ? $payload['desired_state'] : '';
 		$user_id    = (int) get_current_user_id();
 		if ( empty( $topic_type ) || ! $course_id || ! $topic_id ) {
 			wp_send_json_error( __( 'Request is not valid.', 'academy' ) );
@@ -282,6 +351,14 @@ class Miscellaneous extends AbstractAjaxHandler {
 
 		if ( ! \Academy\Helper::is_enrolled( $course_id, $user_id ) ) {
 			wp_send_json_error( __( 'You must be enrolled in this course to mark lessons as complete.', 'academy' ) );
+		}
+
+		if ( $desired_state ) {
+			$current_topics = (array) json_decode( (string) get_user_meta( $user_id, 'academy_course_' . $course_id . '_completed_topics', true ), true );
+			$already_done   = isset( $current_topics[ $topic_type ][ $topic_id ] );
+			if ( ( 'complete' === $desired_state && $already_done ) || ( 'incomplete' === $desired_state && ! $already_done ) ) {
+				wp_send_json_success( wp_json_encode( $current_topics ) );
+			}
 		}
 
 		do_action( 'academy/frontend/before_mark_topic_complete', $topic_type, $course_id, $topic_id, $user_id );

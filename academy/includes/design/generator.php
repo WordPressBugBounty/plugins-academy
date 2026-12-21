@@ -259,6 +259,7 @@ class Generator {
 			'description'       => '<!-- wp:academy/course-description /-->',
 			'benefits'          => '<!-- wp:academy/course-additional-info /-->',
 			'curriculum'        => '<!-- wp:academy/course-curriculum /-->',
+			'faq'               => '<!-- wp:academy/course-faq /-->',
 			'attachments'       => '<!-- wp:academy/course-attachments /-->',
 			'instructorProfile' => '<!-- wp:academy/course-instructor-profiles /-->',
 			'ratingSummary'     => '<!-- wp:academy/course-rating-summary /-->',

@@ -188,6 +188,36 @@ trait QuizAttemptsSchema {
 				'sanitize_callback' => 'sanitize_text_field',
 				'validate_callback' => 'rest_validate_request_arg',
 			),
+			'f_quiz'    => array(
+				'description'       => __( 'Only attempts on this quiz.', 'academy' ),
+				'type'              => 'integer',
+				'sanitize_callback' => 'absint',
+			),
+			'f_course'  => array(
+				'description'       => __( 'Only attempts in this course.', 'academy' ),
+				'type'              => 'integer',
+				'sanitize_callback' => 'absint',
+			),
+			'f_student' => array(
+				'description'       => __( 'Only attempts by this student.', 'academy' ),
+				'type'              => 'integer',
+				'sanitize_callback' => 'absint',
+			),
+			'f_result'  => array(
+				'description'       => __( 'Only attempts with this result.', 'academy' ),
+				'type'              => 'string',
+				'enum'              => array( 'passed', 'failed', 'pending' ),
+			),
+			'date_from' => array(
+				'description'       => __( 'Only attempts started on or after this date (Y-m-d).', 'academy' ),
+				'type'              => 'string',
+				'sanitize_callback' => 'sanitize_text_field',
+			),
+			'date_to'   => array(
+				'description'       => __( 'Only attempts started on or before this date (Y-m-d).', 'academy' ),
+				'type'              => 'string',
+				'sanitize_callback' => 'sanitize_text_field',
+			),
 		);
 	}
 }

@@ -15,7 +15,7 @@ trait Student {
 	 * @param int    $course_id      Restrict to students enrolled in this course.
 	 * @return array{0:string,1:array} Fragment SQL and values.
 	 */
-	private static function student_query_parts( $search_keyword, $course_id ) {
+	private static function student_query_parts( $search_keyword, $course_id, $date_from = '', $date_to = '' ) {
 		global $wpdb;
 		$values = array();
 		$join   = '';
@@ -39,13 +39,23 @@ trait Student {
 			array_push( $values, $like, $like, $like );
 		}
 
+		// Registered date range (the list's date filter).
+		if ( $date_from ) {
+			$where   .= " AND {$wpdb->users}.user_registered >= %s";
+			$values[] = (string) $date_from;
+		}
+		if ( $date_to ) {
+			$where   .= " AND {$wpdb->users}.user_registered <= %s";
+			$values[] = (string) $date_to;
+		}
+
 		return array( $join . $where, $values );
 	}
 
-	public static function get_all_students( $offset = 0, $per_page = 10, $search_keyword = '', $course_id = 0 ) {
+	public static function get_all_students( $offset = 0, $per_page = 10, $search_keyword = '', $course_id = 0, $date_from = '', $date_to = '' ) {
 		global $wpdb;
 
-		list( $condition, $values ) = self::student_query_parts( $search_keyword, $course_id );
+		list( $condition, $values ) = self::student_query_parts( $search_keyword, $course_id, $date_from, $date_to );
 		$values[]                   = (int) $offset;
 		$values[]                   = (int) $per_page;
 
@@ -71,10 +81,10 @@ trait Student {
 	 * @param string $search_keyword
 	 * @param int    $course_id
 	 */
-	public static function get_all_students_count( $search_keyword = '', $course_id = 0 ) {
+	public static function get_all_students_count( $search_keyword = '', $course_id = 0, $date_from = '', $date_to = '' ) {
 		global $wpdb;
 
-		list( $condition, $values ) = self::student_query_parts( $search_keyword, $course_id );
+		list( $condition, $values ) = self::student_query_parts( $search_keyword, $course_id, $date_from, $date_to );
 
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPressVIPMinimum.Variables.RestrictedVariables.user_meta__wpdb__users, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $condition only holds literal fragments with placeholders (see student_query_parts()); reporting JOIN on users/usermeta that get_users() cannot express.
 		return (int) $wpdb->get_var(
@@ -145,7 +155,7 @@ trait Student {
 				$course_data = [];
 				foreach ( $courses as $course ) {
 					$course_data[ $course->ID ] = [
-						'title'                => html_entity_decode( get_the_title( $course->ID ) ),
+						'title'                => \Academy\Helper::decode_title_text( get_the_title( $course->ID ) ),
 						'permalink'            => get_the_permalink( $course->ID ),
 						'drip_content_enabled' => (bool) get_post_meta( $course->ID, 'academy_course_drip_content_enabled', true ),
 						'drip_content_type'    => (string) get_post_meta( $course->ID, 'academy_course_drip_content_type', true ),
@@ -333,7 +343,7 @@ trait Student {
 		$total_completed_topics = \Academy\Helper::get_total_number_of_completed_course_topics_by_course_and_student_id( $course_id, $student_id );
 		$percentage              = \Academy\Helper::calculate_percentage( $course_curriculums['total_topics'], $total_completed_topics );
 		$response = [
-			'title' => html_entity_decode( get_the_title() ),
+			'title' => \Academy\Helper::decode_title_text( get_the_title() ),
 			'date'  => $enrolled->post_date,
 			'number_of_lessons'          => $course_curriculums['total_lessons'],
 			'number_of_quizzes'          => $course_curriculums['total_quizzes'],

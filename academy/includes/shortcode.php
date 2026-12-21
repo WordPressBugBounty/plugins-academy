@@ -29,6 +29,7 @@ class Shortcode {
 		new Shortcode\AcademyPPT();
 		new Shortcode\AcademyDoc();
 		new Shortcode\AcademyXls();
+		new Shortcode\AcademyAudio();
 		new Shortcode\AcademyLogin();
 		new Shortcode\AcademySearch();
 		new Shortcode\AcademyCourseFilters();
@@ -39,6 +40,7 @@ class Shortcode {
 		new Shortcode\AcademyTabs();
 		new Shortcode\AcademyCourseEnrollWidget();
 		new Shortcode\AcademySingleCourse();
+		new Shortcode\AcademyCourseFaq();
 		new Shortcode\AcademyCourseInstructors();
 		new Shortcode\AcademyEnrolledCourses();
 

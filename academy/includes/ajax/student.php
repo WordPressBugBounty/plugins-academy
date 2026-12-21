@@ -22,6 +22,8 @@ class Student extends AbstractAjaxHandler {
 					'per_page' => 'integer',
 					'search' => 'string',
 					'course_id' => 'integer',
+					'date_from' => 'string',
+					'date_to' => 'string',
 				),
 			),
 			'remove_student' => array(
@@ -36,6 +38,9 @@ class Student extends AbstractAjaxHandler {
 					'page' => 'integer',
 					'per_page' => 'integer',
 					'search' => 'string',
+					'course_id' => 'integer',
+					'date_from' => 'string',
+					'date_to' => 'string',
 				),
 				'capability' => 'manage_academy_instructor'
 			),
@@ -63,6 +68,8 @@ class Student extends AbstractAjaxHandler {
 			'per_page' => 'integer',
 			'search' => 'string',
 			'course_id' => 'integer',
+			'date_from' => 'string',
+			'date_to' => 'string',
 		], $payload_data );
 
 		$page      = ( isset( $payload['page'] ) ? $payload['page'] : 1 );
@@ -74,8 +81,11 @@ class Student extends AbstractAjaxHandler {
 		// A search keyword or a course filter narrows the set, so the total the
 		// list paginates against has to reflect that filter, not the site-wide
 		// student count.
-		if ( $course_id || '' !== $search ) {
-			$total_students = \Academy\Helper::get_all_students_count( $search, $course_id );
+		$date_from = isset( $payload['date_from'] ) ? sanitize_text_field( str_replace( 'T', ' ', $payload['date_from'] ) ) : '';
+		$date_to   = isset( $payload['date_to'] ) ? sanitize_text_field( str_replace( 'T', ' ', $payload['date_to'] ) ) : '';
+
+		if ( $course_id || '' !== $search || $date_from || $date_to ) {
+			$total_students = \Academy\Helper::get_all_students_count( $search, $course_id, $date_from, $date_to );
 		} else {
 			$Analytics      = new \Academy\Classes\Analytics();
 			$total_students = $Analytics->get_total_number_of_students();
@@ -84,7 +94,7 @@ class Student extends AbstractAjaxHandler {
 		// Set the x-wp-total header
 		header( 'x-wp-total: ' . $total_students );
 
-		$students = \Academy\Helper::get_all_students( $offset, $per_page, $search, $course_id );
+		$students = \Academy\Helper::get_all_students( $offset, $per_page, $search, $course_id, $date_from, $date_to );
 		$students = \Academy\Helper::prepare_get_all_students_response( $students );
 		wp_send_json_success( $students );
 		wp_die();
@@ -111,11 +121,83 @@ class Student extends AbstractAjaxHandler {
 		wp_send_json_error( __( 'Something Wrong! Try again', 'academy' ) );
 	}
 
+	/**
+	 * Narrow an instructor's students by a course they are enrolled in and a
+	 * registered date range (the frontend list's filter).
+	 *
+	 * @param int[]  $student_ids Student ids of the instructor.
+	 * @param array  $payload     Request payload.
+	 * @return int[]
+	 */
+	private function filter_student_ids( $student_ids, $payload ) {
+		global $wpdb;
+		$student_ids = array_values( array_unique( array_map( 'intval', $student_ids ) ) );
+		$course_id   = isset( $payload['course_id'] ) ? (int) $payload['course_id'] : 0;
+		$date_from   = isset( $payload['date_from'] ) ? sanitize_text_field( str_replace( 'T', ' ', $payload['date_from'] ) ) : '';
+		$date_to     = isset( $payload['date_to'] ) ? sanitize_text_field( str_replace( 'T', ' ', $payload['date_to'] ) ) : '';
+		if ( ! $student_ids || ( ! $course_id && ! $date_from && ! $date_to ) ) {
+			return $student_ids;
+		}
+
+		$in = implode( ',', $student_ids ); // Integers only.
+
+		if ( $course_id ) {
+			// Enrollment in someone else's course is not this instructor's to see.
+			// The student list counts the course author too, so the filter has to.
+			if ( ! current_user_can( 'manage_options' )
+				&& ! \Academy\Helper::is_instructor_of_this_course( get_current_user_id(), $course_id )
+				&& get_current_user_id() !== (int) get_post_field( 'post_author', $course_id ) ) {
+				return array();
+			}
+			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $in holds integer ids only.
+			$enrolled = $wpdb->get_col(
+				$wpdb->prepare(
+					"SELECT DISTINCT post_author FROM {$wpdb->posts} WHERE post_type = %s AND post_parent = %d AND post_author IN ( {$in} )",
+					'academy_enrolled',
+					$course_id
+				)
+			);
+			// phpcs:enable
+			$student_ids = array_values( array_intersect( $student_ids, array_map( 'intval', $enrolled ) ) );
+			if ( ! $student_ids ) {
+				return array();
+			}
+			$in = implode( ',', $student_ids );
+		}
+
+		if ( $date_from || $date_to ) {
+			$where  = array();
+			$values = array();
+			if ( $date_from ) {
+				$where[]  = 'user_registered >= %s';
+				$values[] = $date_from;
+			}
+			if ( $date_to ) {
+				$where[]  = 'user_registered <= %s';
+				$values[] = $date_to;
+			}
+			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- $in holds integer ids only; the date conditions are literals with placeholders.
+			$ids = $wpdb->get_col(
+				$wpdb->prepare(
+					"SELECT ID FROM {$wpdb->users} WHERE ID IN ( {$in} ) AND " . implode( ' AND ', $where ),
+					$values
+				)
+			);
+			// phpcs:enable
+			$student_ids = array_values( array_intersect( $student_ids, array_map( 'intval', $ids ) ) );
+		}
+
+		return $student_ids;
+	}
+
 	public function get_students( $payload_data ) {
 		$payload = Sanitizer::sanitize_payload([
 			'page' => 'integer',
 			'per_page' => 'integer',
-			'search' => 'string'
+			'search' => 'string',
+			'course_id' => 'integer',
+			'date_from' => 'string',
+			'date_to' => 'string',
 		], $payload_data );
 
 		$page     = ( isset( $payload['page'] ) ? $payload['page'] : 1 );
@@ -124,6 +206,7 @@ class Student extends AbstractAjaxHandler {
 		$offset   = ( $page - 1 ) * $per_page;
 
 		$student_ids = \Academy\Helper::get_total_students_by_instructor( get_current_user_id(), $offset, $per_page, $search );
+		$student_ids = $this->filter_student_ids( (array) $student_ids, $payload );
 		$student_data = \Academy\Helper::prepare_get_all_students_response( $student_ids, get_current_user_id() );
 		// Set the x-wp-total header
 		header( 'x-wp-total: ' . count( $student_ids ) );

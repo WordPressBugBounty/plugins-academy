@@ -132,6 +132,10 @@ class Base {
 			'is_enabled_course_share' => true,
 			'is_enabled_course_wishlist' => true,
 			'is_enabled_course_review' => true,
+			// Course FAQ. `course_faq_mode`: 'global' has the FAQ group library
+			// (shown by rule), 'course_only' has questions per course only.
+			'is_enabled_course_faq' => true,
+			'course_faq_mode' => 'global',
 			'is_enabled_course_popup_review' => false,
 			'minimum_course_completion_on_review' => 0,
 			'is_enabled_course_coming_soon' => false,
@@ -187,8 +191,6 @@ class Base {
 			'woo_order_auto_complete' => false,
 			'woo_order_auto_complete_status' =>
 			[
-				'on-hold',
-				'pending',
 				'processing',
 				'completed'
 			],

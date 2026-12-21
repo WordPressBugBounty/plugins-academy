@@ -302,6 +302,10 @@ class Lessons extends \WP_REST_Controller {
 		}
 		try {
 			$lesson = LessonApi::get_by_id( $ID, false, $author_id );
+			$locked = $this->drip_lock_error( $lesson->get_data(), (int) $request->get_param( 'course_id' ), $ID );
+			if ( $locked ) {
+				return $locked;
+			}
 			$response = $this->rest_prepare_item( $lesson->get_data(), $request );
 			return rest_ensure_response( $response );
 		} catch ( Throwable $e ) {
@@ -326,6 +330,10 @@ class Lessons extends \WP_REST_Controller {
 
 		try {
 			$lesson = LessonApi::get_by_id( $ID, false, null, 'publish' );
+			$locked = $this->drip_lock_error( $lesson->get_data(), absint( $request->get_param( 'course_id' ) ), $ID );
+			if ( $locked ) {
+				return $locked;
+			}
 			$response = $this->rest_prepare_item( $lesson->get_data(), $request );
 			return rest_ensure_response( $response );
 		} catch ( Throwable $e ) {
@@ -335,6 +343,33 @@ class Lessons extends \WP_REST_Controller {
 				[ 'status' => 404 ]
 			);
 		}
+	}
+
+	/**
+	 * A WP_Error when content drip (Academy Pro) still locks the lesson for the
+	 * learner, the same rule the AJAX lesson endpoint applies. Administrators
+	 * and instructors are never locked out of their own content.
+	 *
+	 * @param array $lesson    Lesson data.
+	 * @param int   $course_id Course the lesson is opened from.
+	 * @param int   $lesson_id Lesson ID.
+	 * @return \WP_Error|null
+	 */
+	protected function drip_lock_error( $lesson, $course_id, $lesson_id ) {
+		// Only administrators and the instructors of this course are exempt; an
+		// instructor of some other course is a learner here and gets locked like one.
+		if ( ! $course_id || current_user_can( 'manage_options' ) || \Academy\Helper::is_instructor_of_this_course( get_current_user_id(), (int) $course_id ) ) {
+			return null;
+		}
+		$lock = apply_filters( 'academy/lesson/drip_lock', false, $lesson, $course_id, $lesson_id );
+		if ( ! $lock ) {
+			return null;
+		}
+		return new \WP_Error(
+			'academy_lesson_locked',
+			is_array( $lock ) && ! empty( $lock['message'] ) ? $lock['message'] : esc_html__( 'This lesson is not available yet.', 'academy' ),
+			[ 'status' => 403 ]
+		);
 	}
 
 	/**
@@ -517,7 +552,7 @@ class Lessons extends \WP_REST_Controller {
 		if ( isset( $schema['properties']['lesson_content'] ) ) {
 			$data['lesson_content'] = [
 				'raw' => stripslashes( $lesson['lesson_content'] ),
-				'rendered' => \Academy\Helper::kses_rendered( \Academy\Helper::get_content_html( stripslashes( $lesson['lesson_content'] ) ) ),
+				'rendered' => \Academy\Helper::kses_author_content( \Academy\Helper::get_content_html( stripslashes( $lesson['lesson_content'] ) ), (int) ( $lesson['lesson_author'] ?? 0 ) ),
 			];
 		}
 
@@ -545,14 +580,14 @@ class Lessons extends \WP_REST_Controller {
 		}
 
 		if ( isset( $schema['properties']['meta'] ) ) {
-			$data['meta'] = $this->rest_prepare_meta_item( $lesson['meta'], $request );
+			$data['meta'] = $this->rest_prepare_meta_item( $lesson['meta'], $request, $lesson );
 
 		}
 
 		return apply_filters( 'academy/api/lesson/rest_prepare_item', (array) $data, $request, $schema );
 	}
 
-	protected function rest_prepare_meta_item( $lesson_meta, $request ) {
+	protected function rest_prepare_meta_item( $lesson_meta, $request, $lesson = [] ) {
 		$data = new \stdClass();
 		$schema = $this->get_public_item_schema();
 		$schema = $schema['properties'];
@@ -577,7 +612,40 @@ class Lessons extends \WP_REST_Controller {
 			$data->video_rules = $lesson_meta['video_rules'] ?? null;
 		}
 
+		if ( isset( $schema['meta']['properties']['content_layout'] ) ) {
+			$data->content_layout = $lesson_meta['content_layout'] ?? 'standard';
+		}
+
+		// The authoring form needs the answers, but students read this route too.
+		// Anyone who does not teach the lesson gets the answer-free copy.
+		if ( isset( $schema['meta']['properties']['practice_questions'] ) ) {
+			$questions                = $lesson_meta['practice_questions'] ?? [];
+			$data->practice_questions = $this->can_see_practice_answers( $lesson )
+				? $questions
+				: \Academy\Classes\PracticeQuiz::public_view( $questions );
+		}
+
 		return apply_filters( 'academy/api/lesson/rest_prepare_meta_item', (array) $data, $lesson_meta, $request, $schema );
+	}
+
+	/**
+	 * Administrators, the lesson's author and instructors of a course that
+	 * contains it may see practice answers. Being an instructor elsewhere is
+	 * not enough: such a user can still open a lesson as a student.
+	 *
+	 * @param array $lesson Lesson data.
+	 * @return bool
+	 */
+	protected function can_see_practice_answers( array $lesson ): bool {
+		if ( current_user_can( 'manage_options' ) ) {
+			return true;
+		}
+		if ( empty( $lesson['ID'] ) || ! current_user_can( 'manage_academy_instructor' ) ) {
+			return false;
+		}
+
+		return (int) ( $lesson['lesson_author'] ?? 0 ) === get_current_user_id()
+			|| null === $this->resolve_lesson_author_restriction( (int) $lesson['ID'] );
 	}
 
 	protected function prepare_item_for_database( $request ) {
@@ -710,6 +778,18 @@ class Lessons extends \WP_REST_Controller {
 		if ( ! empty( $schema['meta']['properties']['video_rules'] ) && isset( $request['meta']['video_rules'] ) ) {
 			if ( is_array( $request['meta']['video_rules'] ) ) {
 				$lesson_meta->video_rules = $request['meta']['video_rules'];
+			}
+		}
+
+		if ( ! empty( $schema['meta']['properties']['content_layout'] ) && isset( $request['meta']['content_layout'] ) ) {
+			if ( is_string( $request['meta']['content_layout'] ) ) {
+				$lesson_meta->content_layout = $request['meta']['content_layout'];
+			}
+		}
+
+		if ( ! empty( $schema['meta']['properties']['practice_questions'] ) && isset( $request['meta']['practice_questions'] ) ) {
+			if ( is_array( $request['meta']['practice_questions'] ) ) {
+				$lesson_meta->practice_questions = $request['meta']['practice_questions'];
 			}
 		}
 

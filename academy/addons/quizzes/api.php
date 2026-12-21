@@ -204,6 +204,10 @@ class API extends Controller {
 			return false;
 		}
 
+		if ( $this->quiz_drip_lock( $question_quiz_id, $course_id ) ) {
+			return false;
+		}
+
 		return current_user_can( 'manage_options' )
 			|| Helper::is_instructor_of_this_course( $user_id, $course_id )
 			|| Helper::is_enrolled( $course_id, $user_id )
@@ -220,7 +224,7 @@ class API extends Controller {
 		return $item;
 	}
 	public function decode_special_characters_from_title( $item, $post, $request ) {
-		$item->data['title']['rendered'] = html_entity_decode( $item->data['title']['rendered'] );
+		$item->data['title']['rendered'] = \Academy\Helper::decode_title_text( $item->data['title']['rendered'] );
 		return $item;
 	}
 
@@ -236,6 +240,10 @@ class API extends Controller {
 		$has_permission = Helper::has_permission_to_access_curriculum( $course_id, $user_id, $quiz_id, 'quiz' );
 
 		if ( $has_permission ) {
+			$lock = $this->quiz_drip_lock( (int) $quiz_id, (int) $course_id );
+			if ( $lock ) {
+				return new Response( array( 'error' => is_array( $lock ) && ! empty( $lock['message'] ) ? $lock['message'] : esc_html__( 'This quiz is not available yet.', 'academy' ) ), 403 );
+			}
 			do_action( 'academy_quizzes/before_render_quiz', $course_id, $quiz_id, $user_id );
 			$question_order = get_post_meta( $quiz_id, 'academy_quiz_questions_order', true );
 			// A quiz whose Settings step was never saved has no order; the form
@@ -317,7 +325,7 @@ class API extends Controller {
 		$user_id = get_current_user_id();
 
 		// Permission check.
-		if ( ! $this->can_attempt_quiz( $user_id, $course_id ) ) {
+		if ( ! $this->can_attempt_quiz( $user_id, $course_id ) || $this->quiz_drip_lock( $quiz_id, $course_id ) ) {
 			return new Response(
 				array( 'error' => esc_html__( 'Access Denied', 'academy' ) ),
 				403
@@ -475,6 +483,21 @@ class API extends Controller {
 		Query::update_quiz_attempt_resume_info( $attempt_id, $resume_partial );
 
 		return new Response( array( 'success' => true ), 200 );
+	}
+
+	/**
+	 * Whether content drip (Academy Pro) still locks this quiz for the current
+	 * user. Administrators and the course's own instructors are never locked out.
+	 *
+	 * @param int $quiz_id   Quiz ID.
+	 * @param int $course_id Course ID.
+	 * @return array|false ['message' => string] when locked.
+	 */
+	protected function quiz_drip_lock( $quiz_id, $course_id ) {
+		if ( ! $quiz_id || ! $course_id || current_user_can( 'manage_options' ) || Helper::is_instructor_of_this_course( get_current_user_id(), (int) $course_id ) ) {
+			return false;
+		}
+		return apply_filters( 'academy/quiz/drip_lock', false, (int) $quiz_id, (int) $course_id );
 	}
 
 	private function can_attempt_quiz( $user_id, $course_id ) {

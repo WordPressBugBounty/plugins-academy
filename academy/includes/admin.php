@@ -15,6 +15,7 @@ class Admin {
 		Admin\Notices::init();
 		Admin\Setup::init();
 		Admin\Export::init();
+		Admin\CourseReviews::init();
 		$self->dispatch_hooks();
 	}
 	public function dispatch_hooks() {

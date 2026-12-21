@@ -27,7 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 		}
 	}
 	?>
-	<h4 class="academy-course__title"><a href="<?php echo esc_url( get_the_permalink() ); ?>"><?php the_title(); ?></a></h4>
+	<h4 class="academy-course__title"><a href="<?php echo esc_url( get_the_permalink() ); ?>"><?php echo esc_html( get_the_title() ); ?></a></h4>
 		<?php if ( $academy_enable_course_excerpt ) { ?>
 			<div class="academy-entry-content">
 				<?php

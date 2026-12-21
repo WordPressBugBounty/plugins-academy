@@ -155,10 +155,64 @@ class LearnPage {
 	public static function enqueue_styles() {
 		if ( self::is_request() ) {
 			wp_enqueue_style( 'academy-learn-page-style' );
+			// In the head, not in the block's markup: the learn page template
+			// filters that and drops style tags from it.
+			$colors_css = self::colors_css();
+			if ( '' !== $colors_css ) {
+				wp_add_inline_style( 'academy-learn-page-style', $colors_css );
+			}
 			// Before the head prints the import map, so the page can load the
 			// router when a student moves to another topic.
 			wp_enqueue_script_module( 'academy-learn-page-view-script-module' );
+			self::enqueue_restore_script();
 		}
+	}
+
+	/**
+	 * Load the script that puts a learner's saved colour mode and content width
+	 * back before the page is painted. A file, because the learn page template
+	 * drops inline scripts.
+	 *
+	 * @return void
+	 */
+	public static function enqueue_restore_script() {
+		wp_enqueue_script(
+			'academy-learn-page-restore',
+			ACADEMY_ASSETS_URI . 'js/learn-page-restore.js',
+			[],
+			filemtime( ACADEMY_ASSETS_DIR_PATH . 'js/learn-page-restore.js' ),
+			false
+		);
+	}
+
+	/**
+	 * The colours set on Customize → Learn Page, for light and dark mode, as the
+	 * CSS variables the learn page blocks read.
+	 *
+	 * @return string CSS; empty when no colour is set.
+	 */
+	public static function colors_css() {
+		$selectors = [
+			'light' => '.academy-learn',
+			'dark'  => '.academy-learn[data-academy-user-theme="dark"]',
+		];
+		$colors    = LearnPage\Settings::get()['colors'];
+		$css       = '';
+		foreach ( $selectors as $mode => $selector ) {
+			$vars = '';
+			foreach ( $colors[ $mode ] as $key => $value ) {
+				if ( '' !== $value ) {
+					$vars .= sprintf( '--academy-learn-%s-color:%s;', $key, $value );
+				}
+			}
+			if ( '' !== $vars ) {
+				// Only hex colours reach here (Settings::colors()); esc_css() is
+				// a guard if another variable type is added.
+				$css .= $selector . '{' . Helper::esc_css( $vars ) . '}';
+			}
+		}
+
+		return $css;
 	}
 
 	/**

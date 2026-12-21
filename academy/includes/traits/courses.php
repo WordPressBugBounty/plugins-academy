@@ -923,6 +923,22 @@ trait Courses {
 		return $course_exists > 0 ? true : false;
 	}
 
+	/**
+	 * A post/term title as plain text for a JSON payload.
+	 *
+	 * Admin lists show these titles through dangerouslySetInnerHTML, so a
+	 * decoded "&lt;img onerror=...&gt;" would become live markup. Decode the
+	 * entities (so "&amp;" reads as "&") and then drop any tags that the
+	 * decoding produced.
+	 *
+	 * @param string $text Title as stored or as filtered for display.
+	 * @return string
+	 */
+	public static function decode_title_text( $text ) {
+		$text = html_entity_decode( (string) $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		return wp_strip_all_tags( $text );
+	}
+
 	public static function is_academy_order( $order_id ) {
 		return get_post_meta( $order_id, 'is_academy_order_for_course', true );
 	}
@@ -1764,6 +1780,8 @@ trait Courses {
 		$is_enrolled         = Helper::is_enrolled( $course_id, $user_id );
 		$curriculums = get_post_meta( $course_id, 'academy_course_curriculum', true );
 		$completed_topics = $complete_status ? json_decode( get_user_meta( $user_id, 'academy_course_' . $course_id . '_completed_topics', true ), true ) : [];
+		// Topics the student opened (see Ajax\Miscellaneous::mark_topic_started).
+		$started_topics = ( $complete_status && $user_id ) ? json_decode( (string) get_user_meta( $user_id, 'academy_course_' . $course_id . '_started_topics', true ), true ) : [];
 
 		$results    = [];
 		if ( is_array( $curriculums ) ) {
@@ -1805,6 +1823,7 @@ trait Courses {
 
 						if ( $complete_status ) {
 							$topic['is_completed'] = ( isset( $completed_topics[ $topic['type'] ][ $topic_id ] ) ? $completed_topics[ $topic['type'] ][ $topic_id ] : '' );
+							$topic['is_started']   = isset( $started_topics[ $topic['type'] ][ $topic_id ] );
 						}
 
 						if ( $is_public || $is_enrolled ) {
@@ -1843,6 +1862,7 @@ trait Courses {
 								}
 								if ( $complete_status ) {
 									$child_topic['is_completed'] = ( isset( $completed_topics[ $child_topic['type'] ][ $child_topic['id'] ] ) ? $completed_topics[ $child_topic['type'] ][ $child_topic['id'] ] : '' );
+									$child_topic['is_started']   = isset( $started_topics[ $child_topic['type'] ][ $child_topic['id'] ] );
 								}
 
 								if ( $is_public || $is_enrolled ) {

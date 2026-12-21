@@ -89,6 +89,26 @@ trait Sanitizer {
 	}
 
 	/**
+	 * How the lesson text is laid out on the learn page.
+	 *
+	 * @param mixed $value 'standard', 'tabs' or 'slides'.
+	 * @return string
+	 */
+	public function sanitize_content_layout( $value ) {
+		return in_array( $value, [ 'tabs', 'slides' ], true ) ? $value : 'standard';
+	}
+
+	/**
+	 * Ungraded practice questions placed inside the lesson text.
+	 *
+	 * @param mixed $value JSON string or array of questions.
+	 * @return array
+	 */
+	public function sanitize_practice_questions( $value ) {
+		return \Academy\Classes\PracticeQuiz::sanitize( $value );
+	}
+
+	/**
 	 * Lesson attachment IDs (Multimedia Attachment add-on). Stored as a JSON
 	 * list; always handed back as a clean list of unique attachment IDs.
 	 *

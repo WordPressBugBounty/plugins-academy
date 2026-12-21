@@ -18,6 +18,49 @@ class State {
 	const STORE = 'academy/learn';
 
 	/**
+	 * Use a block's own content width in place of the site setting.
+	 *
+	 * @param string $width Content width.
+	 *
+	 * @return void
+	 */
+	public static function set_width( $width ) {
+		wp_interactivity_state(
+			self::STORE,
+			[
+				'width'      => $width,
+				'widthLabel' => self::width_label( $width ),
+			]
+		);
+	}
+
+	/**
+	 * Content width names.
+	 *
+	 * @return array
+	 */
+	private static function widths() {
+		return [
+			'standard' => __( 'Standard', 'academy' ),
+			'wide'     => __( 'Wide', 'academy' ),
+			'focused'  => __( 'Focused', 'academy' ),
+		];
+	}
+
+	/**
+	 * Label of the content width button.
+	 *
+	 * @param string $width Content width.
+	 *
+	 * @return string
+	 */
+	private static function width_label( $width ) {
+		$widths = self::widths();
+		/* translators: %s: content width, e.g. Wide. */
+		return sprintf( __( 'Content width: %s', 'academy' ), $widths[ $width ] ?? $width );
+	}
+
+	/**
 	 * Set the state once per request.
 	 *
 	 * @return void
@@ -50,11 +93,7 @@ class State {
 			&& (bool) Helper::get_settings( 'is_enabled_course_review', true )
 			&& ! get_post_meta( $learn['courseId'], 'academy_is_disabled_course_review', true )
 			&& ( $learn['enrolled'] || current_user_can( 'manage_options' ) );
-		$widths   = [
-			'standard' => __( 'Standard', 'academy' ),
-			'wide'     => __( 'Wide', 'academy' ),
-			'focused'  => __( 'Focused', 'academy' ),
-		];
+		$widths   = self::widths();
 
 		wp_interactivity_state(
 			self::STORE,
@@ -96,8 +135,7 @@ class State {
 				'progressLabel'   => sprintf( __( 'Course progress: %d%%', 'academy' ), $learn['percent'] ),
 				'progressOffset'  => number_format( 2 * M_PI * 15 * ( 1 - $learn['percent'] / 100 ), 2, '.', '' ),
 				'sidebarInert'    => false,
-				/* translators: %s: content width, e.g. Wide. */
-				'widthLabel'      => sprintf( __( 'Content width: %s', 'academy' ), $widths[ $settings['width'] ] ?? $settings['width'] ),
+				'widthLabel'      => self::width_label( $settings['width'] ),
 				'canReview'       => $can && $learn['percent'] >= $minimum,
 				'isCurrent'       => static function () use ( $learn ) {
 					$context = wp_interactivity_get_context( self::STORE );

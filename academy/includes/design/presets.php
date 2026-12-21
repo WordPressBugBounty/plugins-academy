@@ -61,7 +61,7 @@ class Presets {
 					'single'  => [
 						'sidebar'  => 'right',
 						'sections' => self::sections(
-							[ 'media', 'title', 'meta', 'description', 'curriculum', 'reviews' ]
+							[ 'media', 'title', 'meta', 'description', 'curriculum', 'faq', 'reviews' ]
 						),
 					],
 					'style'   => [
@@ -90,7 +90,7 @@ class Presets {
 					'single'  => [
 						'sidebar'  => 'right',
 						'sections' => self::sections(
-							[ 'media', 'categories', 'title', 'meta', 'description', 'benefits', 'curriculum', 'instructorProfile', 'ratingSummary', 'reviews', 'reviewForm' ]
+							[ 'media', 'categories', 'title', 'meta', 'description', 'benefits', 'curriculum', 'faq', 'instructorProfile', 'ratingSummary', 'reviews', 'reviewForm' ]
 						),
 					],
 					'style'   => [
@@ -119,7 +119,7 @@ class Presets {
 					'single'  => [
 						'sidebar'  => 'right',
 						'sections' => self::sections(
-							[ 'media', 'categories', 'title', 'meta', 'description', 'benefits', 'curriculum', 'attachments', 'instructorProfile', 'ratingSummary', 'reviewForm', 'reviews' ]
+							[ 'media', 'categories', 'title', 'meta', 'description', 'benefits', 'curriculum', 'faq', 'attachments', 'instructorProfile', 'ratingSummary', 'reviewForm', 'reviews' ]
 						),
 					],
 					'style'   => [
@@ -146,7 +146,7 @@ class Presets {
 					'single'  => [
 						'sidebar'  => 'right',
 						'sections' => self::sections(
-							[ 'media', 'title', 'meta', 'benefits', 'description', 'curriculum', 'instructorProfile', 'ratingSummary', 'reviews' ]
+							[ 'media', 'title', 'meta', 'benefits', 'description', 'curriculum', 'faq', 'instructorProfile', 'ratingSummary', 'reviews' ]
 						),
 					],
 					'style'   => [
@@ -173,7 +173,7 @@ class Presets {
 					'single'  => [
 						'sidebar'  => 'right',
 						'sections' => self::sections(
-							[ 'media', 'title', 'meta', 'description', 'benefits', 'curriculum', 'attachments', 'instructorProfile' ]
+							[ 'media', 'title', 'meta', 'description', 'benefits', 'curriculum', 'faq', 'attachments', 'instructorProfile' ]
 						),
 					],
 					'style'   => [

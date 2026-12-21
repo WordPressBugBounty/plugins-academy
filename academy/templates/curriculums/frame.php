@@ -23,7 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 <meta charset="<?php bloginfo( 'charset' ); ?>">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <?php wp_head(); ?>
-<?php academy_print_inline_style( 'academy-curriculum-frame', 'html,body{margin:0;background:transparent}body{padding:0}.academy-curriculum-frame__body{padding:0}' ); ?>
+<?php academy_print_inline_style( 'academy-curriculum-frame', 'html,body{margin:0;background:transparent}body{padding:0}.academy-curriculum-frame__body{padding:0;display:flow-root}.academy-curriculum-frame__body>:first-child{margin-top:0}.academy-curriculum-frame__body>:last-child{margin-bottom:0}' ); ?>
 </head>
 <body <?php body_class( 'academy-curriculum-frame' ); ?>>
 <div class="academy-curriculum-frame__body">

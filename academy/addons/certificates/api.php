@@ -174,7 +174,7 @@ class API extends \WP_REST_Controller {
 	}
 
 	public function decode_title_special_characters( $item, $post, $request ) {
-		$item->data['title']['rendered'] = html_entity_decode( $item->data['title']['rendered'] );
+		$item->data['title']['rendered'] = \Academy\Helper::decode_title_text( $item->data['title']['rendered'] );
 		return $item;
 	}
 }

@@ -9,6 +9,11 @@ use Academy\Admin\Settings\Base as BaseSettings;
 
 class Bootstrap {
 
+	/**
+	 * What the player can show as a watermark.
+	 */
+	const WATERMARK_TYPES = [ 'disabled', 'email', 'display_name', 'user_id' ];
+
 	public static function init(): void {
 		add_filter( 'academy/admin/settings/base_default_data', [ __CLASS__, 'add_defaults' ] );
 		add_filter( 'academy/admin/settings/sanitize_payload', [ __CLASS__, 'add_sanitize_rules' ] );
@@ -31,6 +36,7 @@ class Bootstrap {
 		$defaults['gumlet_token_expiry']       = 3600;
 		$defaults['gumlet_signed_url_enabled'] = false;
 		$defaults['gumlet_token_secret']       = '';
+		$defaults['gumlet_watermark_type']     = 'disabled';
 
 		return $defaults;
 	}
@@ -40,6 +46,7 @@ class Bootstrap {
 		$rules['gumlet_collection_id']     = 'string';
 		$rules['gumlet_token_expiry']      = 'integer';
 		$rules['gumlet_signed_url_enabled'] = 'boolean';
+		$rules['gumlet_watermark_type']    = 'string';
 		return $rules;
 	}
 
@@ -49,6 +56,9 @@ class Bootstrap {
 		$data['gumlet_collection_id']     = sanitize_text_field( $payload['gumlet_collection_id'] ?? $defaults['gumlet_collection_id'] );
 		$data['gumlet_token_expiry']      = absint( $payload['gumlet_token_expiry'] ?? $defaults['gumlet_token_expiry'] );
 		$data['gumlet_signed_url_enabled'] = $payload['gumlet_signed_url_enabled'] ?? $defaults['gumlet_signed_url_enabled'];
+
+		$watermark_type = $payload['gumlet_watermark_type'] ?? $existing['gumlet_watermark_type'] ?? $defaults['gumlet_watermark_type'];
+		$data['gumlet_watermark_type'] = in_array( $watermark_type, self::WATERMARK_TYPES, true ) ? $watermark_type : 'disabled';
 
 		$new_secret = trim( $payload['gumlet_token_secret'] ?? '' );
 		if ( ! empty( $new_secret ) ) {
@@ -65,6 +75,7 @@ class Bootstrap {
 			'gumlet_collection_id'     => '',
 			'gumlet_token_expiry'      => 3600,
 			'gumlet_signed_url_enabled' => false,
+			'gumlet_watermark_type'    => 'disabled',
 		], $settings );
 
 		$settings['gumlet_token_secret_is_set'] = ! empty( $settings['gumlet_token_secret'] ?? '' );

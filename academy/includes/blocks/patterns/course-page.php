@@ -35,9 +35,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 <!-- wp:academy/course-curriculum /-->
 
-<!-- wp:academy/course-attachments /-->
+<!-- wp:academy/course-faq /-->
 
-<!-- wp:academy/course-instructor-profiles /-->
+<!-- wp:academy/course-attachments /-->
 
 <!-- wp:academy/course-rating-summary /-->
 
@@ -47,8 +47,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 <!-- /wp:column -->
 
 <!-- wp:column {"width":"33.33%","className":"is-style-academylmssticky"} -->
-<div class="wp-block-column is-style-academylmssticky" style="flex-basis:33.33%"><!-- wp:academy/course-enroll-card /-->
-
-<!-- wp:academy/course-wishlist {"showLabel":true} /--></div>
+<div class="wp-block-column is-style-academylmssticky" style="flex-basis:33.33%"><!-- wp:academy/course-enroll-card /--></div>
 <!-- /wp:column --></div>
 <!-- /wp:columns -->

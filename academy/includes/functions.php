@@ -153,6 +153,12 @@ if ( ! function_exists( 'academy_single_course_additional_info' ) ) {
 	}
 }//end if
 
+if ( ! function_exists( 'academy_single_course_faq' ) ) {
+	function academy_single_course_faq() {
+		echo \Academy\Classes\Faq::get_html( get_the_ID() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the template escapes.
+	}
+}
+
 if ( ! function_exists( 'academy_single_course_feedback' ) ) {
 	function academy_single_course_feedback() {
 		$course_id = get_the_ID();
@@ -1585,6 +1591,23 @@ function academy_frontend_dashboard_profile_page() {
 	);
 }
 
+/**
+ * Count shown on each tab of the student's course pages (Enrolled, Active,
+ * Complete); the three are always counted together so they agree.
+ *
+ * @param int $user_id Student.
+ * @return array<string,int> Count by tab slug.
+ */
+function academy_frontend_dashboard_course_tab_counts( $user_id ) {
+	$enrolled  = \Academy\Helper::get_enrolled_courses_ids_by_user( $user_id );
+	$completed = \Academy\Helper::get_completed_courses_ids_by_user( $user_id );
+	return [
+		'enrolled-courses' => count( $enrolled ),
+		'active-courses'   => count( array_diff( $enrolled, $completed ) ),
+		'complete-courses' => count( $completed ),
+	];
+}
+
 function academy_frontend_dashboard_enrolled_courses_page() {
 	// get enroll courses
 	$user_id = get_current_user_id();
@@ -1595,7 +1618,8 @@ function academy_frontend_dashboard_enrolled_courses_page() {
 		'frontend-dashboard/pages/enrolled-courses.php',
 		[
 			'enrolled_courses' => $enrolled_courses,
-			'pending_enrolled_courses' => $pending_enrolled_courses
+			'pending_enrolled_courses' => $pending_enrolled_courses,
+			'tab_counts' => academy_frontend_dashboard_course_tab_counts( $user_id ),
 		]
 	);
 }
@@ -1611,7 +1635,8 @@ function academy_frontend_dashboard_active_courses_page() {
 	\Academy\Helper::get_template(
 		'frontend-dashboard/pages/active-courses.php', [
 			'active_courses' => $active_courses,
-			'pending_enrolled_courses' => $pending_enrolled_courses
+			'pending_enrolled_courses' => $pending_enrolled_courses,
+			'tab_counts' => academy_frontend_dashboard_course_tab_counts( $user_id ),
 		]
 	);
 }
@@ -1624,7 +1649,8 @@ function academy_frontend_dashboard_completed_courses_page() {
 	\Academy\Helper::get_template(
 		'frontend-dashboard/pages/completed-courses.php', [
 			'completed_courses' => $completed_courses,
-			'pending_enrolled_courses' => $pending_enrolled_courses
+			'pending_enrolled_courses' => $pending_enrolled_courses,
+			'tab_counts' => academy_frontend_dashboard_course_tab_counts( $user_id ),
 		]
 	);
 }
@@ -1682,7 +1708,7 @@ function academy_frontend_dashboard_grades_page() {
 				}
 				$quiz_results[] = [
 					'quiz_id' => $quiz_id,
-					'quiz_title' => html_entity_decode( get_the_title( $quiz_id ) ),
+					'quiz_title' => \Academy\Helper::decode_title_text( get_the_title( $quiz_id ) ),
 					'attempt' => $attempt,
 					'grade_letter' => $grade_letter,
 				];
@@ -1695,7 +1721,7 @@ function academy_frontend_dashboard_grades_page() {
 
 		$courses[] = [
 			'course_id' => $course_id,
-			'course_title' => html_entity_decode( get_the_title( $course_id ) ),
+			'course_title' => \Academy\Helper::decode_title_text( get_the_title( $course_id ) ),
 			'course_permalink' => get_permalink( $course_id ),
 			'progress_percentage' => \Academy\Helper::calculate_percentage( $total_topics, $completed_topics ),
 			'is_completed' => in_array( (int) $course_id, array_map( 'intval', (array) $completed_courses ), true ),
@@ -1841,6 +1867,15 @@ function academy_frontend_dashboard_reset_password_page() {
 	);
 }
 
+function academy_frontend_dashboard_privacy_page() {
+	\Academy\Helper::get_template(
+		'frontend-dashboard/pages/privacy.php',
+		[
+			'user_id' => get_current_user_id(),
+		]
+	);
+}
+
 function academy_frontend_dashboard_withdrawal_page() {
 	$user_id             = get_current_user_id();
 	$monetize_engine     = \Academy\Helper::get_settings( 'monetization_engine' );
@@ -1958,8 +1993,15 @@ function academy_limit_iframes_in_prepared_post( $prepared_post ) {
  * @return string
  */
 function academy_limit_iframes_in_rendered_content( $content ) {
-	if ( in_array( get_post_type(), array( 'academy_courses', 'academy_announcement', 'academy_quiz' ), true ) ) {
-		return \Academy\Helper::limit_iframes_to_allowed_hosts( $content, (int) get_post_field( 'post_author', get_the_ID() ) );
+	if ( in_array( get_post_type(), array( 'academy_courses', 'academy_announcement', 'academy_quiz', 'academy_assignments' ), true ) ) {
+		$author_id = (int) get_post_field( 'post_author', get_the_ID() );
+		// Content saved before the stricter instructor allowlist may still hold a
+		// form, dialog or overlay. Show an instructor's content through the same
+		// allowlist it is now saved with; administrators' content is left alone.
+		if ( \Academy\Helper::is_restricted_author( $author_id ) ) {
+			return \Academy\Helper::kses_author_content( $content, $author_id );
+		}
+		return \Academy\Helper::limit_iframes_to_allowed_hosts( $content, $author_id );
 	}
 	return $content;
 }
@@ -1987,7 +2029,16 @@ function academy_remove_scripts_from_post_data( $data ) {
 		$value = preg_replace( '@<(script|style)\b[^>]*>.*?</\1\s*>@si', '', wp_unslash( $data[ $field ] ) );
 
 		add_filter( 'safe_style_css', 'academy_lesson_content_safe_style_css' );
-		$value = wp_kses( (string) $value, \Academy\Helper::rendered_allowed_html() );
+		// Instructors get the content allowlist (no forms, dialogs, svg, iframes,
+		// fixed positioning); only authors with unfiltered_html keep the wider one.
+		$restricted_author = \Academy\Helper::is_restricted_author( ! empty( $data['post_author'] ) ? (int) $data['post_author'] : 0 );
+		if ( $restricted_author ) {
+			add_filter( 'safe_style_css', array( '\Academy\Helper', 'author_safe_style_css' ), 99 );
+			$value = wp_kses( (string) $value, \Academy\Helper::author_allowed_html() );
+			remove_filter( 'safe_style_css', array( '\Academy\Helper', 'author_safe_style_css' ), 99 );
+		} else {
+			$value = wp_kses( (string) $value, \Academy\Helper::rendered_allowed_html() );
+		}
 		remove_filter( 'safe_style_css', 'academy_lesson_content_safe_style_css' );
 
 		$value = \Academy\Helper::strip_offsite_form_actions( \Academy\Helper::limit_iframes_to_allowed_hosts( $value, get_current_user_id() ) );
@@ -2251,11 +2302,26 @@ if ( ! function_exists( 'academy_allowed_learnpage_content_tags' ) ) {
 			'referrerpolicy'  => true,
 		);
 
+		// Instructors (no unfiltered_html) cannot keep forms, inputs, dialogs, svg,
+		// templates or iframes in a lesson, nor fixed positioning: those make
+		// credential-harvesting forms and page-covering overlays on our domain.
+		$is_restricted_author = \Academy\Helper::is_restricted_author( $author_id ? (int) $author_id : 0 );
+		if ( $is_restricted_author ) {
+			$allowed_tags = wp_kses_allowed_html( 'post' );
+			foreach ( array( 'form', 'input', 'select', 'option', 'optgroup', 'textarea', 'button', 'label', 'fieldset', 'legend', 'output', 'dialog', 'template', 'svg', 'g', 'path', 'circle', 'ellipse', 'rect', 'line', 'polyline', 'polygon', 'defs', 'clippath', 'lineargradient', 'stop', 'use', 'iframe' ) as $academy_blocked_tag ) {
+				unset( $allowed_tags[ $academy_blocked_tag ] );
+			}
+		}
+
 		add_filter( 'safe_style_css', 'academy_lesson_content_safe_style_css' );
+		if ( $is_restricted_author ) {
+			add_filter( 'safe_style_css', array( '\Academy\Helper', 'author_safe_style_css' ), 99 );
+		}
 
 		$sanitize_content = wp_kses( $content, $allowed_tags );
 
 		remove_filter( 'safe_style_css', 'academy_lesson_content_safe_style_css' );
+		remove_filter( 'safe_style_css', array( '\Academy\Helper', 'author_safe_style_css' ), 99 );
 
 		// An iframe may only load an allowed video host, and a form may only
 		// submit to this site.

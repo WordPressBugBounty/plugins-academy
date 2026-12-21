@@ -80,3 +80,9 @@
 .wp-block-academy-course-enroll-button.is-enroll-form[class*="has-text-align-"] {
 	width: 100%;
 }
+
+/* The enroll form's own side padding belongs to the sidebar card; as a block
+   it should span the width of its container. */
+.wp-block-academy-course-enroll-button.is-enroll-form .academy-widget-enroll__enroll-form {
+	padding-inline: 0;
+}

@@ -137,13 +137,17 @@ if ( $academy_has_video ) {
 // content
 $academy_content = '';
 if ( 'publish' === $status ) {
-	$academy_content = \Academy\Helper::get_content_html( stripslashes( $lesson->lesson_content ) );
+	$academy_content = \Academy\Helper::kses_author_content( \Academy\Helper::get_content_html( stripslashes( $lesson->lesson_content ) ), (int) $lesson->lesson_author );
 }
 
 // Lesson has no video, no featured image, and no written content — the React
 // player shows a "Content Not Found!" state for this same case (TextContent
-// component); the PHP path had nothing, leaving a blank content area.
-if ( ! $academy_has_video && ! $academy_has_featured_image && '' === trim( wp_strip_all_tags( $academy_content ) ) ) {
+// component); the PHP path had nothing, leaving a blank content area. Players,
+// images and embeds are content too, even with no text around them.
+$academy_has_content = '' !== trim( wp_strip_all_tags( $academy_content ) )
+	|| preg_match( '/<(?:audio|video|iframe|img|embed|object|svg)\b/i', $academy_content );
+
+if ( ! $academy_has_video && ! $academy_has_featured_image && ! $academy_has_content ) {
 	\Academy\Helper::get_template( 'curriculums/not-found.php' );
 	return;
 }

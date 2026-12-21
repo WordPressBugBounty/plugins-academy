@@ -149,13 +149,20 @@ class Frontend {
 					: '';
 			} else {
 				$raw = (string) ( $lesson['lesson_content'] ?? '' );
+			$frame_author = (int) ( $lesson['lesson_author'] ?? 0 );
 			}
 		}
 		$raw = stripslashes( $raw );
+		// Practice questions are drawn below the frame by the learn page.
+		$raw = preg_replace( '/(<p>\s*)?\{\{\s*academy-practice:[a-z0-9_-]+\s*\}\}(\s*<\/p>)?/i', '', $raw );
 
 		nocache_headers();
 		status_header( 200 );
 		header( 'Content-Type: text/html; charset=' . get_option( 'blog_charset' ) );
+
+		// The frame only shows lesson content, and it is as tall as that content:
+		// a store's floating cart button would sit on top of the text.
+		add_filter( 'storeengine/frontend/show_floating_cart', '__return_false' );
 
 		// The template runs the normal wp_head -> content -> wp_footer pipeline
 		// so the shortcode's assets register (wp_head) before it renders and
@@ -163,7 +170,13 @@ class Frontend {
 		// yourtheme/academy/curriculums/frame.php.
 		\Academy\Helper::get_template(
 			'curriculums/frame.php',
-			array( 'content' => \Academy\Helper::get_content_html( $raw ) )
+			array(
+				// Written lesson content goes through the author allowlist; a video
+				// shortcode is the site's own markup and is left as it is.
+				'content' => isset( $frame_author )
+					? \Academy\Helper::kses_author_content( \Academy\Helper::get_content_html( $raw ), $frame_author )
+					: \Academy\Helper::get_content_html( $raw ),
+			)
 		);
 		exit;
 	}

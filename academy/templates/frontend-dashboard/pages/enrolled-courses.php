@@ -11,7 +11,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 				'enrolled-courses' => __( 'Enrolled Courses', 'academy' ),
 				'active-courses' => __( 'Active Courses', 'academy' ),
 				'complete-courses' => __( 'Complete Courses', 'academy' ),
-			])
+			]),
+			'counts' => isset( $tab_counts ) ? $tab_counts : [],
 		]
 	);
 	?>

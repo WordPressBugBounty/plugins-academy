@@ -352,7 +352,7 @@ class CourseDesign extends Controller {
 		return [
 			'id'      => (int) $post->ID,
 			// The raw title: get_the_title() adds "Private:" and the screen marks those itself.
-			'title'   => '' !== $post->post_title ? html_entity_decode( $post->post_title, ENT_QUOTES, 'UTF-8' ) : sprintf( '#%d', $post->ID ),
+			'title'   => '' !== $post->post_title ? \Academy\Helper::decode_title_text( $post->post_title, ENT_QUOTES, 'UTF-8' ) : sprintf( '#%d', $post->ID ),
 			'status'  => $post->post_status,
 			'editUrl' => (string) get_edit_post_link( $post->ID, 'raw' ),
 		];

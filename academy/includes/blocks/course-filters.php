@@ -509,8 +509,8 @@ class CourseFilters {
 			$value = sanitize_text_field( wp_unslash( $_GET[ $key ] ) );
 			$html .= sprintf(
 				'<input type="hidden" name="%1$s" value="%2$s" />',
-				esc_attr( sanitize_key( $key ) ),
-				esc_attr( sanitize_text_field( wp_unslash( $value ) ) )
+				esc_attr( $key ),
+				Helper::esc_request_attr( $value )
 			);
 		}
 

@@ -108,6 +108,13 @@ class Helper {
 				],
 			],
 		];
+		// Reviews is an administrator page, unlike the other Courses tabs.
+		if ( \Academy\API\Reviews::can_manage() ) {
+			$menu[ ACADEMY_PLUGIN_SLUG . '-courses' ]['sub_items'][] = [
+				'slug'  => 'reviews',
+				'title' => __( 'Reviews', 'academy' ),
+			];
+		}
 		$menu[ ACADEMY_PLUGIN_SLUG . '-lessons' ] = [
 			'parent_slug' => ACADEMY_PLUGIN_SLUG,
 			'title'       => __( 'Lessons', 'academy' ),
@@ -222,6 +229,14 @@ class Helper {
 				];
 			}
 		}//end if
+		// The FAQ group library; nested under Courses below.
+		if ( Classes\Faq::is_enabled() && Classes\Faq::uses_groups() ) {
+			$menu[ ACADEMY_PLUGIN_SLUG . '-faqs' ] = [
+				'parent_slug' => ACADEMY_PLUGIN_SLUG,
+				'title'       => __( 'FAQs', 'academy' ),
+				'capability'  => 'manage_options',
+			];
+		}
 		$menu[ ACADEMY_PLUGIN_SLUG . '-announcements' ]   = [
 			'parent_slug' => ACADEMY_PLUGIN_SLUG,
 			'title'       => __( 'Announcements', 'academy' ),
@@ -365,6 +380,7 @@ class Helper {
 		$nested  = [
 			$slug . '-course-bundle' => __( 'Bundles', 'academy' ),
 			$slug . '-certificates'  => __( 'Certificates', 'academy' ),
+			$slug . '-faqs'          => __( 'FAQs', 'academy' ),
 		];
 		if ( ! empty( $menu[ $courses ] ) ) {
 			foreach ( $nested as $page => $title ) {
@@ -1820,6 +1836,10 @@ class Helper {
 					'/\saction\s*=\s*(["\'])(.*?)\1/is',
 					static function ( $attr ) use ( $site_host ) {
 						$url = trim( html_entity_decode( $attr[2] ) );
+						// Browsers read a backslash as a slash in a URL, so "/\evil.example"
+						// means "//evil.example". Whitespace and control characters inside
+						// are ignored by them too.
+						$url = str_replace( '\\', '/', (string) preg_replace( '/[\x00-\x20\x7F]+/', '', $url ) );
 						if ( 0 === strpos( $url, '//' ) ) {
 							$url = 'https:' . $url;
 						}
@@ -2290,6 +2310,96 @@ class Helper {
 	}
 
 	/**
+	 * Tags an instructor (anyone without unfiltered_html) may keep in content
+	 * they write: course text, lessons, announcements.
+	 *
+	 * rendered_allowed_html() is the list for markup Academy and other plugins
+	 * print themselves (login, review and filter forms need inputs, SVG icons
+	 * need svg). Content written by an instructor must not carry any of that:
+	 * a form with a password field is a phishing form on our own domain,
+	 * a dialog or a fixed-position box is a page-covering overlay, and svg /
+	 * template / iframe are script-adjacent. Embeds go through the embed
+	 * blocks and oEmbed, which print their iframe at output time.
+	 *
+	 * @param bool $for_output True when filtering stored content for display:
+	 *                         the iframe oEmbed prints is kept, to be limited
+	 *                         to trusted hosts afterwards.
+	 * @return array
+	 */
+	public static function author_allowed_html( $for_output = false ) {
+		$allowed = self::rendered_allowed_html();
+		$blocked = array(
+			'form', 'input', 'select', 'option', 'optgroup', 'textarea', 'button', 'label', 'fieldset', 'legend',
+			'output', 'dialog', 'template', 'svg', 'g', 'path', 'circle', 'ellipse', 'rect', 'line', 'polyline',
+			'polygon', 'defs', 'clippath', 'lineargradient', 'stop', 'use',
+		);
+		if ( ! $for_output ) {
+			$blocked[] = 'iframe';
+		}
+		foreach ( $blocked as $tag ) {
+			unset( $allowed[ $tag ] );
+		}
+		return $allowed;
+	}
+
+	/**
+	 * Whether content written by this user is filtered with the instructor
+	 * allowlist (everyone without unfiltered_html).
+	 *
+	 * @param int $author_id Content author; the current user when empty.
+	 * @return bool
+	 */
+	public static function is_restricted_author( $author_id = 0 ) {
+		$author_id = $author_id ? (int) $author_id : get_current_user_id();
+		return ! $author_id || ! user_can( $author_id, 'unfiltered_html' );
+	}
+
+	/**
+	 * Style properties an instructor cannot use: they take an element out of
+	 * the page flow and let it cover the page.
+	 *
+	 * @param string[] $styles Allowed CSS properties.
+	 * @return string[]
+	 */
+	public static function author_safe_style_css( $styles ) {
+		return array_values( array_diff( (array) $styles, array( 'position', 'z-index', 'inset', 'top', 'right', 'bottom', 'left' ) ) );
+	}
+
+	/**
+	 * kses for stored instructor content at display time, so content saved
+	 * before the stricter allowlist is cleaned up too.
+	 *
+	 * @param string $html      Rendered markup.
+	 * @param int    $author_id Author of the content.
+	 * @return string
+	 */
+	public static function kses_author_content( $html, $author_id ) {
+		if ( ! self::is_restricted_author( $author_id ) ) {
+			return self::kses_rendered( $html );
+		}
+		add_filter( 'safe_style_css', array( __CLASS__, 'author_safe_style_css' ), 99 );
+		$html = wp_kses( self::strip_script_style_blocks( $html ), self::author_allowed_html( true ) );
+		remove_filter( 'safe_style_css', array( __CLASS__, 'author_safe_style_css' ), 99 );
+		return self::limit_iframes_to_allowed_hosts( $html );
+	}
+
+	/**
+	 * Escape a request value that is printed back into an HTML attribute.
+	 *
+	 * esc_attr() leaves square brackets alone, and WordPress runs do_shortcode()
+	 * over post content after blocks are rendered, attribute values included. A
+	 * URL such as ?academy_search=[tag] would then run that shortcode. The
+	 * brackets are written as entities, which the shortcode parser skips and the
+	 * browser still reads as brackets.
+	 *
+	 * @param string $value Value taken from the request.
+	 * @return string
+	 */
+	public static function esc_request_attr( $value ) {
+		return str_replace( array( '[', ']' ), array( '&#091;', '&#093;' ), esc_attr( $value ) );
+	}
+
+	/**
 	 * Remove <script> and <style> elements together with their contents.
 	 *
 	 * The kses filter (wp_kses()) drops disallowed tags but keeps the text inside
@@ -2321,6 +2431,7 @@ class Helper {
 	public static function get_content_html( $content ) {
 		global $wp_embed;
 		$content = $wp_embed->run_shortcode( $content );
+		$content = self::unlink_embeddable_urls( $content );
 		$content = $wp_embed->autoembed( $content );
 		$content = do_blocks( $content );
 		$content = wptexturize( $content );
@@ -2331,6 +2442,32 @@ class Helper {
 		$content = str_replace( ']]>', ']]&gt;', $content );
 
 		return $content;
+	}
+
+	/**
+	 * The editor turns a pasted or typed URL into a link, which WordPress does
+	 * not embed. Turn such a link back into the bare URL when it is alone on
+	 * its line and belongs to an oEmbed provider. A link with its own text, or
+	 * inside a sentence, is left as it is.
+	 *
+	 * @param string $content Markup.
+	 * @return string
+	 */
+	public static function unlink_embeddable_urls( $content ) {
+		$content  = (string) $content;
+		$unlinked = preg_replace_callback(
+			'#(^|<(?:p|div)\b[^>]*>|</(?:p|div)>|<br\b[^>]*>)\s*<a\b[^>]*?\shref="([^"]+)"[^>]*>([^<]+)</a>\s*(?=$|</?(?:p|div)\b|<br\b)#i',
+			static function ( $matches ) {
+				$url = html_entity_decode( $matches[2], ENT_QUOTES | ENT_HTML5 );
+				if ( html_entity_decode( trim( $matches[3] ), ENT_QUOTES | ENT_HTML5 ) !== $url
+					|| false === _wp_oembed_get_object()->get_provider( $url, array( 'discover' => false ) ) ) {
+					return $matches[0];
+				}
+				return $matches[1] . "\n" . $url . "\n";
+			},
+			$content
+		);
+		return null === $unlinked ? $content : $unlinked;
 	}
 
 	public static function is_html5_video_link( $link ) {
@@ -2881,6 +3018,12 @@ class Helper {
 			),
 			'reset-password'           => array(
 				'label' => __( 'Reset Password', 'academy' ),
+				'area'  => 'account',
+				'public' => false,
+				'priority' => 50,
+			),
+			'privacy'           => array(
+				'label' => __( 'Privacy', 'academy' ),
 				'area'  => 'account',
 				'public' => false,
 				'priority' => 50,

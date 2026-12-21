@@ -62,4 +62,4 @@ if ( ! empty( $academy_categories ) ) {
 	}
 }
 ?>
-<h1 class="academy-single-course__title"><?php the_title(); ?></h1>
+<h1 class="academy-single-course__title"><?php echo esc_html( get_the_title() ); ?></h1>

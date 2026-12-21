@@ -20,3 +20,9 @@
 	max-height: 480px;
 	object-fit: cover;
 }
+
+/* The layout title has an inline zero top margin, so with no category between
+   them it sat flush against the media. Keep the usual block gap there. */
+.wp-block-academy-course-media + .wp-block-post-title {
+	margin-block-start: var(--wp--style--block-gap, 24px) !important;
+}

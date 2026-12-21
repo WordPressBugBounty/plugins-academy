@@ -49,22 +49,51 @@ class Store {
 			return new \WP_Error( 'invalid_link', __( 'A valid guardian and learner are required.', 'academy' ) );
 		}
 
-		// Ensure the guardian carries the guardian role/capability.
-		$guardian_user = get_user_by( 'id', $guardian_id );
-		if ( $guardian_user && ! in_array( 'academy_guardian', (array) $guardian_user->roles, true ) ) {
-			$guardian_user->add_role( 'academy_guardian' );
-		}
+		$status = ( isset( $args['status'] ) && 'pending' === $args['status'] ) ? 'pending' : 'approved';
 
 		$data = array(
 			'guardian_id'  => $guardian_id,
 			'student_id'   => $student_id,
 			'relationship' => isset( $args['relationship'] ) ? sanitize_text_field( (string) $args['relationship'] ) : null,
 			'is_primary'   => ! empty( $args['is_primary'] ) ? 1 : 0,
+			'status'       => $status,
 		);
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$wpdb->replace( self::table(), $data );
-		$id = (int) $wpdb->insert_id;
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$existing = $wpdb->get_row( $wpdb->prepare(
+			'SELECT id, status FROM %i WHERE guardian_id = %d AND student_id = %d',
+			self::table(),
+			$guardian_id,
+			$student_id
+		), ARRAY_A );
+
+		if ( $existing ) {
+			$id = (int) $existing['id'];
+			// A request never downgrades a link the learner already approved.
+			if ( 'pending' === $status && 'approved' === $existing['status'] ) {
+				return $id;
+			}
+			if ( 'pending' === $status ) {
+				return $id; // Already waiting for the learner.
+			}
+			unset( $data['guardian_id'], $data['student_id'] );
+			$wpdb->update( self::table(), $data, array( 'id' => $id ) );
+		} else {
+			$wpdb->insert( self::table(), $data );
+			$id = (int) $wpdb->insert_id;
+		}
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		// Nothing is shared until the learner approves: no role, no sync, no hook.
+		if ( 'pending' === $status ) {
+			return $id;
+		}
+
+		// Ensure the guardian carries the guardian role/capability.
+		$guardian_user = get_user_by( 'id', $guardian_id );
+		if ( $guardian_user && ! in_array( 'academy_guardian', (array) $guardian_user->roles, true ) ) {
+			$guardian_user->add_role( 'academy_guardian' );
+		}
 
 		/**
 		 * Fires after a guardian is linked to a learner. The sync seam: Digital
@@ -73,6 +102,73 @@ class Store {
 		do_action( 'academy/guardian/linked', $guardian_id, $student_id, $data );
 
 		return $id;
+	}
+
+	/**
+	 * Waiting link requests addressed to a learner.
+	 *
+	 * @param int $student_id Learner.
+	 * @return array[] id, guardian_id, relationship, is_primary, created_at.
+	 */
+	public static function get_pending_for_student( $student_id ) {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		return (array) $wpdb->get_results( $wpdb->prepare(
+			"SELECT id, guardian_id, student_id, relationship, is_primary, created_at FROM %i WHERE student_id = %d AND status = 'pending' ORDER BY id ASC",
+			self::table(),
+			(int) $student_id
+		), ARRAY_A );
+	}
+
+	/**
+	 * Approve or reject a waiting request. Only the learner or a manager may.
+	 * The transition is a single conditional UPDATE/DELETE, so two answers
+	 * racing each other cannot both win.
+	 *
+	 * @param int  $request_id Row id.
+	 * @param bool $approve    True to approve, false to reject.
+	 * @param int  $actor_id   Who answers; the current user when empty.
+	 * @return bool Whether this call changed the request.
+	 */
+	public static function answer_request( $request_id, $approve, $actor_id = 0 ) {
+		global $wpdb;
+		$actor_id = $actor_id ? (int) $actor_id : get_current_user_id();
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', self::table(), (int) $request_id ), ARRAY_A );
+		if ( ! $row || 'pending' !== $row['status'] ) {
+			return false;
+		}
+		if ( ! $actor_id || ( (int) $row['student_id'] !== $actor_id && ! user_can( $actor_id, 'manage_options' ) ) ) {
+			return false;
+		}
+		if ( $approve ) {
+			$changed = (int) $wpdb->query( $wpdb->prepare( "UPDATE %i SET status = 'approved' WHERE id = %d AND status = 'pending'", self::table(), (int) $request_id ) );
+		} else {
+			$changed = (int) $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE id = %d AND status = 'pending'", self::table(), (int) $request_id ) );
+		}
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		if ( ! $changed ) {
+			return false;
+		}
+		if ( $approve ) {
+			$guardian_user = get_user_by( 'id', (int) $row['guardian_id'] );
+			if ( $guardian_user && ! in_array( 'academy_guardian', (array) $guardian_user->roles, true ) ) {
+				$guardian_user->add_role( 'academy_guardian' );
+			}
+			do_action(
+				'academy/guardian/linked',
+				(int) $row['guardian_id'],
+				(int) $row['student_id'],
+				array(
+					'guardian_id'  => (int) $row['guardian_id'],
+					'student_id'   => (int) $row['student_id'],
+					'relationship' => $row['relationship'],
+					'is_primary'   => (int) $row['is_primary'],
+					'status'       => 'approved',
+				)
+			);
+		}
+		return true;
 	}
 
 	/**
@@ -107,7 +203,7 @@ class Store {
 		$table = self::table();
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- only $wpdb-prefixed table names / generated placeholders are interpolated; values are prepared
 		return array_map( 'intval', $wpdb->get_col( $wpdb->prepare(
-			'SELECT student_id FROM %i WHERE guardian_id = %d ORDER BY is_primary DESC, id ASC',
+			"SELECT student_id FROM %i WHERE guardian_id = %d AND status = 'approved' ORDER BY is_primary DESC, id ASC",
 			$table,
 			(int) $guardian_id
 		) ) );
@@ -126,7 +222,7 @@ class Store {
 		$table = self::table();
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- only $wpdb-prefixed table names / generated placeholders are interpolated; values are prepared
 		return array_map( 'intval', $wpdb->get_col( $wpdb->prepare(
-			'SELECT guardian_id FROM %i WHERE student_id = %d',
+			"SELECT guardian_id FROM %i WHERE student_id = %d AND status = 'approved'",
 			$table,
 			(int) $student_id
 		) ) );

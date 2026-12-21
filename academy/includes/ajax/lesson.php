@@ -32,6 +32,26 @@ class Lesson extends AbstractAjaxHandler {
 				),
 				'allow_visitor_action'  => true,
 			),
+			'check_practice_answer' => array(
+				'callback'              => array( $this, 'check_practice_answer' ),
+				'payload'  => array(
+					'course_id'   => 'integer',
+					'lesson_id'   => 'integer',
+					'question_id' => 'key',
+					'answer'      => 'json_string',
+				),
+				'allow_visitor_action'  => true,
+			),
+			'save_lesson_section_progress' => array(
+				'callback'   => array( $this, 'save_lesson_section_progress' ),
+				'payload'  => array(
+					'course_id' => 'integer',
+					'lesson_id' => 'integer',
+					'viewed'    => 'json_string',
+					'last'      => 'integer',
+				),
+				'capability' => 'read',
+			),
 			'lesson_slug_unique_check' => array(
 				'callback'   => array( $this, 'lesson_slug_unique_check' ),
 				'payload'  => array(
@@ -223,6 +243,91 @@ class Lesson extends AbstractAjaxHandler {
 		wp_send_json_success( false );
 	}
 
+	/**
+	 * Remembers which sections of a tabs/slides lesson the student has opened,
+	 * and the last one, so they return to where they left off on any device.
+	 * Always the current user's own record.
+	 */
+	public function save_lesson_section_progress( $payload_data ) {
+		$payload   = Sanitizer::sanitize_payload( array(
+			'course_id' => 'integer',
+			'lesson_id' => 'integer',
+			'viewed'    => 'json_string',
+			'last'      => 'integer',
+		), $payload_data );
+		$course_id = $payload['course_id'] ?? 0;
+		$lesson_id = $payload['lesson_id'] ?? 0;
+		$user_id   = (int) get_current_user_id();
+
+		if ( ! $user_id || ! $course_id || ! $lesson_id ) {
+			wp_send_json_error( __( 'Request is not valid.', 'academy' ), 400 );
+		}
+
+		if ( ! \Academy\Helper::has_permission_to_access_lesson_curriculum( $course_id, $lesson_id, $user_id ) ) {
+			wp_send_json_error( __( 'Sorry, you are not allowed to view this lesson.', 'academy' ), 403 );
+		}
+
+		$viewed = json_decode( $payload['viewed'] ?? '[]', true );
+		$viewed = is_array( $viewed ) ? array_slice( array_values( array_unique( array_map( 'absint', array_filter( $viewed, 'is_scalar' ) ) ) ), 0, 100 ) : [];
+		sort( $viewed );
+
+		update_user_meta(
+			$user_id,
+			"academy_{$course_id}_lesson_{$lesson_id}_sections",
+			wp_json_encode(
+				[
+					'viewed' => $viewed,
+					'last'   => min( 99, absint( $payload['last'] ?? 0 ) ),
+				]
+			)
+		);
+
+		wp_send_json_success( true );
+	}
+
+	/**
+	 * Scores one answer to a lesson's practice question. Nothing is stored: no
+	 * attempt, no grade, no completion. Anyone who can open the lesson can ask,
+	 * as many times as they like.
+	 */
+	public function check_practice_answer( $payload_data ) {
+		$payload     = Sanitizer::sanitize_payload( array(
+			'course_id'   => 'integer',
+			'lesson_id'   => 'integer',
+			'question_id' => 'key',
+			'answer'      => 'json_string',
+		), $payload_data );
+		$course_id   = $payload['course_id'] ?? 0;
+		$lesson_id   = $payload['lesson_id'] ?? 0;
+		$question_id = $payload['question_id'] ?? '';
+		$user_id     = (int) get_current_user_id();
+
+		if ( ! $course_id || ! $lesson_id || '' === $question_id ) {
+			wp_send_json_error( __( 'Request is not valid.', 'academy' ), 400 );
+		}
+
+		if ( ! \Academy\Helper::has_permission_to_access_lesson_curriculum( $course_id, $lesson_id, $user_id ) ) {
+			wp_send_json_error( __( 'Sorry, you are not allowed to view this lesson.', 'academy' ), 403 );
+		}
+
+		// Same gates as render_lesson(): published lessons only, and whatever
+		// locks the lesson itself (content drip) locks its answers too.
+		try {
+			$lesson = LessonApi::get_by_id( $lesson_id, false, null, 'publish' )->get_data();
+		} catch ( Throwable $e ) {
+			wp_send_json_error( __( 'Lesson not found.', 'academy' ), 404 );
+		}
+		do_action( 'academy/frontend/before_render_lesson', $lesson, $course_id, $lesson_id );
+
+		$question = \Academy\Classes\PracticeQuiz::find( $lesson['meta']['practice_questions'] ?? [], $question_id );
+		if ( ! $question ) {
+			wp_send_json_error( __( 'Question not found.', 'academy' ), 404 );
+		}
+
+		$answer = json_decode( $payload['answer'] ?? '', true );
+		wp_send_json_success( \Academy\Classes\PracticeQuiz::check( $question, $answer ) );
+	}
+
 	public function render_lesson( $payload_data ) {
 		check_ajax_referer( 'academy_nonce', 'security' );
 		$payload = Sanitizer::sanitize_payload( array(
@@ -242,7 +347,7 @@ class Lesson extends AbstractAjaxHandler {
 				$lesson['lesson_title'] = stripslashes( $lesson['lesson_title'] );
 
 				$raw_content      = stripslashes( $lesson['lesson_content'] );
-				$rendered_content = \Academy\Helper::kses_rendered( \Academy\Helper::get_content_html( $raw_content ) );
+				$rendered_content = \Academy\Helper::kses_author_content( \Academy\Helper::get_content_html( $raw_content ), (int) ( $lesson['lesson_author'] ?? 0 ) );
 
 				$lesson['lesson_content'] = [
 					'raw'      => $raw_content,
@@ -406,6 +511,15 @@ class Lesson extends AbstractAjaxHandler {
 						'dwell_threshold_seconds' => $rules['min_watch_seconds'],
 					];
 				}//end if
+
+				// Text layout and practice questions. The stored questions carry
+				// the answers; the learn page only gets the answer-free copy and
+				// asks check_practice_answer() to score what a student picks.
+				$lesson['meta']['content_layout']     = in_array( $lesson['meta']['content_layout'] ?? '', [ 'tabs', 'slides' ], true ) ? $lesson['meta']['content_layout'] : 'standard';
+				$lesson['meta']['practice_questions'] = \Academy\Classes\PracticeQuiz::public_view( $lesson['meta']['practice_questions'] ?? [] );
+				$lesson['meta']['section_progress']   = $user_id
+					? json_decode( (string) get_user_meta( $user_id, "academy_{$course_id}_lesson_{$lesson_id}_sections", true ), true )
+					: null;
 				wp_send_json_success( $lesson );
 			} catch ( Throwable $e ) {
 				wp_send_json_success( $e->getMessage(), 422 );

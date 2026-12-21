@@ -29,6 +29,9 @@
 		"lineColor": {
 			"type": "string"
 		},
+		"courseId": {
+			"type": "number"
+		},
 		"max": {
 			"type": "number",
 			"default": 5

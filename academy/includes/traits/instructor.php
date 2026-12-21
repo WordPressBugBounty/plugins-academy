@@ -52,7 +52,53 @@ trait Instructor {
 		}
 		return apply_filters( 'academy/get_author_thumnail_url', get_avatar_url( $user_id, [ 'size' => 250 ] ) );
 	}
-	public static function get_all_instructors( $offset = 0, $per_page = 10, $search_keyword = '' ) {
+	/**
+	 * Registered-date fragment of the instructor lists, with its values.
+	 *
+	 * @return array{0:string,1:array}
+	 */
+	private static function instructor_date_condition( $date_from = '', $date_to = '' ) {
+		global $wpdb;
+		$condition = '';
+		$values    = array();
+		if ( $date_from ) {
+			$condition .= " AND {$wpdb->users}.user_registered >= %s";
+			$values[]   = (string) $date_from;
+		}
+		if ( $date_to ) {
+			$condition .= " AND {$wpdb->users}.user_registered <= %s";
+			$values[]   = (string) $date_to;
+		}
+		return array( $condition, $values );
+	}
+
+	/**
+	 * Instructors matching a search and a registered date range.
+	 */
+	public static function count_instructors( $search_keyword = '', $date_from = '', $date_to = '' ) {
+		global $wpdb;
+		$values    = array( 'is_academy_instructor' );
+		$condition = '';
+		if ( ! empty( $search_keyword ) ) {
+			$like      = '%' . $wpdb->esc_like( $search_keyword ) . '%';
+			$condition = ' AND (display_name LIKE %s OR user_nicename LIKE %s OR user_email LIKE %s)';
+			array_push( $values, $like, $like, $like );
+		}
+		list( $date_condition, $date_values ) = self::instructor_date_condition( $date_from, $date_to );
+		$values                               = array_merge( $values, $date_values );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPressVIPMinimum.Variables.RestrictedVariables.user_meta__wpdb__users -- conditions are literal fragments with placeholders.
+		return (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT COUNT(DISTINCT ID) FROM {$wpdb->users}
+				INNER JOIN {$wpdb->usermeta} ON ({$wpdb->users}.ID = {$wpdb->usermeta}.user_id)
+				WHERE {$wpdb->usermeta}.meta_key = %s{$condition}{$date_condition}",
+				$values
+			)
+		);
+		// phpcs:enable
+	}
+
+	public static function get_all_instructors( $offset = 0, $per_page = 10, $search_keyword = '', $date_from = '', $date_to = '' ) {
 		global $wpdb;
 
 		// Optional conditions are literal fragments that carry placeholders; all
@@ -64,8 +110,11 @@ trait Instructor {
 			$condition = ' AND (display_name LIKE %s OR user_nicename LIKE %s OR user_email LIKE %s)';
 			array_push( $values, $like, $like, $like );
 		}
-		$values[] = (int) $offset;
-		$values[] = (int) $per_page;
+		list( $date_condition, $date_values ) = self::instructor_date_condition( $date_from, $date_to );
+		$condition                           .= $date_condition;
+		$values                               = array_merge( $values, $date_values );
+		$values[]                             = (int) $offset;
+		$values[]                             = (int) $per_page;
 
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPressVIPMinimum.Variables.RestrictedVariables.user_meta__wpdb__users, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $condition only holds the literal fragment above with placeholders; reporting JOIN on users/usermeta that get_users() cannot express.
 		return $wpdb->get_results(
@@ -93,8 +142,9 @@ trait Instructor {
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPressVIPMinimum.Variables.RestrictedVariables.user_meta__wpdb__users
 		return current( $results );
 	}
-	public static function get_all_instructors_by_status( $instructor_status ) {
+	public static function get_all_instructors_by_status( $instructor_status, $date_from = '', $date_to = '' ) {
 		global $wpdb;
+		list( $date_condition, $date_values ) = self::instructor_date_condition( $date_from, $date_to );
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPressVIPMinimum.Variables.RestrictedVariables.user_meta__wpdb__users -- custom query with no WP API equivalent; reporting JOIN on users/usermeta that get_users() cannot express
 		$results = $wpdb->get_results(
 			$wpdb->prepare(
@@ -103,9 +153,8 @@ trait Instructor {
 				INNER JOIN {$wpdb->usermeta}
 					ON ( {$wpdb->users}.ID = {$wpdb->usermeta}.user_id )
 			WHERE   {$wpdb->usermeta}.meta_key = %s AND
-                    {$wpdb->usermeta}.meta_value = %s;",
-				'academy_instructor_status',
-				$instructor_status
+                    {$wpdb->usermeta}.meta_value = %s{$date_condition};",
+				array_merge( array( 'academy_instructor_status', $instructor_status ), $date_values )
 			)
 		);
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPressVIPMinimum.Variables.RestrictedVariables.user_meta__wpdb__users

@@ -41,6 +41,8 @@ class Blocks {
 	 */
 	public static function init() {
 		$self = new self();
+		// Before the blocks register: it adds their `parts` attribute.
+		Blocks\ItemStyles::init();
 		add_action( 'init', [ $self, 'register_blocks' ] );
 		add_action( 'init', [ $self, 'maybe_set_template_style' ], 20 );
 		add_action( 'enqueue_block_editor_assets', [ $self, 'editor_settings' ] );
@@ -56,6 +58,7 @@ class Blocks {
 		add_action( 'pre_get_posts', [ CourseFilters::class, 'filter_main_query' ], 40 );
 		add_action( 'init', [ $self, 'register_patterns' ], 30 );
 		add_action( 'enqueue_block_editor_assets', [ $self, 'hide_replaced_blocks' ] );
+		add_action( 'enqueue_block_editor_assets', [ $self, 'inserter_badge' ] );
 		add_filter( 'render_block_core/post-terms', [ $self, 'post_terms_category_images' ], 10, 3 );
 		add_filter( 'posts_clauses', [ CourseFilters::class, 'sort_clauses' ], 10, 2 );
 		add_filter( 'academy/shortcode/login_form_is_user_logged_in', [ $self, 'show_forms_in_preview' ] );
@@ -65,6 +68,8 @@ class Blocks {
 		add_action( 'admin_notices', [ $self, 'template_style_notice' ] );
 		add_action( 'admin_post_academy_course_templates', [ $self, 'handle_template_style' ] );
 		CourseData::register_cache_hooks();
+		// Per-course templates and quick layouts.
+		\Academy\Classes\CourseLayouts::init();
 	}
 
 	/**
@@ -183,6 +188,29 @@ class Blocks {
 	}
 
 	/**
+	 * Brand badge on Academy LMS blocks in the block inserter.
+	 *
+	 * WordPress builds each inserter button's class from the block name, turning
+	 * `academy/course-media` into `editor-block-list-item-academy-course-media`,
+	 * so one attribute selector matches every Academy block. The logo mark sits
+	 * in the top-right corner, faint by default and solid on hover, the same way
+	 * StoreEngine and aBlocks mark theirs.
+	 *
+	 * @return void
+	 */
+	public function inserter_badge() {
+		wp_register_style( 'academy-inserter-badge', false, [], ACADEMY_VERSION );
+		wp_enqueue_style( 'academy-inserter-badge' );
+		wp_add_inline_style(
+			'academy-inserter-badge',
+			sprintf(
+				'button[class*="editor-block-list-item-academy-"]::before,button[class*="editor-block-list-item-"][class*="academy-course-grid"]::before{content:url("%s");position:absolute;top:0;right:0;width:15px;height:15px;margin:10px;padding:2px;opacity:.4;border-radius:4px;filter:grayscale(1);transition:opacity .1s ease}button[class*="editor-block-list-item-academy-"]:hover::before,button[class*="editor-block-list-item-"][class*="academy-course-grid"]:hover::before{opacity:1}',
+				esc_url( ACADEMY_ASSETS_URI . 'images/block-badge.svg' )
+			)
+		);
+	}
+
+	/**
 	 * Hide aBlocks' Academy blocks from the inserter now that Academy LMS has
 	 * its own. Content that already uses them keeps working.
 	 *
@@ -281,6 +309,7 @@ class Blocks {
 		'academy/course-description',
 		'academy/course-additional-info',
 		'academy/course-curriculum',
+		'academy/course-faq',
 		'academy/course-instructor-profiles',
 		'academy/course-rating-summary',
 		'academy/course-reviews',
@@ -417,6 +446,8 @@ class Blocks {
 							plugins_url( 'blocks/typography.css', __FILE__ ) . '?ver=' . filemtime( __DIR__ . '/blocks/typography.css' ),
 						]
 					),
+					// The single items inside blocks, for their panels.
+					'itemParts'   => \Academy\Blocks\ItemStyles::editor_config(),
 					'learn'       => [
 						'sidebar' => \Academy\LearnPage\Settings::get()['sidebar'],
 						'width'   => \Academy\LearnPage\Settings::get()['width'],

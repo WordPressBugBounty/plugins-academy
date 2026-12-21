@@ -164,6 +164,9 @@ class Loader {
 
 	public function load_course_curriculums_template( $template ) {
 		if ( ( ! empty( get_query_var( 'name' ) ) && ! empty( get_query_var( 'curriculum_type' ) ) ) || ( get_query_var( 'post_type' ) === 'academy_courses' && ( 'curriculums' === get_query_var( 'source' ) || 'lessons' === get_query_var( 'source' ) ) ) ) {
+			// The learn page is a full-screen app with its own layout: keep a
+			// store's floating cart button from sitting on top of the lesson.
+			add_filter( 'storeengine/frontend/show_floating_cart', '__return_false' );
 			return \Academy\Helper::plugin_path() . 'templates/single-course-curriculums.php';
 		}
 		return $template;

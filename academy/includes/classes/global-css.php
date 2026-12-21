@@ -156,6 +156,15 @@ class GlobalCss {
                 body.single-academy_courses {
                     background-color: var(--academy-background-gray-color);
                 }
+                /* Booking and bundle layouts print their own h1; match the shared layout title size. */
+                main.academy-single-booking h1.academy-single-booking__title,
+                main.academy-single-bundle h1.academy-single-course__title {
+                    font-size: 2rem;
+                    font-weight: 700;
+                    line-height: 1.25;
+                    margin-top: 0;
+                    margin-bottom: 0;
+                }
 		" );
 
 		if ( ! is_admin() ) {

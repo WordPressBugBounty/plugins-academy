@@ -9,9 +9,17 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class Migration {
 
+	/**
+	 * Where the quiz attempt info repair keeps its position and counters. A
+	 * separate option, as it is written after every window and the shared
+	 * migrations option holds every other flag.
+	 */
+	const QUIZ_ATTEMPT_INFO_REPAIR_OPTION = 'academy_quiz_attempt_info_repair';
+
 	public static function init() {
 		$self = new self();
 		add_action( 'admin_init', [ $self, 'run_migration' ] );
+		add_action( 'academy_flatten_quiz_attempt_info', [ $self, 'run_nested_quiz_attempt_info_batch' ] );
 	}
 
 	public function run_migration() {
@@ -59,6 +67,13 @@ class Migration {
 		if ( ! Options::get( Options::MIGRATIONS, 'quiz_browser_lock_global_key_cleanup' ) ) {
 			$this->remove_stale_quiz_browser_lock_setting();
 			Options::set( Options::MIGRATIONS, 'quiz_browser_lock_global_key_cleanup', true );
+		}
+
+		// Gumlet's old DRM and watermark settings lost their fields but stayed
+		// in the saved settings, where they still changed the video URL.
+		if ( ! Options::get( Options::MIGRATIONS, 'gumlet_legacy_settings_cleanup' ) ) {
+			$this->remove_legacy_gumlet_settings();
+			Options::set( Options::MIGRATIONS, 'gumlet_legacy_settings_cleanup', true );
 		}
 
 		// Quiz Focus Mode default, decided once per site: on for a fresh
@@ -168,6 +183,21 @@ class Migration {
 		if ( \Academy\Helper::get_addon_active_status( 'certificates' ) && ! Options::get( Options::MIGRATIONS, 'certificate_defaults_v2' ) ) {
 			$this->migrate_certificate_default_designs();
 			Options::set( Options::MIGRATIONS, 'certificate_defaults_v2', true );
+		}
+
+		// Saving instructor feedback used to bury an attempt's correct-answer
+		// count and time. The repair walks the whole attempts table, so it runs
+		// in the background in short, resumable batches instead of on this request.
+		if ( current_user_can( 'manage_options' ) && \Academy\Helper::get_addon_active_status( 'quizzes' ) && ! Options::get( Options::MIGRATIONS, 'quiz_attempt_info_flattened' ) ) {
+			if ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ) {
+				// Nothing would run the scheduled event, so do a short batch here,
+				// on a normal admin page only (not on AJAX or REST requests).
+				if ( ! wp_doing_ajax() && ! ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
+					$this->run_nested_quiz_attempt_info_batch( 3 );
+				}
+			} elseif ( ! wp_next_scheduled( 'academy_flatten_quiz_attempt_info' ) ) {
+				wp_schedule_single_event( time() + 5, 'academy_flatten_quiz_attempt_info' );
+			}
 		}
 	}
 
@@ -659,6 +689,38 @@ class Migration {
 		update_option( ACADEMY_SETTINGS_NAME, wp_json_encode( $settings ) );
 	}
 
+	/**
+	 * Drop the Gumlet settings nothing reads any more, after carrying over what
+	 * the old watermark did:
+	 * - enabled with no custom text (it showed the email): becomes the "email" type.
+	 * - enabled with a custom text: cannot be mapped to a type, so the watermark
+	 *   stays off until the site chooses one again (or uses the
+	 *   academy/gumlet/watermark_text filter).
+	 * A gumlet_watermark_type that is already set is never overwritten.
+	 */
+	public function remove_legacy_gumlet_settings() {
+		$settings = json_decode( (string) get_option( ACADEMY_SETTINGS_NAME, '{}' ), true );
+		if ( ! is_array( $settings ) ) {
+			return;
+		}
+
+		$was_enabled = ! empty( $settings['gumlet_watermark_enabled'] ) && 'false' !== $settings['gumlet_watermark_enabled'];
+		$old_text    = isset( $settings['gumlet_watermark_text'] ) && is_scalar( $settings['gumlet_watermark_text'] ) ? trim( (string) $settings['gumlet_watermark_text'] ) : '';
+		$has_type    = ! empty( $settings['gumlet_watermark_type'] ) && 'disabled' !== $settings['gumlet_watermark_type'];
+
+		$cleaned = array_diff_key( $settings, array_flip( [ 'gumlet_drm_enabled', 'gumlet_watermark_enabled', 'gumlet_watermark_text' ] ) );
+
+		if ( $was_enabled && ! $has_type ) {
+			if ( '' === $old_text ) {
+				$cleaned['gumlet_watermark_type'] = 'email';
+			}
+		}
+
+		if ( $cleaned !== $settings ) {
+			update_option( ACADEMY_SETTINGS_NAME, wp_json_encode( $cleaned ) );
+		}
+	}
+
 	public function migrate_lock_resume_random_order() {
 		global $wpdb;
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- one-time migration
@@ -736,6 +798,167 @@ class Migration {
 				wp_slash( wp_json_encode( \AcademyCertificates\Helper::default_certificate_tree( \AcademyCertificates\Helper::default_certificate_image( $index + 1 ) ) ) )
 			);
 		}//end foreach
+	}
+
+	/**
+	 * Cron handler: one time-boxed round of the quiz attempt info repair. Runs
+	 * again shortly until the whole table has been covered.
+	 *
+	 * @param int $time_limit Seconds to work before stopping.
+	 */
+	public function run_nested_quiz_attempt_info_batch( $time_limit = 8 ) {
+		if ( ! \Academy\Helper::get_addon_active_status( 'quizzes' ) || Options::get( Options::MIGRATIONS, 'quiz_attempt_info_flattened' ) ) {
+			return;
+		}
+		// Keep two overlapping cron runs from working on the same rows.
+		if ( get_transient( 'academy_flatten_quiz_attempt_info_lock' ) ) {
+			return;
+		}
+		set_transient( 'academy_flatten_quiz_attempt_info_lock', 1, 2 * MINUTE_IN_SECONDS );
+
+		$done = $this->migrate_nested_quiz_attempt_info( $time_limit );
+
+		delete_transient( 'academy_flatten_quiz_attempt_info_lock' );
+		if ( $done ) {
+			Options::set( Options::MIGRATIONS, 'quiz_attempt_info_flattened', true );
+		} elseif ( ! wp_next_scheduled( 'academy_flatten_quiz_attempt_info' ) ) {
+			wp_schedule_single_event( time() + 30, 'academy_flatten_quiz_attempt_info' );
+		}
+	}
+
+	/**
+	 * Position and counters of the quiz attempt info repair.
+	 *
+	 * The keys are: cursor (last attempt id checked), passes (full passes made
+	 * so far), failed and unfixable (rows of the current pass that could not be
+	 * updated, or whose content could not be read) and unrepaired (rows left
+	 * when the repair finished).
+	 *
+	 * @return array
+	 */
+	private function get_quiz_attempt_info_repair_state() {
+		return wp_parse_args(
+			(array) get_option( self::QUIZ_ATTEMPT_INFO_REPAIR_OPTION, array() ),
+			array(
+				'cursor'     => 0,
+				'passes'     => 0,
+				'failed'     => 0,
+				'unfixable'  => 0,
+				'unrepaired' => 0,
+			)
+		);
+	}
+
+	/**
+	 * Repair quiz attempts whose info was pushed down under a `0` key each time
+	 * instructor feedback was saved. Only those rows are read and rewritten.
+	 *
+	 * The table is walked in id windows, and the position is saved after each
+	 * one, so a stopped run carries on where it left off instead of rescanning.
+	 * A row that could not be updated (a database error, or a save that changed
+	 * it in the meantime) is tried again, and if it still fails the table gets
+	 * another pass later, up to three in all. A row whose content cannot be read
+	 * is left as it is. Whatever is left is counted in `unrepaired` in the repair
+	 * option when the repair finishes.
+	 *
+	 * @param int $time_limit Seconds to work before stopping; 0 for no limit.
+	 * @return bool True when every attempt has been checked.
+	 */
+	public function migrate_nested_quiz_attempt_info( $time_limit = 0 ) {
+		global $wpdb;
+		$table  = $wpdb->prefix . 'academy_quiz_attempts';
+		$window = 2000;
+		$start  = microtime( true );
+		$state  = $this->get_quiz_attempt_info_repair_state();
+		$tries  = 0;
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- one-time migration; only the $wpdb-prefixed table name is interpolated
+		$max_id = (int) $wpdb->get_var( "SELECT MAX(attempt_id) FROM {$table}" );
+		while ( (int) $state['cursor'] < $max_id ) {
+			$cursor = (int) $state['cursor'];
+			if ( $time_limit > 0 && ( microtime( true ) - $start ) >= $time_limit ) {
+				return false;
+			}
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT attempt_id, attempt_info FROM {$table} WHERE attempt_id > %d AND attempt_id <= %d AND ( attempt_info LIKE %s OR attempt_info LIKE %s )",
+					$cursor,
+					$cursor + $window,
+					$wpdb->esc_like( '{"0":' ) . '%',
+					// The same, JSON-encoded a second time.
+					$wpdb->esc_like( '"{\\"0\\":' ) . '%'
+				)
+			);
+			$failed    = 0;
+			$unfixable = 0;
+			foreach ( $rows as $row ) {
+				// Checked per row, as a window can hold up to 2000 of them. The
+				// window is looked at again next time; fixed rows no longer match.
+				if ( $time_limit > 0 && ( microtime( true ) - $start ) >= $time_limit ) {
+					return false;
+				}
+				$flat = \AcademyQuizzes\Helper::parse_attempt_info( $row->attempt_info );
+				if ( empty( $flat ) ) {
+					// Nothing readable in it: leave the row as it is.
+					++$unfixable;
+					continue;
+				}
+				// Matching the old value too skips a row changed in the meantime.
+				$updated = $wpdb->update(
+					$table,
+					array( 'attempt_info' => wp_json_encode( $flat ) ),
+					array(
+						'attempt_id'   => $row->attempt_id,
+						'attempt_info' => $row->attempt_info,
+					),
+					array( '%s' ),
+					array( '%d', '%s' )
+				);
+				if ( ! $updated ) {
+					++$failed;
+				}
+			}//end foreach
+			// Rows fixed by a concurrent save no longer match, so a second look
+			// at the same window only finds the ones that really failed.
+			if ( $failed && ++$tries < 3 ) {
+				continue;
+			}
+			$tries              = 0;
+			$state['failed']    += $failed;
+			$state['unfixable'] += $unfixable;
+			$state['cursor']     = $cursor + $window;
+			update_option( self::QUIZ_ATTEMPT_INFO_REPAIR_OPTION, $state, false );
+		}//end while
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
+		$passes = (int) $state['passes'] + 1;
+		if ( $state['failed'] > 0 && $passes < 3 ) {
+			// Another full pass for the rows that could not be updated.
+			update_option(
+				self::QUIZ_ATTEMPT_INFO_REPAIR_OPTION,
+				array_merge(
+					$this->get_quiz_attempt_info_repair_state(),
+					array(
+						'cursor'    => 0,
+						'passes'    => $passes,
+						'failed'    => 0,
+						'unfixable' => 0,
+					)
+				),
+				false
+			);
+			return false;
+		}
+		update_option(
+			self::QUIZ_ATTEMPT_INFO_REPAIR_OPTION,
+			array(
+				'cursor'     => 0,
+				'passes'     => 0,
+				'failed'     => 0,
+				'unfixable'  => 0,
+				'unrepaired' => (int) $state['failed'] + (int) $state['unfixable'],
+			),
+			false
+		);
+		return true;
 	}
 
 	public function migrate_create_attachment_downloads_table() {

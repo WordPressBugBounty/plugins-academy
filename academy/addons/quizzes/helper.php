@@ -384,6 +384,36 @@ class Helper {
 	}
 
 	/**
+	 * Decode a stored attempt_info value into a flat array.
+	 *
+	 * Some older rows are JSON-encoded twice, and saving instructor feedback
+	 * used to push the previous info down under a `0` key, one level per save.
+	 * Both are undone here; where a key exists on several levels, the outer
+	 * (newest) value wins.
+	 *
+	 * @param mixed $info Stored attempt_info.
+	 * @return array
+	 */
+	public static function parse_attempt_info( $info ) {
+		$flat = array();
+		while ( true ) {
+			if ( is_string( $info ) ) {
+				$info = json_decode( $info, true );
+				if ( is_string( $info ) ) {
+					$info = json_decode( $info, true );
+				}
+			}
+			if ( ! is_array( $info ) ) {
+				return $flat;
+			}
+			$nested = isset( $info[0] ) ? $info[0] : null;
+			unset( $info[0] );
+			$flat += $info;
+			$info  = $nested;
+		}
+	}
+
+	/**
 	 * Sanitize client-supplied attempt_info: keys through sanitize_key(),
 	 * strings through sanitize_text_field(), numbers and booleans kept.
 	 *

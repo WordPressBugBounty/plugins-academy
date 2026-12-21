@@ -62,7 +62,8 @@ class QuestionAnswer extends \WP_REST_Controller {
 
 		$response = [];
 
-		if ( empty( $instructor_course_ids ) && ( empty( $course_id ) ) ) {
+		// Without a course in the request, only administrators and instructors with courses have a list.
+		if ( ! current_user_can( 'manage_options' ) && empty( $instructor_course_ids ) && empty( $course_id ) ) {
 			return rest_ensure_response( [] );
 		}
 
@@ -96,8 +97,21 @@ class QuestionAnswer extends \WP_REST_Controller {
 			// phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_query
 		}
 
-		if ( ! current_user_can( 'manage_options' ) && ! empty( $instructor_course_ids ) ) {
+		// A requested course was already authorized by the permission check.
+		if ( ! current_user_can( 'manage_options' ) && empty( $course_id ) ) {
 			$args['post__in'] = $instructor_course_ids;
+		}
+
+		// Asked-date range (the list's date filter).
+		$date_query = array( 'inclusive' => true );
+		if ( $request->get_param( 'after' ) ) {
+			$date_query['after'] = $request->get_param( 'after' );
+		}
+		if ( $request->get_param( 'before' ) ) {
+			$date_query['before'] = $request->get_param( 'before' );
+		}
+		if ( count( $date_query ) > 1 ) {
+			$args['date_query'] = array( $date_query );
 		}
 
 		$comments = get_comments( $args );
@@ -125,11 +139,15 @@ class QuestionAnswer extends \WP_REST_Controller {
 			foreach ( (array) $request['post'] as $post_id ) {
 				$is_public = \Academy\Helper::get_course_type( $post_id ) === 'public' ? true : false;
 				$enrolled      = \Academy\Helper::is_enrolled( $post_id, $user_ID );
-				$is_instructor = \Academy\Helper::is_instructor_of_this_course( $user_ID, $post_id );
+				// The course author counts too: not every course has the assignment record.
+				$is_instructor = \Academy\Helper::is_instructor_of_this_course( $user_ID, $post_id )
+					|| ( $manage_academy_instructor && $user_ID === (int) get_post_field( 'post_author', $post_id ) );
 				if ( $is_administrator || $enrolled || $is_instructor || $is_public ) {
 					return true;
 				}
 			}
+			// A named course is for its members only, instructor or not.
+			return false;
 		}
 		if ( $is_administrator || $manage_academy_instructor ) {
 			return true;
@@ -174,6 +192,16 @@ class QuestionAnswer extends \WP_REST_Controller {
 				'type'              => 'integer',
 				'sanitize_callback' => 'absint',
 				'validate_callback' => 'rest_validate_request_arg',
+			),
+			'after'   => array(
+				'description'       => __( 'Only questions asked on or after this date.', 'academy' ),
+				'type'              => 'string',
+				'sanitize_callback' => 'sanitize_text_field',
+			),
+			'before'   => array(
+				'description'       => __( 'Only questions asked on or before this date.', 'academy' ),
+				'type'              => 'string',
+				'sanitize_callback' => 'sanitize_text_field',
 			),
 			'search'   => array(
 				'description'       => __( 'Limit results to those matching a string.', 'academy' ),
@@ -359,12 +387,16 @@ class QuestionAnswer extends \WP_REST_Controller {
 	}
 
 	public function add_x_wp_total_header( $response, $handler, $request ) {
-		if ( '/' . $this->namespace . '/' . $this->rest_base === $request->get_route() ) {
-			$total = 0;
-			if ( ! current_user_can( 'manage_options' ) ) {
-				$total = $this->get_total_number_of_qa( get_current_user_id() );
+		if ( '/' . $this->namespace . '/' . $this->rest_base === $request->get_route() && ! $response->is_error() && $response->get_status() < 300 ) {
+			$total  = 0;
+			$after  = (string) $request->get_param( 'after' );
+			$before = (string) $request->get_param( 'before' );
+			$status = (string) $request->get_param( 'status' );
+			$course = (int) $request->get_param( 'post' );
+			if ( $course || current_user_can( 'manage_options' ) ) {
+				$total = $this->get_total_number_of_qa( 0, $after, $before, $status, $course );
 			} else {
-				$total = $this->get_total_number_of_qa();
+				$total = $this->get_total_number_of_qa( get_current_user_id(), $after, $before, $status );
 			}
 
 			$response->header( 'x-wp-total', $total );
@@ -372,7 +404,7 @@ class QuestionAnswer extends \WP_REST_Controller {
 		return $response;
 	}
 
-	private function get_total_number_of_qa( $user_id = 0 ) {
+	private function get_total_number_of_qa( $user_id = 0, $after = '', $before = '', $status = '', $course_id = 0 ) {
 		global $wpdb;
 
 		// Base query
@@ -384,8 +416,31 @@ class QuestionAnswer extends \WP_REST_Controller {
 
 		$query_params = array( 'academy_qa', 'AcademyLMS', 0 );
 
+		if ( in_array( $status, array( 'answered', 'waiting_for_answer' ), true ) ) {
+			$query         .= ' AND comment_approved = %s';
+			$query_params[] = $status;
+		}
+		if ( $after ) {
+			$query         .= ' AND comment_date >= %s';
+			$query_params[] = str_replace( 'T', ' ', $after );
+		}
+		if ( $before ) {
+			$query         .= ' AND comment_date <= %s';
+			$query_params[] = str_replace( 'T', ' ', $before );
+		}
+
+		if ( $course_id ) {
+			$query         .= ' AND comment_post_ID = %d';
+			$query_params[] = $course_id;
+		}
+
 		if ( $user_id ) {
 			$course_ids = \Academy\Helper::get_course_ids_by_instructor_id( $user_id );
+
+			// No course, nothing to count.
+			if ( empty( $course_ids ) ) {
+				return 0;
+			}
 
 			if ( ! empty( $course_ids ) ) {
 				$placeholders = implode( ',', array_fill( 0, count( $course_ids ), '%d' ) );

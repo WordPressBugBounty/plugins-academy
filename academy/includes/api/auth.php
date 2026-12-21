@@ -11,6 +11,7 @@ use WP_REST_Response;
 use WP_REST_Server;
 use WP_REST_Request;
 use Academy\Classes\Registration;
+use Academy\Shortcode\AcademyLogin;
 
 class Auth extends Registration {
 
@@ -146,6 +147,12 @@ class Auth extends Registration {
 
 		$current_permalink = wp_validate_redirect( (string) $request->get_param( 'current_permalink' ), home_url( '/' ) );
 
+		// A page on this site never needs a username or password in its URL.
+		$url_parts = wp_parse_url( $current_permalink );
+		if ( isset( $url_parts['user'] ) || isset( $url_parts['pass'] ) ) {
+			$current_permalink = home_url( '/' );
+		}
+
 		$register_url = esc_url(
 			add_query_arg(
 				array(
@@ -155,16 +162,19 @@ class Auth extends Registration {
 			)
 		);
 
-		// Sanitized with wp_kses() inside kses_rendered(); returned as JSON, not echoed.
-		$markup = \Academy\Helper::kses_rendered(
-			do_shortcode(
-				'[academy_login_form 
-					form_title="' . esc_attr__( 'Hi, Welcome back!', 'academy' ) . '" 
-					show_logged_in_message="false" 
-					student_register_url="' . esc_url( $register_url ) . '"
-				login_redirect_url="' . esc_url( $current_permalink ) . '"]'
+		// The form is rendered directly: request data must never be joined into a
+		// string for do_shortcode(), where a "]" in it would start another shortcode.
+		$login_form = ( new AcademyLogin() )->login_form(
+			array(
+				'form_title'             => __( 'Hi, Welcome back!', 'academy' ),
+				'show_logged_in_message' => 'false',
+				'student_register_url'   => $register_url,
+				'login_redirect_url'     => esc_url( $current_permalink ),
 			)
 		);
+
+		// Sanitized with wp_kses() inside kses_rendered(); returned as JSON, not echoed.
+		$markup = \Academy\Helper::kses_rendered( $login_form );
 
 		return new WP_REST_Response(
 			array(

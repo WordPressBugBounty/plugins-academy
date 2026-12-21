@@ -33,9 +33,7 @@ class Token {
 	 */
 	public static function generate( string $asset_id, int $user_id = 0, int $course_id = 0, int $lesson_id = 0 ): array {
 
-		$signed_enabled    = (bool) Helper::get_settings( 'gumlet_signed_url_enabled', false );
-		$watermark_enabled = (bool) Helper::get_settings( 'gumlet_watermark_enabled', false );
-		$watermark_text    = sanitize_text_field( Helper::get_settings( 'gumlet_watermark_text', '' ) );
+		$signed_enabled = (bool) Helper::get_settings( 'gumlet_signed_url_enabled', false );
 
 		// Build embed path. The Gumlet collection ID is not part of the
 		// embed URL (play.gumlet.io/embed/{collection}/{asset} returns 404).
@@ -49,15 +47,9 @@ class Token {
 		// invalid".
 		$optional_params = [];
 
-		if ( $watermark_enabled ) {
-			if ( ! empty( $watermark_text ) ) {
-				$optional_params['watermark_text'] = $watermark_text;
-			} elseif ( $user_id > 0 ) {
-				$user = get_userdata( $user_id );
-				if ( $user && ! empty( $user->user_email ) ) {
-					$optional_params['watermark_text'] = $user->user_email;
-				}
-			}
+		$watermark_text = self::get_watermark_text( $user_id, $course_id, $lesson_id );
+		if ( '' !== $watermark_text ) {
+			$optional_params['watermark_text'] = $watermark_text;
 		}
 
 		$expiry     = null;
@@ -136,6 +128,60 @@ class Token {
 			'expiry'     => $expiry,
 			'asset_id'   => $asset_id,
 		];
+	}
+
+	/**
+	 * Watermark text for a student, from the "Dynamic Watermark" setting.
+	 *
+	 * The old gumlet_watermark_enabled / gumlet_watermark_text settings are not
+	 * read: they have no field any more. A site that needs its own text (a
+	 * shortened email, the site name) uses the academy/gumlet/watermark_text
+	 * filter instead.
+	 *
+	 * @param int $user_id   Current user ID.
+	 * @param int $course_id Course ID.
+	 * @param int $lesson_id Lesson ID.
+	 * @return string Empty when there is no watermark.
+	 */
+	private static function get_watermark_text( int $user_id, int $course_id = 0, int $lesson_id = 0 ): string {
+		$type = (string) Helper::get_settings( 'gumlet_watermark_type', 'disabled' );
+		$text = '';
+
+		if ( in_array( $type, Bootstrap::WATERMARK_TYPES, true ) && 'disabled' !== $type ) {
+			$user = $user_id > 0 ? get_userdata( $user_id ) : false;
+			if ( $user ) {
+				if ( 'email' === $type ) {
+					$text = $user->user_email;
+				} elseif ( 'display_name' === $type ) {
+					// WordPress stores "&" in names as "&amp;".
+					$text = wp_specialchars_decode( $user->display_name, ENT_QUOTES );
+				}
+				$text = sanitize_text_field( $text );
+
+				// The user ID also covers an account with no email or name, so a
+				// watermark that is switched on never goes missing.
+				if ( '' === $text ) {
+					$text = (string) $user->ID;
+				}
+			}
+		}
+
+		/**
+		 * Filter the Gumlet watermark text before the URL is signed.
+		 *
+		 * Runs in every case, also when the setting is "disabled" (then $text is
+		 * an empty string). Return an empty string for no watermark. The value
+		 * is part of the signed string, so it must be changed here and not in
+		 * academy/gumlet/embed_url, which runs after signing.
+		 *
+		 * @param string $text      Watermark text from the setting; empty when disabled.
+		 * @param int    $user_id   Current user ID (0 when logged out).
+		 * @param int    $course_id Course ID.
+		 * @param int    $lesson_id Lesson ID.
+		 */
+		$text = apply_filters( 'academy/gumlet/watermark_text', $text, $user_id, $course_id, $lesson_id );
+
+		return sanitize_text_field( is_scalar( $text ) ? (string) $text : '' );
 	}
 
 	public static function get_secret(): string {

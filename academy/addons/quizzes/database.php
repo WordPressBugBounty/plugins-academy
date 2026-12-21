@@ -406,6 +406,7 @@ class Database {
 			'academy_quiz_browser_lock'                 => 'boolean',
 			'academy_quiz_question_navigation'          => 'string',
 			'academy_quiz_auto_next'                    => 'boolean',
+			'academy_quiz_review_before_submit'         => 'boolean',
 			'academy_quiz_focus_mode'                   => 'boolean',
 		];
 

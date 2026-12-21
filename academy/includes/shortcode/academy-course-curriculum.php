@@ -34,7 +34,22 @@ class AcademyCourseCurriculum {
 		]);
 	}
 
+	/**
+	 * Whether the request names a course, as learn page URLs do. Without a name
+	 * get_the_current_course_id() returns the newest course, drafts and private
+	 * ones included, so nothing must be printed then.
+	 *
+	 * @return bool
+	 */
+	private static function has_current_course() {
+		return (bool) get_query_var( 'course_name' );
+	}
+
 	public function course_topbar( $attributes ) {
+		if ( ! self::has_current_course() ) {
+			return '';
+		}
+
 		$attributes = shortcode_atts([
 			'progress_ber_text' => __( 'Your Progress', 'academy' ),
 		], $attributes );
@@ -52,6 +67,10 @@ class AcademyCourseCurriculum {
 	}
 
 	public function course_curriculums() {
+		if ( ! self::has_current_course() ) {
+			return '';
+		}
+
 		$course_id = \Academy\Helper::get_the_current_course_id();
 		$curriculums = \Academy\Helper::get_course_curriculum( $course_id, true );
 		ob_start();
@@ -86,6 +105,10 @@ class AcademyCourseCurriculum {
 	}
 
 	public function course_announcements() {
+		if ( ! self::has_current_course() ) {
+			return '';
+		}
+
 		$course_id = \Academy\Helper::get_the_current_course_id();
 		$announcements = \Academy\Helper::get_course_announcements_by_course_id( $course_id );
 

@@ -21,6 +21,11 @@ class Settings extends AbstractPostHandler {
 				'callback' => array( $this, 'save_frontend_dashboard_reset_password' ),
 				'capability' => 'read'
 			),
+			'request_privacy_action' => array(
+				'callback'   => array( '\\Academy\\Privacy', 'handle_request' ),
+				'payload'    => array( 'privacy_action' => 'string' ),
+				'capability' => 'read',
+			),
 		);
 	}
 

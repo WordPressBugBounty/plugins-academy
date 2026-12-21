@@ -19,6 +19,8 @@ class Withdraw extends AbstractAjaxHandler {
 					'page' => 'integer',
 					'per_page' => 'integer',
 					'status' => 'string',
+					'date_from' => 'string',
+					'date_to' => 'string',
 				),
 			),
 			'update_withdraw_status' => array(
@@ -35,7 +37,9 @@ class Withdraw extends AbstractAjaxHandler {
 		$payload = Sanitizer::sanitize_payload([
 			'page' => 'integer',
 			'per_page' => 'integer',
-			'status' => 'string'
+			'status' => 'string',
+			'date_from' => 'string',
+			'date_to' => 'string',
 		], $payload_data );
 
 		$page = ( isset( $payload['page'] ) ? $payload['page'] : 1 );
@@ -43,11 +47,13 @@ class Withdraw extends AbstractAjaxHandler {
 		$status = ( isset( $payload['status'] ) ? $payload['status'] : 'any' );
 		$offset = ( $page - 1 ) * $per_page;
 
-		$total_request = \Academy\Helper::get_total_number_of_withdraw_request();
+		$date_from     = isset( $payload['date_from'] ) ? sanitize_text_field( str_replace( 'T', ' ', $payload['date_from'] ) ) : '';
+		$date_to       = isset( $payload['date_to'] ) ? sanitize_text_field( str_replace( 'T', ' ', $payload['date_to'] ) ) : '';
+		$total_request = \Academy\Helper::count_withdraw_requests( $status, $date_from, $date_to );
 		// Set the x-wp-total header
 		header( 'x-wp-total: ' . $total_request );
 
-		$results = \Academy\Helper::get_withdraw_request( $offset, $per_page, $status );
+		$results = \Academy\Helper::get_withdraw_request( $offset, $per_page, $status, $date_from, $date_to );
 		wp_send_json_success( $results );
 		wp_die();
 	}

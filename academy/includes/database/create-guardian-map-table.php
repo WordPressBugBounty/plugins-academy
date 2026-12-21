@@ -19,10 +19,12 @@ class CreateGuardianMapTable {
 			student_id bigint(20) unsigned NOT NULL,
 			relationship varchar(50) DEFAULT NULL,
 			is_primary tinyint(1) NOT NULL DEFAULT 0,
+			status varchar(20) NOT NULL DEFAULT 'approved',
 			created_at timestamp DEFAULT CURRENT_TIMESTAMP,
 			PRIMARY KEY  (id),
 			UNIQUE KEY guardian_student (guardian_id, student_id),
-			KEY student_id (student_id)
+			KEY student_id (student_id),
+			KEY status (status)
 		) $charset_collate;";
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		dbDelta( $sql );

@@ -22,16 +22,17 @@ class Data {
 	private static $current = null;
 
 	/**
-	 * Topic types and the icon each one uses.
+	 * Topic types and the icon each one uses, the same ones the classic learn
+	 * page shows.
 	 */
 	const ICONS = [
-		'lesson'         => 'lesson',
-		'quiz'           => 'quiz',
-		'quizpress_quiz' => 'quiz',
+		'lesson'         => 'lesson-alt',
+		'quiz'           => 'quiz-alt',
+		'quizpress_quiz' => 'quiz-alt',
 		'assignment'     => 'assignment',
-		'meeting'        => 'meeting',
-		'zoom'           => 'meeting',
-		'booking'        => 'booking',
+		'meeting'        => 'video',
+		'zoom'           => 'video',
+		'booking'        => 'tutor-booking',
 	];
 
 	/**
@@ -83,13 +84,16 @@ class Data {
 		$sections = [];
 		$flat     = [];
 		if ( $course_id ) {
+			// As on the classic learn page, nothing is locked for the people who
+			// manage the course.
+			$manages = current_user_can( 'manage_options' ) || Helper::is_instructor_of_this_course( $user_id, $course_id );
 			foreach ( (array) Helper::get_course_curriculum( $course_id, true ) as $index => $curriculum ) {
 				$items = [];
 				foreach ( (array) ( $curriculum['topics'] ?? [] ) as $topic ) {
 					if ( 'sub-curriculum' === ( $topic['type'] ?? '' ) ) {
 						$children = [];
 						foreach ( (array) ( $topic['topics'] ?? [] ) as $child ) {
-							$item       = self::topic( $child, $course_id );
+							$item       = self::topic( $child, $course_id, $manages );
 							$children[] = $item;
 							$flat[]     = $item;
 						}
@@ -101,7 +105,7 @@ class Data {
 						];
 						continue;
 					}
-					$item    = self::topic( $topic, $course_id );
+					$item    = self::topic( $topic, $course_id, $manages );
 					$items[] = $item;
 					$flat[]  = $item;
 				}
@@ -215,9 +219,10 @@ class Data {
 	 *
 	 * @param array $topic     Topic from the course curriculum.
 	 * @param int   $course_id Course ID.
+	 * @param bool  $manages   Whether the current user manages the course.
 	 * @return array
 	 */
-	private static function topic( array $topic, $course_id ) {
+	private static function topic( array $topic, $course_id, $manages ) {
 		$type = sanitize_key( (string) ( $topic['type'] ?? '' ) );
 		$id   = absint( $topic['id'] ?? 0 );
 
@@ -228,10 +233,10 @@ class Data {
 			'type'       => $type,
 			'title'      => (string) ( $topic['name'] ?? '' ),
 			'url'        => self::link( $topic, $course_id ),
-			'icon'       => self::ICONS[ $type ] ?? 'lesson',
+			'icon'       => self::ICONS[ $type ] ?? 'lesson-alt',
 			'duration'   => (string) ( $topic['duration'] ?? '' ),
 			'completed'  => ! empty( $topic['is_completed'] ),
-			'accessible' => ! empty( $topic['is_accessible'] ),
+			'accessible' => $manages || ! empty( $topic['is_accessible'] ),
 		];
 	}
 

@@ -61,15 +61,46 @@ trait Withdrawals {
 		return $results;
 	}
 
-	public static function get_withdraw_request( $offset = 0, $per_page = 10, $status = 'any' ) {
+	/**
+	 * WHERE fragment (and its values) of the payout list for a status and a
+	 * created date range.
+	 *
+	 * @return array{0:string,1:array}
+	 */
+	private static function withdraw_conditions( $status = 'any', $date_from = '', $date_to = '' ) {
+		$where  = array();
+		$values = array();
+		if ( 'any' !== $status && 'all' !== $status && '' !== $status ) {
+			$where[]  = '{table}.status = %s';
+			$values[] = (string) $status;
+		}
+		if ( $date_from ) {
+			$where[]  = '{table}.created_at >= %s';
+			$values[] = (string) $date_from;
+		}
+		if ( $date_to ) {
+			$where[]  = '{table}.created_at <= %s';
+			$values[] = (string) $date_to;
+		}
+		return array( $where ? ' WHERE ' . implode( ' AND ', $where ) : '', $values );
+	}
+
+	public static function count_withdraw_requests( $status = 'any', $date_from = '', $date_to = '' ) {
+		global $wpdb;
+		$table                = $wpdb->prefix . 'academy_withdraws';
+		list( $where, $values ) = self::withdraw_conditions( $status, $date_from, $date_to );
+		$query                = "SELECT COUNT(*) FROM {$table}" . str_replace( '{table}', $table, $where );
+		// $query holds only the table name and placeholders; every value is bound here.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+		return (int) ( $values ? $wpdb->get_var( $wpdb->prepare( $query, $values ) ) : $wpdb->get_var( $query ) );
+	}
+
+	public static function get_withdraw_request( $offset = 0, $per_page = 10, $status = 'any', $date_from = '', $date_to = '' ) {
 		global $wpdb;
 
 		$query = "SELECT {$wpdb->prefix}academy_withdraws.ID, user_id, amount, method_data, status, created_at, {$wpdb->users}.user_login, {$wpdb->users}.user_email FROM {$wpdb->prefix}academy_withdraws LEFT JOIN {$wpdb->users} ON {$wpdb->prefix}academy_withdraws.user_id = {$wpdb->users}.ID";
-		$values = array();
-		if ( 'any' !== $status ) {
-			$query   .= ' WHERE status = %s';
-			$values[] = (string) $status;
-		}
+		list( $where, $values ) = self::withdraw_conditions( $status, $date_from, $date_to );
+		$query                 .= str_replace( '{table}', "{$wpdb->prefix}academy_withdraws", $where );
 
 		$query   .= ' ORDER BY created_at DESC LIMIT %d, %d';
 		$values[] = (int) $offset;

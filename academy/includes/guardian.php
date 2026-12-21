@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Guardian {
 
-	const DB_VERSION = '1.0';
+	const DB_VERSION = '1.1';
 	const ROUTES_VERSION = '1.1';
 	const ADDON_SLUG = 'guardian';
 
@@ -32,6 +32,7 @@ class Guardian {
 		self::maybe_flush_routes();
 		Guardian\RestApi::init();
 		Guardian\Notifications::init();
+		Guardian\Consent::init();
 		// Must register unconditionally (not just on frontend requests) — the
 		// `academy/frontend_dashboard_menu_items` filter it adds needs to be in
 		// place on ANY request that flushes rewrite rules, including the

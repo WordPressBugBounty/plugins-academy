@@ -9,6 +9,94 @@ use AcademyCertificates\PDF\Generator;
 
 class Helper {
 
+	/**
+	 * Whether a public verification code was issued for this course's completion.
+	 *
+	 * @param int    $course_id       Course ID.
+	 * @param string $verification_id Code from the certificate's verify link.
+	 * @return bool
+	 */
+	public static function is_valid_verification_code( $course_id, $verification_id ) {
+		global $wpdb;
+		if ( '' === (string) $verification_id ) {
+			return false;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		return (bool) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT comment_ID FROM {$wpdb->comments}
+				WHERE comment_agent = %s AND comment_type = %s AND comment_post_ID = %d AND comment_content = %s
+				LIMIT 1",
+				'academy',
+				'course_completed',
+				(int) $course_id,
+				$verification_id
+			)
+		);
+	}
+
+	/**
+	 * The learner a verification code was issued to for this course.
+	 *
+	 * @param int    $course_id       Course ID.
+	 * @param string $verification_id Code from the certificate's verify link.
+	 * @return int User ID, 0 when the code does not belong to this course.
+	 */
+	public static function get_verification_student( $course_id, $verification_id ) {
+		global $wpdb;
+		if ( '' === (string) $verification_id ) {
+			return 0;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		return (int) $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT user_id FROM {$wpdb->comments}
+				WHERE comment_agent = %s AND comment_type = %s AND comment_post_ID = %d AND comment_content = %s
+				LIMIT 1",
+				'academy',
+				'course_completed',
+				(int) $course_id,
+				$verification_id
+			)
+		);
+	}
+
+	/**
+	 * Count one failed attempt for a key, atomically (one SQL statement), in a
+	 * fixed window. Returns the number of failures in the window including this one.
+	 *
+	 * @param string $key    Throttle key (hashed address).
+	 * @param int    $window Window in seconds.
+	 * @return int
+	 */
+	public static function throttle_hit( $key, $window = 900 ) {
+		global $wpdb;
+		$name = 'academy_cv_' . $key;
+		$tout = 'academy_cvt_' . $key;
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$expires = (int) $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $tout ) );
+		if ( $expires && $expires < time() ) {
+			$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name IN (%s, %s)", $name, $tout ) );
+		}
+		$wpdb->query( $wpdb->prepare( "INSERT INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no') ON DUPLICATE KEY UPDATE option_value = option_value", $tout, (string) ( time() + $window ) ) ) ;
+		$wpdb->query( $wpdb->prepare( "INSERT INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, '1', 'no') ON DUPLICATE KEY UPDATE option_value = option_value + 1", $name ) );
+		$count = (int) $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $name ) );
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		return $count;
+	}
+
+	/** Failures so far in the window. */
+	public static function throttle_count( $key ) {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$expires = (int) $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", 'academy_cvt_' . $key ) );
+		if ( $expires && $expires < time() ) {
+			return 0;
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", 'academy_cv_' . $key ) );
+	}
+
 	public static function render_certificate( $course_id, $template_id, $student_id, $verification_id = '' ) {
 		if ( ! get_option( 'academy_mpdf_fonts_downloaded', false ) ) {
 			self::send_notice( __( 'Please download the fonts before generating the PDF.', 'academy' ) );
@@ -128,6 +216,11 @@ class Helper {
 		);
 
 		$blocks = parse_blocks( $certificate_template );
+		// Defaults, so a template whose first block is not the ABlocks certificate
+		// block (or ABlocks being off) does not hand undefined values to the PDF
+		// generator.
+		$pageSize        = 'A4';
+		$pageOrientation = 'L';
 		if ( ! empty( $blocks ) && 'ablocks/academy-certificate' === $blocks[0]['blockName'] ) {
 			$attrs = $blocks[0]['attrs'];
 			$pageSize = $attrs['pageSize'] ?? 'A4';

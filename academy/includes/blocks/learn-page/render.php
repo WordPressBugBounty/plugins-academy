@@ -23,19 +23,10 @@ $academy_sidebar  = ! empty( $attributes['sidebar'] ) ? $attributes['sidebar'] :
 $academy_width    = ! empty( $attributes['width'] ) ? $attributes['width'] : $academy_settings['width'];
 
 \Academy\LearnPage\State::ensure();
-
-// Colours set on Customize → Learn Page, for light and dark mode.
-$academy_color_vars = static function ( array $colors ) {
-	$vars = '';
-	foreach ( $colors as $key => $value ) {
-		if ( '' !== $value ) {
-			$vars .= sprintf( '--academy-learn-%s-color:%s;', $key, $value );
-		}
-	}
-	return $vars;
-};
-$academy_light_vars = $academy_color_vars( $academy_settings['colors']['light'] );
-$academy_dark_vars  = $academy_color_vars( $academy_settings['colors']['dark'] );
+// Child blocks render first and set the site width, so put this block's back.
+\Academy\LearnPage\State::set_width( $academy_width );
+// For a page that is not a learn page address; those load it in the head.
+\Academy\LearnPage::enqueue_restore_script();
 
 $academy_wrapper = get_block_wrapper_attributes(
 	[
@@ -57,39 +48,13 @@ $academy_wrapper = get_block_wrapper_attributes(
 ?>
 <div <?php echo wp_kses_data( $academy_wrapper ); ?>>
 	<?php
-	if ( $academy_light_vars || $academy_dark_vars ) {
-		// Only hex colours reach here (Settings::colors()); esc_css() is a
-		// belt-and-braces guard if a future variable type is added.
-		$academy_css = '';
-		if ( $academy_light_vars ) {
-			$academy_css .= '.academy-learn{' . \Academy\Helper::esc_css( $academy_light_vars ) . '}';
-		}
-		if ( $academy_dark_vars ) {
-			$academy_css .= '.academy-learn[data-academy-user-theme="dark"]{' . \Academy\Helper::esc_css( $academy_dark_vars ) . '}';
-		}
-		academy_print_inline_style( wp_unique_id( 'academy-learn-colors-' ), $academy_css );
+	// On a learn page address the colours are already in the head. Elsewhere the
+	// block prints them itself.
+	$academy_colors_css = \Academy\LearnPage::is_request() ? '' : \Academy\LearnPage::colors_css();
+	if ( '' !== $academy_colors_css ) {
+		academy_print_inline_style( wp_unique_id( 'academy-learn-colors-' ), $academy_colors_css );
 	}
 	?>
-	<?php ob_start(); ?>
-		( function () {
-			try {
-				var fallback = <?php echo wp_json_encode( $academy_settings['theme'], JSON_HEX_TAG | JSON_HEX_AMP ); ?>;
-				// A learner's choice counts only while the admin colour mode it was made against is unchanged.
-				var saved = window.localStorage.getItem( 'academy_learn_theme_base' ) === fallback ? window.localStorage.getItem( 'academy_theme' ) : null;
-				var theme = 'dark' === saved || 'light' === saved ? saved : fallback;
-				if ( 'system' === theme ) {
-					theme = window.matchMedia && window.matchMedia( '(prefers-color-scheme: dark)' ).matches ? 'dark' : 'light';
-				}
-				document.body.setAttribute( 'data-academy-user-theme', theme );
-				document.currentScript.parentNode.setAttribute( 'data-academy-user-theme', theme );
-				var width = window.localStorage.getItem( 'academy_learn_width' );
-				var widthBase = window.localStorage.getItem( 'academy_learn_width_base' );
-				if ( width && widthBase === <?php echo wp_json_encode( $academy_settings['width'], JSON_HEX_TAG | JSON_HEX_AMP ); ?> ) {
-					document.currentScript.parentNode.setAttribute( 'data-width', width );
-				}
-			} catch ( e ) {}
-		} )();
-	<?php wp_print_inline_script_tag( ob_get_clean() ); ?>
 	<span class="academy-learn__loading" aria-hidden="true" data-wp-class--is-active="state.navigating"></span>
 	<a class="academy-learn__skip" href="#academy-learn-main"><?php esc_html_e( 'Skip to the lesson', 'academy' ); ?></a>
 	<?php echo \Academy\Helper::kses_rendered( $content ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped with wp_kses() in kses_rendered(). ?>

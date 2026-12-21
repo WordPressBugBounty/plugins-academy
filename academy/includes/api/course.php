@@ -13,6 +13,10 @@ class Course extends \WP_REST_Controller {
 		$self = new self();
 		add_action( 'rest_api_init', array( $self, 'register_routes' ) );
 		add_filter( 'rest_prepare_academy_courses', array( $self, 'add_author_name_to_rest_response' ), 10, 3 );
+		// The list exports of these types have an Author column.
+		add_filter( 'rest_prepare_academy_announcement', array( $self, 'add_author_name_to_rest_response' ), 10, 3 );
+		add_filter( 'rest_prepare_academy_meeting', array( $self, 'add_author_name_to_rest_response' ), 10, 3 );
+		add_filter( 'rest_prepare_alms_course_bundle', array( $self, 'add_author_name_to_rest_response' ), 10, 3 );
 		add_filter( 'rest_prepare_academy_courses_category', array( $self, 'taxonomy_decode_special_character' ), 10, 3 );
 		add_filter( 'rest_prepare_academy_courses_tag', array( $self, 'taxonomy_decode_special_character' ), 10, 3 );
 	}
@@ -1168,9 +1172,9 @@ class Course extends \WP_REST_Controller {
 	}
 
 	public function taxonomy_decode_special_character( $item, $post, $request ) {
-		$item->data['name']        = html_entity_decode( $item->data['name'] );
+		$item->data['name']        = \Academy\Helper::decode_title_text( $item->data['name'] );
 		$item->data['slug']        = urldecode( $item->data['slug'] );
-		$item->data['description'] = html_entity_decode( $item->data['description'] );
+		$item->data['description'] = \Academy\Helper::decode_title_text( $item->data['description'] );
 		return $item;
 	}
 
@@ -1450,7 +1454,7 @@ class Course extends \WP_REST_Controller {
 
 		$item = array(
 			'id'           => (int) $course_id,
-			'title'        => html_entity_decode( get_the_title( $course_id ) ),
+			'title'        => \Academy\Helper::decode_title_text( get_the_title( $course_id ) ),
 			'slug'         => $post->post_name,
 			'link'         => get_permalink( $course_id ),
 			'thumbnail'    => $thumbnail_url ? $thumbnail_url : '',

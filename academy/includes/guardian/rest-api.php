@@ -58,6 +58,22 @@ class RestApi {
 			),
 		) );
 
+		// A learner's waiting guardian requests, and their answer.
+		register_rest_route( $this->namespace, '/family/link-requests', array(
+			array(
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => array( $this, 'get_link_requests' ),
+				'permission_callback' => array( $this, 'logged_in' ),
+			),
+		) );
+		register_rest_route( $this->namespace, '/family/link-requests/(?P<id>\d+)/(?P<action>approve|reject)', array(
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'answer_link_request' ),
+				'permission_callback' => array( $this, 'logged_in' ),
+			),
+		) );
+
 		// Manager-only: guardians of a given learner.
 		register_rest_route( $this->namespace, '/family/guardians', array(
 			array(
@@ -201,6 +217,23 @@ class RestApi {
 			}
 		}//end if
 
+		// An existing account is never linked on the strength of its email
+		// address alone: the learner has to approve it from their own inbox.
+		// Managers can still link directly. A brand-new account was just made
+		// by this guardian, so there is nobody else to ask.
+		if ( ! $is_new_user && ! current_user_can( 'manage_options' ) ) {
+			Consent::request_link( $guardian_id, (int) $student_id, array(
+				'relationship' => (string) $request->get_param( 'relationship' ),
+				'is_primary'   => (bool) $request->get_param( 'is_primary' ),
+			) );
+			$response = rest_ensure_response( array(
+				'pending_consent' => true,
+				'message'         => __( 'We emailed the learner to ask for their approval. They will be linked once they confirm.', 'academy' ),
+			) );
+			$response->set_status( 202 );
+			return $response;
+		}
+
 		$linked = Store::link( $guardian_id, (int) $student_id, array(
 			'relationship' => (string) $request->get_param( 'relationship' ),
 			'is_primary'   => (bool) $request->get_param( 'is_primary' ),
@@ -215,6 +248,44 @@ class RestApi {
 		}
 
 		return rest_ensure_response( Store::child_snapshot( (int) $student_id ) );
+	}
+
+	/**
+	 * Guardian requests waiting for the signed-in learner (a manager may ask for
+	 * another learner with student_id).
+	 *
+	 * @param \WP_REST_Request $request
+	 */
+	public function get_link_requests( $request ) {
+		$student_id = get_current_user_id();
+		if ( current_user_can( 'manage_options' ) && $request->get_param( 'student_id' ) ) {
+			$student_id = (int) $request->get_param( 'student_id' );
+		}
+		$out = array();
+		foreach ( Store::get_pending_for_student( $student_id ) as $row ) {
+			$guardian = get_user_by( 'id', (int) $row['guardian_id'] );
+			$out[]    = array(
+				'id'           => (int) $row['id'],
+				'guardian_id'  => (int) $row['guardian_id'],
+				'guardian'     => $guardian ? $guardian->display_name : '',
+				'relationship' => (string) $row['relationship'],
+				'created_at'   => (string) $row['created_at'],
+			);
+		}
+		return rest_ensure_response( $out );
+	}
+
+	/**
+	 * Approve or reject a waiting request. Only the learner or a manager may.
+	 *
+	 * @param \WP_REST_Request $request
+	 */
+	public function answer_link_request( $request ) {
+		$ok = Store::answer_request( (int) $request['id'], 'approve' === $request['action'], get_current_user_id() );
+		if ( ! $ok ) {
+			return new WP_Error( 'not_pending', __( 'This request is not waiting for you.', 'academy' ), array( 'status' => 403 ) );
+		}
+		return rest_ensure_response( array( 'ok' => true, 'action' => $request['action'], 'id' => (int) $request['id'] ) );
 	}
 
 	public function unlink_child( $request ) {
@@ -241,7 +312,9 @@ class RestApi {
 		$student_id = (int) $request->get_param( 'student_id' );
 		$course_id  = (int) $request->get_param( 'course_id' );
 
-		if ( ! $course_id || 'academy_courses' !== get_post_type( $course_id ) ) {
+		// A draft or private course answers like a missing one, so a guardian
+		// cannot probe for unpublished courses or assign one.
+		if ( ! $course_id || 'academy_courses' !== get_post_type( $course_id ) || ( 'publish' !== get_post_status( $course_id ) && ! current_user_can( 'manage_options' ) ) ) {
 			return new WP_Error( 'invalid_course', __( 'A valid course is required.', 'academy' ), array( 'status' => 400 ) );
 		}
 		if ( ! Store::can_view( $student_id ) ) {

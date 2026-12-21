@@ -1,0 +1,72 @@
+/* Course FAQ: the block, the course page section and the shortcode. */
+.academy-course-faq {
+	--academy-faq-line: var(--academy-border-color, #e4e7ec);
+	--academy-faq-surface: var(--academy-surface-color, #fff);
+	--academy-faq-accent: var(--academy-primary-color, #6c5ce7);
+	margin-bottom: 24px;
+}
+
+.wp-block-academy-course-faq .academy-course-faq {
+	margin-bottom: 0;
+}
+
+.academy-course-faq .academy-course-faq__heading {
+	margin: 0 0 16px;
+	font-size: 1.25em;
+	font-weight: 600;
+}
+
+.academy-course-faq__items {
+	overflow: hidden;
+	border: 1px solid var(--academy-faq-line);
+	border-radius: 12px;
+	background: var(--academy-faq-surface);
+}
+
+.academy-course-faq__item + .academy-course-faq__item {
+	border-top: 1px solid var(--academy-faq-line);
+}
+
+.academy-course-faq__question {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 16px 20px;
+	cursor: pointer;
+	font-weight: 600;
+	list-style: none;
+}
+
+.academy-course-faq__question::-webkit-details-marker {
+	display: none;
+}
+
+.academy-course-faq__question:focus-visible {
+	outline: 2px solid var(--academy-faq-accent);
+	outline-offset: -2px;
+}
+
+/* A plus that becomes a minus, drawn so no icon font is needed. */
+.academy-course-faq__question::after {
+	content: "";
+	flex: none;
+	width: 12px;
+	height: 12px;
+	background:
+		linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat,
+		linear-gradient(currentColor, currentColor) center / 2px 100% no-repeat;
+}
+
+.academy-course-faq__item[open] > .academy-course-faq__question::after {
+	background: linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat;
+}
+
+.academy-course-faq__answer {
+	padding: 0 20px 16px;
+	line-height: 1.6;
+}
+
+.academy-course-faq__answer > :last-child {
+	margin-bottom: 0;
+}

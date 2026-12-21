@@ -1,0 +1,67 @@
+/* Course Related: a row of course cards. */
+.wp-block-academy-course-related .academy-course-related__title {
+	margin: 0 0 16px;
+	font-size: 1.25em;
+	color: var(--academy-text-color-black, inherit);
+}
+
+.wp-block-academy-course-related .academy-course-related__list {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+	gap: 20px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.wp-block-academy-course-related .academy-course-related__item {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	margin: 0;
+	padding: 0;
+}
+
+.wp-block-academy-course-related .academy-course-related__image {
+	display: block;
+	overflow: hidden;
+	aspect-ratio: 16 / 9;
+	border-radius: 10px;
+	background: var(--academy-surface-color, #f3f4f6);
+}
+
+.wp-block-academy-course-related .academy-course-related__image img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.wp-block-academy-course-related .academy-course-related__name {
+	margin: 0;
+	font-size: 1em;
+	line-height: 1.35;
+}
+
+.wp-block-academy-course-related .academy-course-related__name a {
+	color: inherit;
+	text-decoration: none;
+}
+
+.wp-block-academy-course-related .academy-course-related__name a:hover {
+	text-decoration: underline;
+}
+
+.wp-block-academy-course-related .academy-course-related__meta {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 4px 12px;
+	font-size: 0.875em;
+	opacity: 0.85;
+}
+
+.wp-block-academy-course-related .academy-course-related__price {
+	font-weight: 700;
+	color: var(--academy-primary-color, currentColor);
+}

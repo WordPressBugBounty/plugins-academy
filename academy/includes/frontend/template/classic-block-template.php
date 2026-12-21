@@ -72,7 +72,7 @@ class ClassicBlockTemplate {
 			return $template;
 		}
 
-		$block_template = self::find( $slug );
+		$block_template = self::chosen() ?: self::find( $slug );
 		if ( ! $block_template || '' === trim( (string) $block_template->content ) ) {
 			return $template;
 		}
@@ -81,6 +81,25 @@ class ClassicBlockTemplate {
 		self::$html = self::render( $block_template->content );
 
 		return Helper::plugin_path() . 'templates/block-template-classic.php';
+	}
+
+	/**
+	 * The block template picked for this course in the course editor, if it
+	 * still exists. PHP page templates are left to the PHP template loader.
+	 *
+	 * @return \WP_Block_Template|null
+	 */
+	public static function chosen() {
+		if ( ! is_singular( 'academy_courses' ) ) {
+			return null;
+		}
+		$chosen = (string) get_page_template_slug();
+		if ( '' === $chosen || 0 !== validate_file( $chosen ) ) {
+			return null;
+		}
+		$template = get_block_template( get_stylesheet() . '//' . $chosen );
+
+		return $template && ! empty( $template->content ) ? $template : null;
 	}
 
 	/**

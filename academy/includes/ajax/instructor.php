@@ -18,6 +18,8 @@ class Instructor extends AbstractAjaxHandler {
 					'per_page' => 'integer',
 					'search' => 'string',
 					'status' => 'string',
+					'date_from' => 'string',
+					'date_to' => 'string',
 				),
 			),
 			'update_instructor_status' => array(
@@ -40,6 +42,8 @@ class Instructor extends AbstractAjaxHandler {
 			'per_page' => 'integer',
 			'search' => 'string',
 			'status' => 'string',
+			'date_from' => 'string',
+			'date_to' => 'string',
 		], $payload_data );
 
 		$page     = ( isset( $payload['page'] ) ? $payload['page'] : 1 );
@@ -48,16 +52,18 @@ class Instructor extends AbstractAjaxHandler {
 		$search   = ( isset( $payload['search'] ) ? $payload['search'] : '' );
 		$status   = ( isset( $payload['status'] ) ? $payload['status'] : 'any' );
 
-		$Analytics         = new \Academy\Classes\Analytics();
-		$total_instructors = $Analytics->get_total_number_of_instructors();
+		$date_from = isset( $payload['date_from'] ) ? sanitize_text_field( str_replace( 'T', ' ', $payload['date_from'] ) ) : '';
+		$date_to   = isset( $payload['date_to'] ) ? sanitize_text_field( str_replace( 'T', ' ', $payload['date_to'] ) ) : '';
+
+		$total_instructors = \Academy\Helper::count_instructors( $search, $date_from, $date_to );
 
 		// Set the x-wp-total header
 		header( 'x-wp-total: ' . $total_instructors );
 
 		if ( 'any' === $status ) {
-			$instructors = \Academy\Helper::get_all_instructors( $offset, $per_page, $search );
+			$instructors = \Academy\Helper::get_all_instructors( $offset, $per_page, $search, $date_from, $date_to );
 		} else {
-			$instructors = \Academy\Helper::get_all_instructors_by_status( $status );
+			$instructors = \Academy\Helper::get_all_instructors_by_status( $status, $date_from, $date_to );
 		}
 		$results = \Academy\Helper::prepare_all_instructors_response( $instructors );
 		wp_send_json_success( $results );

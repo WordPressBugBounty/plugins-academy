@@ -74,6 +74,8 @@ class Settings extends WP_REST_Controller {
 			'allow_instructor_to_use_chatgpt',
 			'academy_primary_certificate_id',
 			'is_enabled_course_review',
+			'is_enabled_course_faq',
+			'course_faq_mode',
 			'is_enabled_course_popup_review',
 			'is_enabled_course_coming_soon',
 			'is_expire_course_enrollment',

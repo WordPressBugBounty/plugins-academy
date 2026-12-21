@@ -119,7 +119,7 @@ $academy_wrapper = get_block_wrapper_attributes(
 						?>
 						<button
 							type="button"
-							class="academy-learn-icon-button"
+							class="academy-learn-icon-button academy-learn-topbar__review"
 							hidden
 							data-wp-bind--hidden="!state.canReview"
 							data-wp-on--click="actions.openReview"
@@ -154,7 +154,7 @@ $academy_wrapper = get_block_wrapper_attributes(
 						?>
 						<button
 							type="button"
-							class="academy-learn-icon-button"
+							class="academy-learn-icon-button academy-learn-topbar__announcements"
 							<?php echo 'data-wp-context="' . esc_attr( wp_json_encode( (object) [ 'drawer' => 'announcements' ] ) ) . '"'; ?>
 							data-wp-on--click="actions.toggleDrawer"
 							data-wp-bind--aria-expanded="state.isDrawerOpen"
@@ -172,7 +172,7 @@ $academy_wrapper = get_block_wrapper_attributes(
 						?>
 						<button
 							type="button"
-							class="academy-learn-icon-button"
+							class="academy-learn-icon-button academy-learn-topbar__qa"
 							<?php echo 'data-wp-context="' . esc_attr( wp_json_encode( (object) [ 'drawer' => 'qa' ] ) ) . '"'; ?>
 							data-wp-on--click="actions.toggleDrawer"
 							data-wp-bind--aria-expanded="state.isDrawerOpen"
@@ -205,7 +205,7 @@ $academy_wrapper = get_block_wrapper_attributes(
 		<?php if ( $academy_settings['learnerTheme'] ) : ?>
 			<button
 				type="button"
-				class="academy-learn-icon-button"
+				class="academy-learn-icon-button academy-learn-topbar__theme"
 				data-wp-on--click="actions.toggleTheme"
 				data-wp-bind--aria-pressed="state.isDark"
 				aria-label="<?php esc_attr_e( 'Dark mode', 'academy' ); ?>"
@@ -244,7 +244,7 @@ $academy_wrapper = get_block_wrapper_attributes(
 							<button
 								type="button"
 								role="menuitemcheckbox"
-								class="academy-learn-menu__item"
+								class="academy-learn-menu__item academy-learn-menu__item--favorite"
 								<?php echo 'data-wp-context="' . esc_attr( wp_json_encode( (object) [ 'favorited' => $academy_favorited ] ) ) . '"'; ?>
 								aria-checked="<?php echo $academy_favorited ? 'true' : 'false'; ?>"
 								data-wp-bind--aria-checked="context.favorited"
@@ -260,7 +260,7 @@ $academy_wrapper = get_block_wrapper_attributes(
 							<?php
 						elseif ( 'exit' === $academy_item['key'] ) :
 							?>
-							<a role="menuitem" class="academy-learn-menu__item" href="<?php echo esc_url( $academy_learn['courseUrl'] ); ?>">
+							<a role="menuitem" class="academy-learn-menu__item academy-learn-menu__item--exit" href="<?php echo esc_url( $academy_learn['courseUrl'] ); ?>">
 								<span class="academy-icon academy-icon--close" aria-hidden="true"></span>
 								<?php esc_html_e( 'Close course', 'academy' ); ?>
 							</a>

@@ -15,6 +15,11 @@ if ( ! \Academy\Blocks\CourseData::is_course( $academy_course_id ) || ! \Academy
 	return;
 }
 
+// The enroll card already prints its own wishlist button: skip a duplicate on the same page.
+if ( is_singular() && has_block( 'academy/course-enroll-card', get_queried_object_id() ) ) {
+	return;
+}
+
 \Academy\Blocks::use_course_assets();
 
 $academy_saved = is_user_logged_in() && in_array( (string) $academy_course_id, array_map( 'strval', (array) get_user_meta( get_current_user_id(), 'academy_course_wishlist', false ) ), true );

@@ -101,8 +101,26 @@ class Integration {
 			$product_id    = $item->get_product_id();
 			$if_has_course = \Academy\Helper::product_belongs_with_course( $product_id );
 			if ( $if_has_course ) {
-				$course_id   = $if_has_course->post_id;
+				$course_id = $if_has_course->post_id;
+				// WooCommerce fires woocommerce_new_order again when an order leaves draft;
+				// an enrollment already made for this order and course is not made twice.
+				if ( get_post_meta( $order_id, 'academy_order_for_course_id_' . $course_id, true ) ) {
+					continue;
+				}
+				// An order made by hand in the admin gives access only when it is already
+				// paid, or when the shop manager explicitly says it does (filter, with the
+				// reason left as an order note). Otherwise it waits like any unpaid order.
+				$grant = self::is_order_paid_for_access( $order );
+				if ( ! $grant && apply_filters( 'academy/woocommerce/manual_order_grants_access', false, $order ) && current_user_can( 'manage_woocommerce' ) ) {
+					$grant = true;
+					$order->add_order_note( sprintf( /* translators: %s: user name */ __( 'Course access granted by %s before payment.', 'academy' ), wp_get_current_user()->user_login ) );
+				}
+				$hold = static function () use ( $grant ) {
+					return $grant ? 'completed' : 'pending';
+				};
+				add_filter( 'academy/course/change_enrollment_status', $hold, 99 );
 				\Academy\Helper::do_enroll( $course_id, $customer_id, $order_id );
+				remove_filter( 'academy/course/change_enrollment_status', $hold, 99 );
 			}
 		}
 	}
@@ -131,9 +149,11 @@ class Integration {
 					$status_to = 'completed';
 					self::order_mark_as_completed( $order_id );
 				}
+				// Lets another addon (e.g. guardian approval) keep an enrollment on hold.
+				$enrollment_status = apply_filters( 'academy/woocommerce/enrollment_status', $status_to, (int) $enrolled_info['enrolled_id'], (int) $order_id );
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-				$wpdb->update( $wpdb->posts, array( 'post_status' => $status_to ), array( 'ID' => $enrolled_info['enrolled_id'] ) );
-				if ( 'completed' === $status_to ) {
+				$wpdb->update( $wpdb->posts, array( 'post_status' => $enrollment_status ), array( 'ID' => $enrolled_info['enrolled_id'] ) );
+				if ( 'completed' === $enrollment_status ) {
 					$enrolled_user_id = get_post_field( 'post_author', $enrolled_info['enrolled_id'] );
 					do_action( 'academy/course/after_enroll', $enrolled_info['course_id'], $enrolled_info['enrolled_id'], $enrolled_user_id );
 				}
@@ -156,15 +176,28 @@ class Integration {
 						$course_id = $has_course->post_id;
 						$course_attach_product_id = $has_course->meta_value;
 						if ( $course_id && $course_attach_product_id ) {
-							$enroll_id = \Academy\Helper::do_enroll( $course_id, $customer_id, $order_id );
 							// make order auto complete
 							if ( ! is_admin() && self::is_order_will_be_automatically_completed( $order_id ) ) {
 								$status_to = 'completed';
 								self::order_mark_as_completed( $order_id );
 							}
+							// Enroll straight into the right status. do_enroll() used to insert
+							// "completed" (and fire the completion hooks) first, and only then
+							// was the enrollment moved to the order's status.
+							$initial = $status_to;
+							$set_initial = static function () use ( $initial ) {
+								return $initial;
+							};
+							add_filter( 'academy/course/change_enrollment_status', $set_initial, 99 );
+							$enroll_id = \Academy\Helper::do_enroll( $course_id, $customer_id, $order_id );
+							remove_filter( 'academy/course/change_enrollment_status', $set_initial, 99 );
+							if ( ! $enroll_id ) {
+								continue;
+							}
+							$enrollment_status = apply_filters( 'academy/woocommerce/enrollment_status', $status_to, (int) $enroll_id, (int) $order_id );
 							// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-							$wpdb->update( $wpdb->posts, array( 'post_status' => $status_to ), array( 'ID' => $enroll_id ) );
-							if ( 'completed' === $status_to ) {
+							$wpdb->update( $wpdb->posts, array( 'post_status' => $enrollment_status ), array( 'ID' => $enroll_id ) );
+							if ( 'completed' === $enrollment_status && 'completed' !== $initial ) { // do_enroll() already announced a completed enrollment.
 								$enrolled_user_id = get_post_field( 'post_author', $enroll_id );
 								do_action( 'academy/course/after_enroll', $course_id, $enroll_id, $enrolled_user_id );
 							}
@@ -317,9 +350,36 @@ class Integration {
 	public static function get_enroll_order_statuses() {
 		$statuses = \Academy\Helper::get_settings( 'woo_order_auto_complete_status' );
 		if ( ! is_array( $statuses ) ) {
-			return [ 'on-hold', 'pending', 'processing', 'completed' ];
+			return [ 'processing', 'completed' ];
+		}
+		// A saved list (older versions defaulted to pending and on-hold) must not
+		// let an unpaid order give access. Only a site that really wants that can
+		// opt in, with the filter.
+		if ( ! apply_filters( 'academy/woocommerce/allow_unpaid_enroll_statuses', false ) ) {
+			$statuses = array_values( array_diff( array_map( 'strval', $statuses ), [ 'pending', 'on-hold', 'failed', 'cancelled', 'refunded', 'checkout-draft', 'draft', 'trash' ] ) );
 		}
 		return $statuses;
+	}
+
+	/**
+	 * Whether an order has really been paid, as far as course access goes.
+	 *
+	 * WooCommerce calls processing "paid", which for cash on delivery means a
+	 * parcel on the way, not money. Methods in the list below hold access until
+	 * the order is completed (the merchant confirms the cash). Default: cod.
+	 *
+	 * @param \WC_Order|false $order Order.
+	 * @return bool
+	 */
+	public static function is_order_paid_for_access( $order ) {
+		if ( ! $order || ! $order->is_paid() ) {
+			return false;
+		}
+		$hold_methods = (array) apply_filters( 'academy/woocommerce/payment_methods_hold_until_completed', [ 'cod' ] );
+		if ( in_array( $order->get_payment_method(), $hold_methods, true ) ) {
+			return 'completed' === $order->get_status();
+		}
+		return true;
 	}
 
 	public static function is_order_will_be_automatically_completed( $order_id ) {
@@ -327,13 +387,19 @@ class Integration {
 		if ( ! $enable_woo_order_auto_complete ) {
 			return false;
 		}
-		$order         = wc_get_order( $order_id );
-		$order_data    = is_object( $order ) && method_exists( $order, 'get_data' ) ? $order->get_data() : array();
-		$payment_method = isset( $order_data['payment_method'] ) ? $order_data['payment_method'] : '';
-		if ( $enable_woo_order_auto_complete ) {
-			return true;
+		$order = wc_get_order( $order_id );
+		if ( ! $order ) {
+			return false;
 		}
-		return false;
+		// Auto-complete is a convenience for orders that are already paid. An
+		// unpaid pending / on-hold order (e.g. bank transfer) must never be
+		// force-completed, or the student gets the course without paying.
+		// is_paid() is true only for the WooCommerce paid statuses
+		// (processing / completed, see wc_get_is_paid_statuses()).
+		if ( ! self::is_order_paid_for_access( $order ) ) {
+			return false;
+		}
+		return true;
 	}
 
 	public static function order_mark_as_completed( $order_id ) {

@@ -84,6 +84,12 @@ trait LessonSchema {
 						'video_rules' => [
 							'type'          => [ 'object', 'null' ],
 						],
+						'content_layout' => [
+							'type'          => 'string',
+						],
+						'practice_questions' => [
+							'type'          => [ 'array', 'null' ],
+						],
 					]
 				],
 			),
@@ -231,6 +237,17 @@ trait LessonSchema {
 					// sanitize_video_rules().
 					'video_rules' => [
 						'type'          => [ 'object', 'null' ],
+					],
+					// How a text lesson is laid out on the learn page:
+					// standard, tabs or slides. Cleaned by the lesson model's
+					// sanitize_content_layout().
+					'content_layout' => [
+						'type'          => 'string',
+					],
+					// Short ungraded questions placed inside the lesson text.
+					// Cleaned by sanitize_practice_questions().
+					'practice_questions' => [
+						'type'          => [ 'array', 'null' ],
 					],
 				]
 			],

@@ -78,14 +78,15 @@ class Admin extends AbstractAjaxHandler {
 		if ( empty( $attempt ) || ! self::can_manage_course( (int) ( $attempt['course_id'] ?? 0 ) ) ) {
 			wp_send_json_error( __( 'Sorry, you are not allowed to update this attempt.', 'academy' ) );
 		}
-		$attempt_info[] = json_decode( $attempt['attempt_info'], true );
-		// prepare
+		// Add the feedback next to the existing keys (total_correct_answers,
+		// time_spent_seconds, ...), which the attempt lists read.
+		$attempt_info = \AcademyQuizzes\Helper::parse_attempt_info( $attempt['attempt_info'] );
 		$attempt_info['instructor_feedback'] = $instructor_feedback;
 		$attempt['attempt_info'] = wp_json_encode( $attempt_info );
 
 		do_action( 'academy/frontend/quiz_attempt_status_' . $attempt['attempt_status'], $attempt );
 		// update attempt
-		$update = Query::quiz_attempt_insert( $attempt );
+		$update = Query::update_quiz_attempt_info( $attempt_id, $attempt_info );
 		if ( $update ) {
 			wp_send_json_success( __( 'Successfully updated instructor feedback.', 'academy' ) );
 		}
@@ -148,8 +149,7 @@ class Admin extends AbstractAjaxHandler {
 		$attempt['earned_marks'] = $total_earned_marks;
 		$attempt['attempt_status'] = ( $earned_percentage >= $passing_grade ? 'passed' : 'failed' );
 		// Keep what is already stored (e.g. the instructor feedback) and only refresh the count.
-		$attempt_info = ! empty( $attempt['attempt_info'] ) ? json_decode( $attempt['attempt_info'], true ) : [];
-		$attempt_info = is_array( $attempt_info ) ? $attempt_info : [];
+		$attempt_info = \AcademyQuizzes\Helper::parse_attempt_info( $attempt['attempt_info'] );
 		$attempt_info['total_correct_answers'] = Query::get_total_quiz_attempt_correct_answers( $attempt['attempt_id'] );
 		$attempt['attempt_info'] = wp_json_encode( $attempt_info );
 		$attempt['is_manually_reviewed'] = 1;
@@ -214,7 +214,7 @@ class Admin extends AbstractAjaxHandler {
 			}
 			$courses[] = array(
 				'id'    => (int) $course_id,
-				'title' => html_entity_decode( get_the_title( $course_id ) ),
+				'title' => \Academy\Helper::decode_title_text( get_the_title( $course_id ) ),
 			);
 		}
 
@@ -248,7 +248,7 @@ class Admin extends AbstractAjaxHandler {
 		foreach ( Query::get_students_own_quiz_grades_by_course( $student_id, $course_id ) as $grade ) {
 			$quizzes[] = array(
 				'id'    => (int) $grade->quiz_id,
-				'title' => html_entity_decode( get_the_title( $grade->quiz_id ) ),
+				'title' => \Academy\Helper::decode_title_text( get_the_title( $grade->quiz_id ) ),
 			);
 		}
 

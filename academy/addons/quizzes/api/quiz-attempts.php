@@ -359,6 +359,18 @@ class QuizAttempts extends \WP_REST_Controller {
 			);
 		}
 
+		// Content drip: a quiz that is still locked cannot be started early.
+		if ( ! current_user_can( 'manage_options' ) && ! \Academy\Helper::is_instructor_of_this_course( $user_id, $course_id ) ) {
+			$lock = apply_filters( 'academy/quiz/drip_lock', false, $quiz_id, $course_id );
+			if ( $lock ) {
+				return new \WP_Error(
+					'academy_quiz_locked',
+					is_array( $lock ) && ! empty( $lock['message'] ) ? $lock['message'] : esc_html__( 'This quiz is not available yet.', 'academy' ),
+					array( 'status' => 403 )
+				);
+			}
+		}
+
 		$prepared_attempt = $this->prepare_item_for_database( $request );
 		unset( $prepared_attempt->attempt_id, $prepared_attempt->attempt_ip );
 		$prepared_attempt->user_id        = $user_id;
@@ -551,7 +563,7 @@ class QuizAttempts extends \WP_REST_Controller {
 		if ( isset( $schema['properties']['course_id'] ) ) {
 			$data['course_id'] = (int) $attempt->course_id;
 			$data['_course'] = array(
-				'title' => html_entity_decode( get_the_title( $attempt->course_id ) ),
+				'title' => \Academy\Helper::decode_title_text( get_the_title( $attempt->course_id ) ),
 				'permalink' => get_the_permalink( $attempt->course_id )
 			);
 		}
@@ -559,7 +571,7 @@ class QuizAttempts extends \WP_REST_Controller {
 		if ( isset( $schema['properties']['quiz_id'] ) ) {
 			$data['quiz_id'] = (int) $attempt->quiz_id;
 			$data['_quiz'] = array(
-				'title' => html_entity_decode( get_the_title( $attempt->quiz_id ) ),
+				'title' => \Academy\Helper::decode_title_text( get_the_title( $attempt->quiz_id ) ),
 			);
 		}
 
@@ -726,8 +738,15 @@ class QuizAttempts extends \WP_REST_Controller {
 	public function add_x_wp_total_header( $response, $handler, $request ) {
 		$route = '/' . $this->namespace . '/' . $this->rest_base;
 		if ( $route === $request->get_route() ) {
-			if ( ! current_user_can( 'manage_options' ) ) {
-				$total = \AcademyQuizzes\Classes\Query::get_total_number_of_attempts( get_current_user_id() );
+			$filter_keys = array( 'search', 'f_quiz', 'f_course', 'f_student', 'f_result', 'date_from', 'date_to' );
+			if ( in_array( $request->get_param( 'attempt_status' ), array( 'passed', 'failed', 'pending' ), true ) ) {
+				$filter_keys[] = 'attempt_status';
+			}
+			$filtered    = array_filter( array_intersect_key( $request->get_params(), array_flip( $filter_keys ) ) );
+			if ( $filtered || ! current_user_can( 'manage_options' ) ) {
+				// The total follows the same scope and filters as the list: an
+				// instructor sees attempts in their courses, a student their own.
+				$total = \AcademyQuizzes\Classes\Query::count_quiz_attempts_filtered( $filtered );
 			} else {
 				$total = \AcademyQuizzes\Classes\Query::get_total_number_of_attempts();
 			}

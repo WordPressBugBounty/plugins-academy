@@ -234,7 +234,7 @@ class BuilderApi {
 		return rest_ensure_response(
 			array(
 				'id'       => $id,
-				'title'    => html_entity_decode( get_the_title( $id ) ),
+				'title'    => \Academy\Helper::decode_title_text( get_the_title( $id ) ),
 				'status'   => $post->post_status,
 				'tree'     => $tree, // null → the editor opens a blank tree.
 				'migrated' => $migrated,

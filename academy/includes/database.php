@@ -5,7 +5,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-use Academy\API\Authorization\{ CourseController, AnnouncementController, RestPrivatePostsController };
+use Academy\API\Authorization\{ CourseController, AnnouncementController, RestPrivatePostsController, FaqController };
+use Academy\Classes\Faq;
 
 class Database {
 
@@ -14,6 +15,7 @@ class Database {
 		add_action( 'init', [ $self, 'create_academy_courses_post_type' ], 5 );
 		add_action( 'init', [ $self, 'create_academy_announcement_post_type' ], 5 );
 		add_action( 'init', [ $self, 'create_academy_lesson_post_type' ], 5 );
+		add_action( 'init', [ $self, 'create_academy_faq_post_type' ], 5 );
 
 		// Allow all post type to be registered before flushing permalink (priority 6).
 		// Addons should use init with priority 5 to register post type before scheduling a permalink-flush.
@@ -22,6 +24,7 @@ class Database {
 		add_action( 'rest_api_init', [ $self, 'register_academy_courses_meta' ] );
 		add_action( 'rest_api_init', [ $self, 'register_academy_announcement_meta' ] );
 		add_action( 'rest_api_init', [ $self, 'register_academy_courses_category_meta' ] );
+		add_action( 'rest_api_init', [ $self, 'register_academy_faq_meta' ] );
 
 		// The REST registration above only exists during a REST request. These
 		// filters run on every write (course import, migration, code), so the
@@ -462,6 +465,129 @@ class Database {
 					'create_posts'          => 'edit_academy_announcements',
 				),
 			)
+		);
+	}
+
+	/**
+	 * FAQ groups: questions shared between courses, shown by rule.
+	 * Managed from Academy -> Courses -> FAQs, by administrators only.
+	 */
+	public function create_academy_faq_post_type() {
+		register_post_type(
+			Faq::POST_TYPE,
+			array(
+				'labels'                => array(
+					'name'          => esc_html__( 'FAQ Groups', 'academy' ),
+					'singular_name' => esc_html__( 'FAQ Group', 'academy' ),
+				),
+				'public'                => false,
+				'show_ui'               => false,
+				'query_var'             => false,
+				'rewrite'               => false,
+				'delete_with_user'      => false,
+				'supports'              => array( 'title', 'custom-fields', 'page-attributes' ),
+				'show_in_rest'          => true,
+				'rest_base'             => Faq::POST_TYPE,
+				'rest_namespace'        => ACADEMY_PLUGIN_SLUG . '/v1',
+				'rest_controller_class' => FaqController::class,
+				'capability_type'       => array( 'academy_faq', 'academy_faqs' ),
+				'map_meta_cap'          => true,
+				'capabilities'          => array_fill_keys(
+					array(
+						'create_posts',
+						'edit_posts',
+						'edit_others_posts',
+						'edit_published_posts',
+						'edit_private_posts',
+						'publish_posts',
+						'read_private_posts',
+						'delete_posts',
+						'delete_others_posts',
+						'delete_published_posts',
+						'delete_private_posts',
+					),
+					'manage_options'
+				),
+			)
+		);
+	}
+
+	public function register_academy_faq_meta() {
+		$auth = function () {
+			return current_user_can( 'manage_options' );
+		};
+
+		register_meta(
+			'post',
+			'_academy_faq_items',
+			array(
+				'object_subtype'    => Faq::POST_TYPE,
+				'type'              => 'array',
+				'single'            => true,
+				'auth_callback'     => $auth,
+				'sanitize_callback' => array( Faq::class, 'sanitize_items' ),
+				'show_in_rest'      => array( 'schema' => $this->faq_items_schema() ),
+			)
+		);
+
+		register_meta(
+			'post',
+			'_academy_faq_apply_all',
+			array(
+				'object_subtype'    => Faq::POST_TYPE,
+				'type'              => 'boolean',
+				'single'            => true,
+				'default'           => false,
+				'auth_callback'     => $auth,
+				'sanitize_callback' => 'rest_sanitize_boolean',
+				'show_in_rest'      => true,
+			)
+		);
+
+		foreach ( array( '_academy_faq_category_ids', '_academy_faq_tag_ids', '_academy_faq_course_ids' ) as $meta_key ) {
+			register_meta(
+				'post',
+				$meta_key,
+				array(
+					'object_subtype'    => Faq::POST_TYPE,
+					'type'              => 'array',
+					'single'            => true,
+					'auth_callback'     => $auth,
+					'sanitize_callback' => array( Faq::class, 'id_list' ),
+					'show_in_rest'      => array(
+						'schema' => array(
+							'type'  => 'array',
+							'items' => array( 'type' => 'integer' ),
+						),
+					),
+				)
+			);
+		}
+
+		// A course's own questions, saved by the course builder.
+		register_meta(
+			'post',
+			Faq::COURSE_META,
+			array(
+				'object_subtype'    => 'academy_courses',
+				'type'              => 'array',
+				'single'            => true,
+				'sanitize_callback' => array( Faq::class, 'sanitize_items' ),
+				'show_in_rest'      => array( 'schema' => $this->faq_items_schema() ),
+			)
+		);
+	}
+
+	private function faq_items_schema() {
+		return array(
+			'type'  => 'array',
+			'items' => array(
+				'type'       => 'object',
+				'properties' => array(
+					'question' => array( 'type' => 'string' ),
+					'answer'   => array( 'type' => 'string' ),
+				),
+			),
 		);
 	}
 

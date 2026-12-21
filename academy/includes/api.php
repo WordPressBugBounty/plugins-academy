@@ -18,11 +18,45 @@ class API {
 		API\CourseFilterHandler::init();
 		API\Auth::init();
 		API\AttachmentDownloads::init();
+		API\Reviews::init();
+		API\StatusCounts::init();
 		add_action( 'rest_after_insert_academy_courses', array( $self, 'course_instructor_meta_data_save' ), 10, 2 );
 		add_action( 'rest_prepare_academy_courses', [ $self, 'add_custom_meta_in_courses' ], 11, 2 );
 		// Course bundles share the same multi-instructor assignment.
+		add_action( 'rest_api_init', array( $self, 'register_course_instructor_ids_field' ) );
 		add_action( 'rest_after_insert_alms_course_bundle', array( $self, 'course_instructor_meta_data_save' ), 10, 2 );
 	}
+	/**
+	 * Every instructor of a course (author and co-instructors), for the bulk
+	 * edit grid. Only sent with context=edit.
+	 */
+	public function register_course_instructor_ids_field() {
+		register_rest_field(
+			'academy_courses',
+			'academy_instructor_ids',
+			array(
+				'get_callback' => function ( $course ) {
+					return array_map(
+						'intval',
+						get_users(
+							array(
+								'meta_key'   => 'academy_instructor_course_id', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+								'meta_value' => $course['id'], // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+								'fields'     => 'ID',
+							)
+						)
+					);
+				},
+				'schema'       => array(
+					'type'     => 'array',
+					'items'    => array( 'type' => 'integer' ),
+					'context'  => array( 'edit' ),
+					'readonly' => true,
+				),
+			)
+		);
+	}
+
 	public function course_instructor_meta_data_save( $post, $request ) {
 		$params = $request->get_params();
 		// make author as instructor

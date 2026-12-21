@@ -9,6 +9,7 @@ class PermalinkRewrite {
 	public static function init() {
 		$self = new self();
 		add_filter( 'query_vars', array( $self, 'register_query_vars' ) );
+		add_filter( 'request', array( $self, 'clean_dashboard_query_vars' ) );
 		add_action( 'generate_rewrite_rules', array( $self, 'add_rewrite_rules' ) );
 		add_filter( 'post_type_link', array( $self, 'change_curriculum_url' ), 10, 2 );
 	}
@@ -20,6 +21,23 @@ class PermalinkRewrite {
 		$query_vars[] = 'academy_dashboard_page';
 		$query_vars[] = 'academy_dashboard_sub_page';
 		$query_vars[] = 'academy_retrieve_password';
+		return $query_vars;
+	}
+	/**
+	 * The dashboard page names are public query vars that templates print into
+	 * attributes. No page name contains square brackets, so drop them: they
+	 * would otherwise run as shortcodes when the dashboard sits in post content.
+	 *
+	 * @param array $query_vars Request query vars.
+	 * @return array
+	 */
+	public function clean_dashboard_query_vars( $query_vars ) {
+		foreach ( array( 'academy_dashboard_page', 'academy_dashboard_sub_page' ) as $key ) {
+			if ( isset( $query_vars[ $key ] ) && is_string( $query_vars[ $key ] ) ) {
+				$query_vars[ $key ] = str_replace( array( '[', ']' ), '', $query_vars[ $key ] );
+			}
+		}
+
 		return $query_vars;
 	}
 	public function add_rewrite_rules( $wp_rewrite ) {

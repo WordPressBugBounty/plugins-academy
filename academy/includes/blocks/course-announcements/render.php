@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$academy_course_id = isset( $block->context['postId'] ) ? (int) $block->context['postId'] : (int) get_the_ID();
+$academy_course_id = ! empty( $attributes['courseId'] ) ? (int) $attributes['courseId'] : ( isset( $block->context['postId'] ) ? (int) $block->context['postId'] : (int) get_the_ID() );
 if ( ! $academy_course_id || 'academy_courses' !== get_post_type( $academy_course_id ) ) {
 	return;
 }
